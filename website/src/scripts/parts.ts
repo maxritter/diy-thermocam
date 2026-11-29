@@ -129,11 +129,11 @@ if (form && orders && totalEl && plusEl && statusEl) {
     extra: string;
     csv: CsvItem[];
   }
-  const specGrid = (items: { k: string; v: string; tag?: string }[]) =>
+  const specGrid = (items: { k: string; v: string; tag?: string; copy?: string }[]) =>
     `<dl class="specs-k">${items
       .map(
         (it) =>
-          `<div class="sk"><dt>${esc(it.k)}</dt><dd><b>${esc(it.v)}</b>${it.tag ? `<span class="sk-tag">${esc(it.tag)}</span>` : ''}</dd></div>`,
+          `<div class="sk"><dt>${esc(it.k)}</dt><dd><b>${esc(it.v)}</b>${it.tag ? `<span class="sk-tag">${esc(it.tag)}</span>` : ''}${it.copy ? `<button type="button" class="mini-btn sk-copy" data-copy-text="${esc(it.copy)}">${UI_ICON.copy}<span>Copy</span></button>` : ''}</dd></div>`,
       )
       .join('')}</dl>`;
   const warnBox = (title: string, body: string) =>
@@ -200,15 +200,14 @@ if (form && orders && totalEl && plusEl && statusEl) {
     const boardSpecs = [
       { k: '1 · PCB Color & Finish', v: 'Green · LeadFree HASL', tag: 'For Economic PCBA' },
       { k: '2 · PCB Assembly', v: 'Economic · Bottom Side · Qty 2' },
-      { k: '3 · Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
-      { k: '4 · You Solder at Home', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
+      { k: '3 · Assembly Remark (Advanced Options → Yes)', v: SEAT_REMARK, copy: SEAT_REMARK },
+      { k: '4 · Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
     ];
     groups[fab.name].extra =
       `<div class="files">` +
       `<b class="h">1. Main board — upload Gerber first, then set these options on JLCPCB</b>` +
       boardFiles(F) +
       specGrid(boardSpecs) +
-      `<div class="remark-bar"><span><b>PCB Assembly → Advanced Options → Assembly Remark (Yes):</b> <code>${esc(SEAT_REMARK)}</code></span><button type="button" class="mini-btn" data-copy-text="${esc(SEAT_REMARK)}">${UI_ICON.copy}<span>Copy</span></button></div>` +
       warnBox(
         'Before adding to cart:',
         `Click <b>NEXT</b> twice to open <b>Bill of Materials</b>, upload BOM + CPL, and click <b>Process BOM &amp; CPL</b>. <b>Important:</b> JLCPCB leaves the four pogo pins <code>P1,P2,P3,P4</code> (<code>C5221289</code>) unchecked by default because of a ~€0.07/pin manual-placement fee — <b>tick that checkbox</b> so all <b>33 lines / 56 parts</b> are selected (${esc(boardPriceHint)} for 2 boards; ${esc(emptyFeeHint)} means assembly is off). In the 3D preview, check that the USB-C port, switches, and sockets sit straight on their pads.`,
