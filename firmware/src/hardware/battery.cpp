@@ -59,13 +59,13 @@ void checkBattery(bool start, bool calibrate) {
 	float vBat = (batMeasure->analogRead(pin_bat_measure) * 1.5 * 3.3) / batMeasure->adc0->getMaxValue();
 
 	//Check if the device is charging
-	int vUSB = analogRead(pin_usb_measure);
+	bool usbConnected = isUSBConnected();
 	//Battery is not working if no voltage measured and not connected to USB
-	if ((vBat == -1) && (vUSB <= 50))
+	if ((vBat == -1) && !usbConnected)
 		setDiagnostic(diag_bat);
 
 	//If not charging, add some value to correct the voltage
-	if (vUSB <= 50)
+	if (!usbConnected)
 		vBat += 0.15;
 
 	//Recalibrate the battery gauge

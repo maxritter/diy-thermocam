@@ -55,7 +55,9 @@ void t4_direct_write_high(volatile uint32_t *base, uint32_t mask)
 
 bool isUSBConnected()
 {
-	return (analogRead(pin_usb_measure) > 50);
+	// 12-bit ADC (0..4095) reading VBUS/2 divider: 5 V USB = ~3103 counts, 4 V = ~2482 counts.
+	// Threshold 1500 (~2.4 V at VBUS) cleanly rejects D+ backfeed through USBLC6-2SC6 on battery.
+	return (analogRead(pin_usb_measure) > 1500);
 }
 
 /* Converts a float to four bytes */
