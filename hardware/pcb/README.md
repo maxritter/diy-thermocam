@@ -21,8 +21,8 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 **Board options:** 2 layers, 89.4 × 68.4 mm, 1.6 mm FR-4, 1 oz copper, lead-free HASL or ENIG, any solder mask colour.
 
 **Assembly (two options at JLCPCB):**
-- **Solder-free (recommended, ~€145 / $155 for 2 boards):** Order **Standard PCBA, Both Sides** with `diy-thermocam-v4.0-panel-gerbers.zip`, `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` (34 lines / 57 parts — all SMD parts + `J2`/`J5`/`J6` on the bottom, plus `J1` 2×20 display socket on top).
-- **Budget option (save ~€60, ~€85 / $92 for 2 boards):** Order **Economic PCBA, Bottom Side** with `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no break-off panel needed), `diy-thermocam-v4.0-bom-bottom.csv` and `diy-thermocam-v4.0-cpl-bottom.csv` (33 lines / 56 bottom parts). Then hand-solder only one 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side.
+- **Default — solder 1 header (€88 / $95 for 2 boards):** Order **Economic PCBA, Bottom Side** with `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no break-off panel needed), `diy-thermocam-v4.0-bom-bottom.csv` and `diy-thermocam-v4.0-cpl-bottom.csv` (33 lines / 56 bottom parts). Then hand-solder only one 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side.
+- **Solder-free alternative (€150 / $162 for 2 boards):** Order **Standard PCBA, Both Sides** with `diy-thermocam-v4.0-panel-gerbers.zip`, `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` (34 lines / 57 parts — all SMD parts + `J2`/`J5`/`J6` on the bottom, plus `J1` 2×20 display socket on top).
 
 **Panel at JLCPCB.** Double-sided assembly needs a board of at least 70 × 70 mm. The JLCPCB Gerber already holds the board in a 107.4 × 86.4 mm routed frame with small break-off tabs, three tooling holes and six fiducials. The tabs stay clear of the USB-C connector, both switches and the tripod fin. **Upload `diy-thermocam-v4.0-panel-gerbers.zip` first**, because JLCPCB resets finish and panel mode when parsing a 2-layer Gerber, then set:
 
@@ -31,7 +31,7 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 - *Edge Rails/Fiducials: Added by Customer*;
 - *Confirm Production file* and *Confirm Parts Placement: Yes*;
 - under *Advanced Options → Assembly remark*, set *Yes* and enter *"Seat J1, J2, J5 and J6 flush and square before soldering."*;
-- click **NEXT** twice to reach **Bill of Materials**, upload `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv`, and click **Process BOM & CPL** — confirm **34 component lines / 57 parts** match (~€90–100 for 2 boards; a ~€8 cart line means zero parts are assembled);
+- click **NEXT** twice to reach **Bill of Materials**, upload `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv`, and click **Process BOM & CPL** — confirm **34 component lines / 57 parts** match (€145–160 for 2 boards; a €8 cart line means zero parts are assembled);
 - on **Quote & Order**, set *Product Description* to **Research\\Education\\DIY\\Entertainment** (for customs).
 
 Standard PCBA adds a setup fee, a stencil and a hand-soldering charge for the through-hole parts; the quote shows them before you pay. The boards arrive in their frames. Snap each one out by bending the frame, never the board, and never lever against the USB-C connector or the switches. File the small tab stubs flush.

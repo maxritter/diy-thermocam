@@ -42,7 +42,7 @@ Board, schematic, BOM and enclosure files are in [`hardware/`](https://github.co
 
 ## PCB V4.0
 
-One board, fully assembled by the fab. You plug in the Teensy 4.1, the FLIR Lepton on its Breakout Board V2.0 (via the right-angle 2×10 female header), the display and the LiPo; no soldering.
+One board, pre-soldered by the fab (56 bottom parts by default, or all 57 parts optionally solder-free). You plug in the Teensy 4.1, the FLIR Lepton on its Breakout Board V2.0 (via the right-angle 2×10 female header), the display and the LiPo.
 
 - **Size:** 89.4 × 68.4 mm, 1.6 mm FR-4, 2 layers, 1 oz copper, lead-free HASL or ENIG.
 - **Carries:** USB-C, TI `BQ24074` charger, TI `TPS61022` boost, reverse-polarity protection, `XC6206` RTC supply, SMD switches, spring pins for Teensy USB/VBAT/PROG, and the sockets for the Teensy, Lepton Breakout V2.0 and display.
@@ -50,12 +50,12 @@ One board, fully assembled by the fab. You plug in the Teensy 4.1, the FLIR Lept
 ### Ordering the assembled board
 
 1. Open the interactive [parts list](/docs/partlist/) for pre-filled shop links, CSV downloads and every upload file.
-2. Upload `diy-thermocam-v4.0-panel-gerbers.zip`, `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` from [`hardware/pcb/fab/jlcpcb/`](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb/fab/jlcpcb).
+2. Upload the JLCPCB files from [`hardware/pcb/fab/jlcpcb/`](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb/fab/jlcpcb).
 3. Follow the full checklist in the [PCB README](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb#order-the-board).
 
 At JLCPCB, choose either:
-- **Solder-free (Standard, Both Sides, ~€145 for 2):** Upload `diy-thermocam-v4.0-panel-gerbers.zip`, then set **Delivery Format:** *Panel by Customer* (1×1), **Edge Rails/Fiducials:** *Added by Customer*, **Surface Finish:** *LeadFree HASL* or *ENIG* (not OSP), and **PCB Assembly:** *Standard*, *Both Sides*, Qty 2. Upload `bom.csv` + `cpl.csv`, click **Process BOM & CPL**, and confirm **34 lines / 57 parts** match.
-- **Budget (Economic, Bottom Side, save ~€60):** Upload `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*), **Surface Finish:** *LeadFree HASL* or *ENIG*, **PCB Assembly:** *Economic*, *Bottom Side*, Qty 2, with `bom-bottom.csv` + `cpl-bottom.csv` (**33 lines / 56 parts**). Then solder one 2×20 display socket `J1` (`PPTC202LFBN-RC`) on top.
+- **Default — solder 1 header (Economic, Bottom Side, €88 / $95 for 2):** Upload `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*), **Surface Finish:** *LeadFree HASL* or *ENIG* (not OSP), **PCB Assembly:** *Economic*, *Bottom Side*, Qty 2, with `bom-bottom.csv` + `cpl-bottom.csv` (**33 lines / 56 parts**). Then solder one 2×20 display socket `J1` (`PPTC202LFBN-RC`) on top.
+- **Solder-free alternative (Standard, Both Sides, €150 / $162 for 2):** Upload `diy-thermocam-v4.0-panel-gerbers.zip`, then set **Delivery Format:** *Panel by Customer* (1×1), **Edge Rails/Fiducials:** *Added by Customer*, **Surface Finish:** *LeadFree HASL* or *ENIG* (not OSP), and **PCB Assembly:** *Standard*, *Both Sides*, Qty 2. Upload `bom.csv` + `cpl.csv`, click **Process BOM & CPL**, and confirm **34 lines / 57 parts** match.
 
 <details>
 <summary>Other PCB fabs and what each folder holds</summary>

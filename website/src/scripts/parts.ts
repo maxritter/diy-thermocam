@@ -92,7 +92,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
     return {
       own: fd.getAll('own') as string[],
       sensor: String(fd.get('sensor')),
-      asm: (fd.get('asm') === 'bottom' ? 'bottom' : 'both') as 'both' | 'bottom',
+      asm: (fd.get('asm') === 'both' ? 'both' : 'bottom') as 'both' | 'bottom',
       fab: 'jlc' as keyof typeof FAB,
       shell: String(fd.get('shell')) as Shell,
       pmaker: String(fd.get('pmaker')),
@@ -175,25 +175,30 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (csvItem) groups[shop].csv.push(csvItem);
     };
 
-    /* Board fab: assembled main board and the bare FR4 battery boards, each with realistic estimates
-       shown beside the row (not added to the off-the-shelf shop parts total). */
-    const estMoney = (usd: number) =>
-      `~${money(region === 'eu' ? Math.round(usd / USD_PER_EUR) : usd)}`;
+    /* Board fab: assembled main board and bare FR4 battery boards, included in the JLCPCB subtotal
+       and overall total so the displayed build price is realistic for both assembly options. */
+    const fabPrice = (item: { usd: number; eu?: number }) =>
+      region === 'eu' ? (item.eu ?? Math.round(item.usd / USD_PER_EUR)) : item.usd;
     const budget = st.asm === 'bottom';
-    const boardUsd = budget && fab.estBoardBudget ? fab.estBoardBudget.usd : fab.estBoard.usd;
-    const boardEst = `<span class="p">${estMoney(boardUsd)}<small>${esc(fab.estBoard.label)}</small></span>`;
-    const fr4Est = `<span class="p">${estMoney(fab.estFr4.usd)}<small>${esc(fab.estFr4.label)}</small></span>`;
+    const boardSpec = budget && fab.estBoardBudget ? fab.estBoardBudget : fab.estBoard;
+    const boardPrice = fabPrice(boardSpec);
+    const fr4Price = fabPrice(fab.estFr4);
+    total += boardPrice + fr4Price;
+    const boardEst = `<span class="p">${money(boardPrice)}<small>${esc(boardSpec.label)}</small></span>`;
+    const fr4Est = `<span class="p">${money(fr4Price)}<small>${esc(fab.estFr4.label)}</small></span>`;
     const boardUrl = budget ? JLCPCB_BUDGET_URL : fab.url;
     const boardTitle = budget
-      ? 'V4 main board, bottom-side assembled (save ~€60)'
+      ? 'V4 main board, bottom-side assembled'
       : 'V4 main board, fully assembled (solder-free)';
     const boardDesc = budget
-      ? 'Economic (bottom-side) assembly: all 56 bottom parts soldered; you only hand-solder the 2×20 display header J1 (added to DigiKey below). Assembly starts at 2 boards.'
+      ? 'Economic (bottom-side) assembly: all 56 bottom parts pre-soldered; you only hand-solder the 2×20 display header J1 (included in DigiKey below). Assembly starts at 2 boards.'
       : `${fab.note} ${fab.min}`;
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>${esc(boardTitle)}</b><span class="d">${esc(boardDesc)}</span><span class="links"><a class="act-link" href="${boardUrl}">${budget ? 'Open JLCPCB (Economic Bottom)' : 'Open JLCPCB (pre-filled)'} ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
+      price: boardPrice,
+      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>${esc(boardTitle)}</b><span class="d">${esc(boardDesc)}</span><span class="links"><a class="act-link" href="${boardUrl}">${budget ? 'Open JLCPCB (Economic Bottom)' : 'Open JLCPCB (Standard Both Sides)'} ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
     });
     add(fab.name, {
+      price: fr4Price,
       html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (both 0.6 mm, black mask, no assembly — avoids JLCPCB's €30 thin-board fee on 0.4 mm). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
     });
     const boardFiles = (prefix: string) =>
@@ -210,17 +215,17 @@ if (form && orders && totalEl && plusEl && statusEl) {
       : 'Seat J1, J2, J5 and J6 flush and square before soldering.';
     const boardPriceHint = budget
       ? region === 'eu'
-        ? '~€80–95'
-        : '~$85–100'
+        ? '€80–95'
+        : '$88–102'
       : region === 'eu'
-        ? '~€140–155'
-        : '~$150–165';
-    const emptyFeeHint = region === 'eu' ? '~€8' : '~$8';
+        ? '€145–160'
+        : '$155–170';
+    const emptyFeeHint = region === 'eu' ? '€8' : '$8';
     const boardSpecs = budget
       ? [
           { k: 'Delivery Format', v: 'Single PCB', tag: 'No panel needed' },
           { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
-          { k: 'PCB Assembly', v: 'Economic · Bottom Side · Qty 2', tag: 'Saves ~€60' },
+          { k: 'PCB Assembly', v: 'Economic · Bottom Side · Qty 2', tag: 'Default' },
           { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
           { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
           { k: 'You solder', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
@@ -267,20 +272,24 @@ if (form && orders && totalEl && plusEl && statusEl) {
     const maker = (id: string, kind: Shell) =>
       MAKERS.find((m) => m.id === id && m.kind === kind) ??
       (MAKERS.find((m) => m.kind === kind) as Maker);
-    let quoted = false;
+    let unquotedShell = false;
     const shellRow = (m: Maker, what: string, img: string, est: number | undefined, f: string) => {
       let price: string;
+      let priceNum: number | undefined;
       if (m.own) price = m.kind === 'print' ? 'Your filament' : 'Your acrylic';
       else if (est != null) {
-        price = `${money(region === 'eu' ? est / USD_PER_EUR : est)}<small>estimate</small>`;
-        quoted = true;
+        priceNum = region === 'eu' ? est / USD_PER_EUR : est;
+        total += priceNum;
+        if (region === 'eu') converted = true;
+        price = `${money(priceNum)}<small>estimate</small>`;
       } else {
         price = 'Quote<small>on upload</small>';
-        quoted = true;
+        unquotedShell = true;
       }
       const basis = !m.own && est != null && m.est ? ` Estimate: ${m.est.basis}.` : '';
       add(m.name, {
         own: m.own,
+        price: priceNum,
         html: `<div class="prow">${thumb({ img })}<span><b>${esc(what)}</b><span class="d">${esc(m.how)}${m.where ? ` ${esc(m.where)}` : ''}${esc(basis)}</span>${m.url ? `<span class="links"><a class="act-link" href="${esc(m.url)}">Open ${esc(m.name)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">${price}</span></div>`,
       });
       groups[m.name].extra += f;
@@ -548,7 +557,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       html || '<div class="empty">Nothing to buy. You have every part.</div>';
     (totalEl as HTMLElement).textContent = money(total);
     (plusEl as HTMLElement).textContent =
-      `${shops} orders · plus the board${quoted ? ' and the shell' : ''} at checkout${converted ? ` · converted at €1 = $${USD_PER_EUR.toFixed(2)}` : ''}`;
+      `${shops} orders · includes 2-board JLCPCB minimum${unquotedShell ? ' · plus shell quote on upload' : ''}${converted ? ` · converted at €1 = $${USD_PER_EUR.toFixed(2)}` : ''}`;
     for (const s of (orders as HTMLElement).querySelectorAll<HTMLSelectElement>(
       'select[data-part]',
     )) {

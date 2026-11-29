@@ -202,7 +202,7 @@ export const PARTS: Part[] = [
     id: 'j1header',
     asm: 'bottom',
     name: '2×20 female display header (J1)',
-    d: 'Sullins PPTC202LFBN-RC (2.54 mm, straight, 8.5 mm height). Only needed for the budget bottom-side PCBA option — solder onto top side J1.',
+    d: 'Sullins PPTC202LFBN-RC (2.54 mm, straight, 8.5 mm height). Solder onto top side J1 for the default Economic bottom-side PCB assembly.',
     icon: 'header',
     shops: [
       {
@@ -559,10 +559,10 @@ export interface Fab {
   gerbers: string;
   drawings?: boolean;
   up: [string, string, string];
-  /** Estimated USD cost for the minimum assembled board order and for the two bare FR4 boards. */
-  estBoard: { usd: number; label: string };
-  estBoardBudget?: { usd: number; label: string };
-  estFr4: { usd: number; label: string };
+  /** Estimated cost for the minimum assembled board order and for the two bare FR4 boards. */
+  estBoard: { usd: number; eu?: number; label: string };
+  estBoardBudget?: { usd: number; eu?: number; label: string };
+  estFr4: { usd: number; eu?: number; label: string };
 }
 
 export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
@@ -574,9 +574,9 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     min: 'Assembly starts at 2 boards.',
     note: 'Standard (two-sided) assembly. Every part comes from JLCPCB stock.',
     up: ['Gerber step', 'Assembly: BOM', 'Assembly: CPL'],
-    estBoard: { usd: 155, label: 'est. for 2 boards' },
-    estBoardBudget: { usd: 92, label: 'est. for 2 boards' },
-    estFr4: { usd: 4, label: 'est. (5 of each)' },
+    estBoard: { usd: 162, eu: 150, label: '2 boards' },
+    estBoardBudget: { usd: 95, eu: 88, label: '2 boards' },
+    estFr4: { usd: 4.5, eu: 4, label: '2 × 5 boards' },
   },
   seeed: {
     name: 'Seeed Fusion',

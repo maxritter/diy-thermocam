@@ -8,7 +8,7 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 ---
 
 <div class="parts-top not-content">
-  <p class="dlead">Every board and module arrives pre-soldered — no soldering iron needed. Pick what you own and your shell to get one checklist per shop.</p>
+  <p class="dlead">The main board arrives pre-soldered except for one display header — or optionally solder-free. Pick what you own and your shell to get one checklist per shop.</p>
   <a class="btn btn-ghost btn-sm parts-guide" href="/building-instructions/">
     <Icon name="screwdriver" /><span>Build guide</span><Icon name="chevron" />
   </a>
@@ -33,8 +33,8 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
     </fieldset>
     <fieldset>
       <legend>Main board assembly</legend>
-      <label class="opt"><input type="radio" name="asm" value="both" checked /><span>Solder-free (Recommended)<small>JLCPCB Standard, both sides (~€145 / $155 for 2)</small></span></label>
-      <label class="opt"><input type="radio" name="asm" value="bottom" /><span>Save ~€60 — solder 1 header<small>JLCPCB Economic, bottom side (~€85 / $92 for 2); solder J1</small></span></label>
+      <label class="opt"><input type="radio" name="asm" value="bottom" checked /><span>Solder 1 header (Default)<small>JLCPCB Economic, bottom side (€88 / $95 for 2); solder J1</small></span></label>
+      <label class="opt"><input type="radio" name="asm" value="both" /><span>Solder-free (Optional)<small>JLCPCB Standard, both sides (€150 / $162 for 2); all 57 parts</small></span></label>
     </fieldset>
     <fieldset>
       <legend>Electronics from</legend>
@@ -68,7 +68,7 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 
   <div>
     <div class="sum" aria-live="polite">
-      <div><div class="lbl">Parts from shops, for one camera, without VAT and shipping</div><div class="big num" id="total">$0.00</div><div class="plus" id="plus"></div></div>
+      <div><div class="lbl">Total for one build (incl. PCB, FR4 &amp; shell), without VAT and shipping</div><div class="big num" id="total">$0.00</div><div class="plus" id="plus"></div></div>
       <div class="acts">
         <div class="cur" role="radiogroup" aria-label="Prices for">
           <label><input type="radio" name="cur" value="us" checked /><span>US $</span></label>
