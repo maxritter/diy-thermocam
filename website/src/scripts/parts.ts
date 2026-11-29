@@ -17,6 +17,8 @@ const GH = 'https://github.com/maxritter/diy-thermocam/raw/master/';
 const TREE = 'https://github.com/maxritter/diy-thermocam/tree/master/';
 const F = 'diy-thermocam-v4.0-';
 const JLCPCB_FR4_URL = 'https://cart.jlcpcb.com/quote?pcbColor=Black';
+const JLCPCB_BUDGET_URL =
+  'https://cart.jlcpcb.com/quote?pcbColor=Black&typeNum=4&pcbAType=1&patchLocation=B';
 
 const ICON: Record<string, string> = {
   header:
@@ -90,6 +92,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
     return {
       own: fd.getAll('own') as string[],
       sensor: String(fd.get('sensor')),
+      asm: (fd.get('asm') === 'bottom' ? 'bottom' : 'both') as 'both' | 'bottom',
       fab: 'jlc' as keyof typeof FAB,
       shell: String(fd.get('shell')) as Shell,
       pmaker: String(fd.get('pmaker')),
@@ -176,38 +179,73 @@ if (form && orders && totalEl && plusEl && statusEl) {
        shown beside the row (not added to the off-the-shelf shop parts total). */
     const estMoney = (usd: number) =>
       `~${money(region === 'eu' ? Math.round(usd / USD_PER_EUR) : usd)}`;
-    const boardEst = `<span class="p">${estMoney(fab.estBoard.usd)}<small>${esc(fab.estBoard.label)}</small></span>`;
+    const budget = st.asm === 'bottom';
+    const boardUsd = budget && fab.estBoardBudget ? fab.estBoardBudget.usd : fab.estBoard.usd;
+    const boardEst = `<span class="p">${estMoney(boardUsd)}<small>${esc(fab.estBoard.label)}</small></span>`;
     const fr4Est = `<span class="p">${estMoney(fab.estFr4.usd)}<small>${esc(fab.estFr4.label)}</small></span>`;
+    const boardUrl = budget ? JLCPCB_BUDGET_URL : fab.url;
+    const boardTitle = budget
+      ? 'V4 main board, bottom-side assembled (save ~€60)'
+      : 'V4 main board, fully assembled (solder-free)';
+    const boardDesc = budget
+      ? 'Economic (bottom-side) assembly: all 56 bottom parts soldered; you only hand-solder the 2×20 display header J1 (added to DigiKey below). Assembly starts at 2 boards.'
+      : `${fab.note} ${fab.min}`;
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>V4 main board, assembled</b><span class="d">${esc(fab.note)} ${esc(fab.min)}</span><span class="links"><a class="act-link" href="${fab.url}">Open JLCPCB (pre-filled) ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>${esc(boardTitle)}</b><span class="d">${esc(boardDesc)}</span><span class="links"><a class="act-link" href="${boardUrl}">${budget ? 'Open JLCPCB (Economic Bottom)' : 'Open JLCPCB (pre-filled)'} ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
     });
     add(fab.name, {
       html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (0.6 mm floor + 0.4 mm lid, black mask, no assembly). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
     });
     const boardFiles = (prefix: string) =>
-      fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
-      fileRow(`${fab.dir}${prefix}bom.csv`, fab.up[1]) +
-      fileRow(`${fab.dir}${prefix}cpl.csv`, fab.up[2]);
+      budget
+        ? fileRow(`${fab.dir}${prefix}gerbers.zip`, 'Gerber step (Single PCB)') +
+          fileRow(`${fab.dir}${prefix}bom-bottom.csv`, 'Assembly: BOM (33 lines, J1 omitted)') +
+          fileRow(`${fab.dir}${prefix}cpl-bottom.csv`, 'Assembly: CPL (56 bottom parts)')
+        : fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
+          fileRow(`${fab.dir}${prefix}bom.csv`, fab.up[1]) +
+          fileRow(`${fab.dir}${prefix}cpl.csv`, fab.up[2]);
     const FR4 = 'hardware/enclosure/exports/fr4/';
-    const SEAT_REMARK = 'Seat J1, J2, J5 and J6 flush and square before soldering.';
-    const boardPriceHint = region === 'eu' ? '~€90–100' : '~$95–105';
+    const SEAT_REMARK = budget
+      ? 'Seat J2, J5 and J6 flush and square before soldering.'
+      : 'Seat J1, J2, J5 and J6 flush and square before soldering.';
+    const boardPriceHint = budget
+      ? region === 'eu'
+        ? '~€80–95'
+        : '~$85–100'
+      : region === 'eu'
+        ? '~€140–155'
+        : '~$150–165';
     const emptyFeeHint = region === 'eu' ? '~€8' : '~$8';
+    const boardSpecs = budget
+      ? [
+          { k: 'Delivery Format', v: 'Single PCB', tag: 'No panel needed' },
+          { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
+          { k: 'PCB Assembly', v: 'Economic · Bottom Side · Qty 2', tag: 'Saves ~€60' },
+          { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
+          { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
+          { k: 'You solder', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
+        ]
+      : [
+          { k: 'Delivery Format', v: 'Panel by Customer · 1 × 1', tag: 'Reset on upload' },
+          { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
+          { k: 'PCB Assembly', v: 'Standard · Both Sides · Qty 2', tag: 'Not Top only' },
+          { k: 'Edge Rails / Fiducials', v: 'Added by Customer' },
+          { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
+          { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
+        ];
+    const lineCount = budget ? '33 lines / 56 parts' : '34 lines / 57 parts';
+    const snapHint = budget
+      ? ''
+      : ', and bend the frame to snap the board free while keeping the board flat';
     groups[fab.name].extra =
       `<div class="files">` +
       `<b class="h">1. Main board — upload Gerber first, then check every setting below</b>` +
       boardFiles(F) +
-      specGrid([
-        { k: 'Delivery Format', v: 'Panel by Customer · 1 × 1', tag: 'Reset on upload' },
-        { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
-        { k: 'PCB Assembly', v: 'Standard · Both Sides · Qty 2', tag: 'Not Top only' },
-        { k: 'Edge Rails / Fiducials', v: 'Added by Customer' },
-        { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
-        { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
-      ]) +
+      specGrid(boardSpecs) +
       `<div class="remark-bar"><span><b>Assembly remark:</b> <code>${esc(SEAT_REMARK)}</code></span><button type="button" class="mini-btn" data-copy-text="${esc(SEAT_REMARK)}">${UI_ICON.copy}<span>Copy</span></button></div>` +
       warnBox(
         'Check before adding to cart:',
-        `Click <b>NEXT</b> twice to reach <b>Bill of Materials</b>, upload BOM + CPL, and click <b>Process BOM &amp; CPL</b>. Confirm <b>34 lines / 57 parts</b> match (${esc(boardPriceHint)} for 2 boards). If the cart shows ${esc(emptyFeeHint)}, zero parts are assembled. Check pin 1 against the <a href="${GH}hardware/pcb/fab/${F}assembly-bottom.pdf">bottom assembly PDF</a>, and bend the frame to snap the board free while keeping the board flat.`,
+        `Click <b>NEXT</b> twice to reach <b>Bill of Materials</b>, upload BOM + CPL, and click <b>Process BOM &amp; CPL</b>. Confirm <b>${lineCount}</b> match (${esc(boardPriceHint)} for 2 boards). If the cart shows ${esc(emptyFeeHint)}, zero parts are assembled. In Parts Placement, check pin 1 on <b>D1</b> (USBLC6) first against the <a href="${GH}hardware/pcb/fab/${F}assembly-bottom.pdf">bottom assembly PDF</a>${snapHint}.`,
       ) +
       `<div class="fr4-box">` +
       `<b class="h sub-flush">${UI_ICON.layers}<span>2. Add both bare FR4 battery boards to the same JLCPCB cart</span></b>` +
@@ -378,6 +416,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (p.own && st.own.includes(p.own)) continue;
       if (p.sensor && p.sensor !== st.sensor) continue;
       if (p.shell && !p.shell.includes(st.shell as never)) continue;
+      if (p.asm && p.asm !== st.asm) continue;
       if (p.anyIn?.includes(region)) {
         const ex = p.shops.find((s) => s[region] != null);
         add(SEPARATE_GROUP, {
@@ -467,12 +506,12 @@ if (form && orders && totalEl && plusEl && statusEl) {
       let badge = '';
       let tip = '';
       let action = '';
-      if (name === 'JLCPCB' || name === 'JLC3DP') {
+      if (name === 'JLCPCB' || name === 'JLC3DP' || name === 'JLCMC') {
         badge = `<span class="badge-cart">${UI_ICON.cart}<span>Combined JLC cart</span></span>`;
-      } else if (name === 'JLCMC') {
-        badge = `<span class="badge-cart muted">${UI_ICON.cart}<span>Separate JLC order · exact qty</span></span>`;
+      }
+      if (name === 'JLCMC') {
         tip =
-          '<div class="shop-tip">Each link opens the exact fastener SKU directly (1-click Add to Cart). JLCMC checks out separately from JLCPCB and JLC3DP.</div>';
+          '<div class="shop-tip">Each link opens the exact fastener SKU directly (1-click Add to Cart) — combines in the same JLC cart as JLCPCB and JLC3DP with exact small quantities.</div>';
       } else if (name === 'DigiKey' && g.csv.length > 0) {
         const lines = [
           'Quantity,Manufacturer Part Number,DigiKey Part Number,Customer Reference',

@@ -32,6 +32,11 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
       <label class="opt"><input type="radio" name="sensor" value="31" /><span>Lepton 3.1R<small>95° wide angle</small></span></label>
     </fieldset>
     <fieldset>
+      <legend>Main board assembly</legend>
+      <label class="opt"><input type="radio" name="asm" value="both" checked /><span>Solder-free (Recommended)<small>JLCPCB Standard, both sides (~€145 / $155 for 2)</small></span></label>
+      <label class="opt"><input type="radio" name="asm" value="bottom" /><span>Save ~€60 — solder 1 header<small>JLCPCB Economic, bottom side (~€85 / $92 for 2); solder J1</small></span></label>
+    </fieldset>
+    <fieldset>
       <legend>Electronics from</legend>
       <label class="opt"><input type="radio" name="dist" value="digikey" checked /><span>DigiKey<small>Modules, tripod nut &amp; nylon washers</small></span></label>
       <label class="opt"><input type="radio" name="dist" value="mouser" /><span>Mouser<small>In Europe, no Teensy or cable for private buyers</small></span></label>

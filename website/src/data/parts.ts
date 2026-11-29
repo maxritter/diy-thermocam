@@ -35,6 +35,7 @@ export interface Part {
   own?: string;
   sensor?: '35' | '31';
   shell?: Shell[];
+  asm?: 'both' | 'bottom';
   pack?: boolean;
   need?: number;
   needLaser?: number;
@@ -198,6 +199,35 @@ export const PARTS: Part[] = [
     ],
   },
   {
+    id: 'j1header',
+    asm: 'bottom',
+    name: '2×20 female display header (J1)',
+    d: 'Sullins PPTC202LFBN-RC (2.54 mm, straight, 8.5 mm height). Only needed for the budget bottom-side PCBA option — solder onto top side J1.',
+    icon: 'header',
+    shops: [
+      {
+        s: 'DigiKey',
+        dist: 'digikey',
+        mpn: 'PPTC202LFBN-RC',
+        dkPn: 'S6104-ND',
+        us: 1.98,
+        eu: 1.75,
+        u: {
+          us: 'https://www.digikey.com/en/products/result?keywords=S6104-ND',
+          eu: 'https://www.digikey.de/de/products/result?keywords=S6104-ND',
+        },
+      },
+      {
+        s: 'Mouser',
+        dist: 'mouser',
+        mpn: 'PPTC202LFBN-RC',
+        us: 1.98,
+        eu: 1.78,
+        u: mouser('PPTC202LFBN-RC'),
+      },
+    ],
+  },
+  {
     id: 'display',
     own: 'display',
     name: '3.2" touch display',
@@ -329,7 +359,7 @@ export const PARTS: Part[] = [
     ],
   },
 
-  /* Fasteners: JLCMC exact-SKU links (exact small quantities, separate checkout from JLCPCB/JLC3DP)
+  /* Fasteners: JLCMC exact-SKU links (exact small quantities in the same JLC cart as JLCPCB & JLC3DP)
      + DigiKey insulating nylon washers. Unit prices below are per piece; parts.ts multiplies by `need`. */
   {
     id: 'so20',
@@ -342,7 +372,7 @@ export const PARTS: Part[] = [
       {
         s: 'JLCMC',
         mpn: 'EJLD-U3-M2.5-L20',
-        us: 0.06,
+        us: 0.08,
         u: jlcmc('E09', 'EJLD-U3-M2.5-L20'),
       },
     ],
@@ -357,7 +387,7 @@ export const PARTS: Part[] = [
       {
         s: 'JLCMC',
         mpn: 'EJLJ-U-M2.5-L11-4',
-        us: 0.04,
+        us: 0.05,
         u: jlcmc('E09', 'EJLJ-U-M2.5-L11-4'),
       },
     ],
@@ -380,15 +410,15 @@ export const PARTS: Part[] = [
   {
     id: 'm2x5',
     need: 8,
-    name: 'Screw M2 × 5, truss head, Phillips',
-    d: 'SUS304, JIS B 1111 (K = 1.3 mm) · 4 display side + 4 Breakout side · EDLV-M2-L5',
+    name: 'Screw M2 × 5, small pan head, Phillips',
+    d: 'SUS304, GB/T 823 (D = 3.5 mm clears Breakout vias, K = 1.4 mm) · 4 display side + 4 Breakout side · EDLU-S1-S-M2-L5',
     img: '/images/parts/s-m2x18.jpg',
     shops: [
       {
         s: 'JLCMC',
-        mpn: 'EDLV-M2-L5',
+        mpn: 'EDLU-S1-S-M2-L5',
         us: 0.01,
-        u: jlcmc('E01', 'EDLV-M2-L5'),
+        u: jlcmc('E01', 'EDLU-S1-S-M2-L5'),
       },
     ],
   },
@@ -409,18 +439,18 @@ export const PARTS: Part[] = [
     ],
   },
   {
-    id: 'csk14',
+    id: 'csk12',
     need: 4,
     shell: ['print'],
-    name: 'Countersunk screw M2.5 × 14',
-    d: 'SUS304, Phillips PH1, front · EDLW-S1-M2.5-L14',
+    name: 'Countersunk screw M2.5 × 12',
+    d: 'SUS304, Phillips PH1, front (clears L11 5 mm blind bore) · EDLW-S1-M2.5-L12',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
         s: 'JLCMC',
-        mpn: 'EDLW-S1-M2.5-L14',
+        mpn: 'EDLW-S1-M2.5-L12',
         us: 0.01,
-        u: jlcmc('E01', 'EDLW-S1-M2.5-L14'),
+        u: jlcmc('E01', 'EDLW-S1-M2.5-L12'),
       },
     ],
   },
@@ -459,9 +489,9 @@ export const PARTS: Part[] = [
   {
     id: 'washer25',
     need: 4,
-    needLaser: 12,
+    needLaser: 16,
     name: 'Washer M2.5, nylon',
-    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (RPC1999-ND)',
+    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (RPC1999-ND; acrylic qty includes 4 thin-sheet spares)',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
@@ -477,9 +507,9 @@ export const PARTS: Part[] = [
   },
   {
     id: 'm2washer',
-    need: 16,
+    need: 20,
     name: 'Washer M2, nylon',
-    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · 1 display, 1 PCB back, 2 Breakout · Essentra MFW010A (RPC4343-ND)',
+    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · Essentra MFW010A (RPC4343-ND; 16 used + 4 spares — snip a 0.6 mm flat on 6 Breakout washers facing Teensy/J5/J7)',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
@@ -531,6 +561,7 @@ export interface Fab {
   up: [string, string, string];
   /** Estimated USD cost for the minimum assembled board order and for the two bare FR4 boards. */
   estBoard: { usd: number; label: string };
+  estBoardBudget?: { usd: number; label: string };
   estFr4: { usd: number; label: string };
 }
 
@@ -543,7 +574,8 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     min: 'Assembly starts at 2 boards.',
     note: 'Standard (two-sided) assembly. Every part comes from JLCPCB stock.',
     up: ['Gerber step', 'Assembly: BOM', 'Assembly: CPL'],
-    estBoard: { usd: 100, label: 'est. for 2 boards' },
+    estBoard: { usd: 155, label: 'est. for 2 boards' },
+    estBoardBudget: { usd: 92, label: 'est. for 2 boards' },
     estFr4: { usd: 4, label: 'est. (5 of each)' },
   },
   seeed: {
