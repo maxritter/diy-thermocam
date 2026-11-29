@@ -28,7 +28,7 @@ Every board and module arrives pre-soldered: plug in the modules, stack the shel
   </picture>
 </p>
 
-<a href="https://www.diy-thermocam.net/film/diy-thermocam-v4.mp4"><img src="website/public/images/brand/watch-the-film.svg" alt="Watch the film, 2:14" width="252" height="44"></a>
+<a href="https://www.diy-thermocam.net/film/diy-thermocam-v4.mp4"><img src="website/public/images/brand/watch-the-film.svg" alt="Watch the film, 3:16" width="252" height="44"></a>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="website/public/images/brand/readme-hero-dark.webp">
@@ -50,14 +50,16 @@ Every board and module arrives pre-soldered: plug in the modules, stack the shel
 
 | Sensor | Range | Battery | Parts |
 | --- | --- | --- | --- |
-| FLIR Lepton 3.5 or 3.1R, 160 × 120 pixels | −10 to +450 °C, under 50 mK | 2.5–3.5 hours on the 1200 mAh LiPo, up to 6 with a 2000 mAh cell | About $359, or $187 without the sensor |
+| FLIR Lepton 3.5, 3.1R (95° wide) or 2.5, up to 160 × 120 px | −10 to +450 °C, under 50 mK | 2.5–3.5 hours on the 1200 mAh LiPo, up to 6 with a 2000 mAh cell | About $359, or $187 without the sensor |
 
 ## Build one
 
 | 1. Order the parts | 2. Put it together | 3. Install Studio |
 | :---: | :---: | :---: |
 | <img src="website/public/images/v4/kit.jpg" alt="All V4 parts laid out: the main board, the Lepton Breakout Board V2.0, the Teensy, the display, the battery, the printed shell and its screws" width="260"> | <img src="website/public/images/v4/steps/shell-11.jpg" alt="Build step 11: the display goes onto the board" width="260"> | <img src="website/public/images/studio/studio-live.png" alt="Studio's live view of the camera" width="260"> |
-| The [parts list](https://www.diy-thermocam.net/docs/partlist/) finds shops for your country and adds up the prices. | 15 steps with two screwdrivers and two nut drivers: the [build guide](docs/building-instructions.md). | Studio also installs the firmware: **Camera › Update firmware…** |
+| The [parts list](https://www.diy-thermocam.net/docs/partlist/) builds one checklist per shop, with a 1-click DigiKey CSV and pre-filled fab links. | Plug in the modules and stack the case with a PH1 screwdriver, 5 mm nut driver and tweezers: the [build guide](docs/building-instructions.md). | Studio also installs the firmware over USB-C: **Camera › Update firmware…** |
+
+Use your own 3D printer or laser cutter if you have one, or order the enclosure straight from the included files. Upgrading from an older DIY-Thermocam? Check off your existing FLIR Lepton, Breakout Board V2.0, Teensy 4.1 (V3) and 3.2" display in the parts list to reuse them in V4.
 
 Firmware 4.0.0 runs on V3 and V4 cameras (Teensy 4.1). V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.0](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.0). On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
 

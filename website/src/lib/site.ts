@@ -33,7 +33,7 @@ export const FILM = {
   src: '/film/diy-thermocam-v4.mp4',
   captions: '/film/diy-thermocam-v4.vtt',
   poster: '/film/diy-thermocam-v4.jpg',
-  seconds: 134.8,
+  seconds: 196.4,
 } as const;
 
 /* Whole seconds rounded down, the way video players show a length. */

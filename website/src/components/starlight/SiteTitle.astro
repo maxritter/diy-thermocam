@@ -6,6 +6,19 @@ const inDocs = path.startsWith('/docs/') || path.startsWith('/building-instructi
 ---
 
 <div class="dt">
+  <button
+    type="button"
+    class="sb-toggle"
+    id="sb-toggle"
+    aria-label="Collapse sidebar"
+    aria-expanded="true"
+    title="Toggle sidebar ([)"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  </button>
   <a href="/" class="brand" aria-label="DIY-Thermocam home">
     <Logo size={24} />
     <span>DIY-Thermocam</span>
@@ -16,11 +29,64 @@ const inDocs = path.startsWith('/docs/') || path.startsWith('/building-instructi
   </nav>
 </div>
 
+<script is:inline>
+  (() => {
+    const key = 'tc-docs-sidebar';
+    const root = document.documentElement;
+    const apply = (collapsed) => {
+      root.dataset.sidebarCollapsed = collapsed ? 'true' : 'false';
+      const btn = document.getElementById('sb-toggle');
+      if (btn) {
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      }
+    };
+    try {
+      apply(localStorage.getItem(key) === 'collapsed');
+    } catch {}
+    const toggle = () => {
+      const next = root.dataset.sidebarCollapsed !== 'true';
+      apply(next);
+      try {
+        localStorage.setItem(key, next ? 'collapsed' : 'open');
+      } catch {}
+    };
+    document.getElementById('sb-toggle')?.addEventListener('click', toggle);
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (!window.matchMedia('(min-width: 50rem)').matches) return;
+      e.preventDefault();
+      toggle();
+    });
+  })();
+</script>
+
 <style>
-  .dt { display: flex; align-items: center; gap: 20px; min-width: 0; }
+  .dt { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .sb-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-2);
+    color: var(--muted);
+    cursor: pointer;
+    flex: none;
+    transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background 140ms var(--ease-out);
+  }
+  .sb-toggle:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+  .sb-toggle svg { width: 16px; height: 16px; display: block; }
+  :global(:root[data-sidebar-collapsed='true']) .sb-toggle { color: var(--accent); border-color: var(--border-strong); }
+  @media (min-width: 50rem) { .sb-toggle { display: inline-flex; } }
   .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 600 14px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
   .brand:hover { color: var(--text); }
-  .tabs-top { display: flex; gap: 2px; }
+  .tabs-top { display: flex; gap: 2px; margin-left: 6px; }
   .tabs-top a { color: var(--muted); text-decoration: none; font: 500 12.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; padding: 9px 10px; border-radius: var(--radius); }
   .tabs-top a[aria-current='page'] { color: var(--text); box-shadow: inset 0 -2px 0 var(--hot); border-radius: 0; }
   .tabs-top a:hover { color: var(--text); }

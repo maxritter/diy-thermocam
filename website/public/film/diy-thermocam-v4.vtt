@@ -17,145 +17,213 @@ This is DIY-Thermocam V4.
 A thermal camera you build yourself.
 
 5
-00:00:14.340 --> 00:00:16.770
-At its heart sits a FLIR Lepton.
+00:00:14.340 --> 00:00:17.200
+At its heart sits a FLIR Lepton — choose the
 
 6
-00:00:18.100 --> 00:00:20.600
-It has nineteen thousand two hundred pixels,
+00:00:17.200 --> 00:00:22.430
+3.5, the wide-angle 3.1R, or even a 2.5.
 
 7
-00:00:20.600 --> 00:00:23.230
-and every one of them measures a temperature,
+00:00:23.180 --> 00:00:25.680
+It has nineteen thousand two hundred pixels,
 
 8
-00:00:23.380 --> 00:00:26.150
-from minus ten to four hundred fifty degrees.
+00:00:25.680 --> 00:00:28.310
+and every one of them measures a temperature,
 
 9
-00:00:28.540 --> 00:00:31.350
-The new V4 board comes fully assembled.
+00:00:28.460 --> 00:00:31.230
+from minus ten to four hundred fifty degrees.
 
 10
-00:00:31.560 --> 00:00:32.560
-No soldering.
+00:00:33.620 --> 00:00:36.720
+Every board and module arrives pre-soldered.
 
 11
-00:00:33.740 --> 00:00:36.340
-Plug in the Lepton, the Teensy, the battery
+00:00:36.720 --> 00:00:39.180
+No soldering iron needed — it stacks together
 
 12
-00:00:36.340 --> 00:00:37.750
-and the touchscreen.
+00:00:39.180 --> 00:00:40.670
+like Lego for adults.
 
 13
-00:00:38.140 --> 00:00:39.810
-Eight screws close the shell.
+00:00:42.000 --> 00:00:44.640
+Snap in the Lepton on its Breakout Board, the
 
 14
-00:00:42.600 --> 00:00:45.100
-Print the shell yourself, or have it cut from
+00:00:44.640 --> 00:00:47.820
+Teensy, the battery and the touchscreen, then
 
 15
-00:00:45.100 --> 00:00:46.100
-acrylic.
+00:00:47.820 --> 00:00:50.690
+close the shell with a screwdriver and nut driver.
 
 16
-00:00:46.100 --> 00:00:48.010
-Both come from the same design files.
+00:00:53.420 --> 00:00:55.880
+Print the shell on your own 3D printer, cut
 
 17
-00:00:50.120 --> 00:00:53.580
-Switch it on, and Firmware 4.0 opens straight
+00:00:55.880 --> 00:00:58.640
+the acrylic case on your own laser, or order
 
 18
-00:00:53.580 --> 00:00:54.850
-into the live image.
+00:00:58.640 --> 00:01:00.930
+either from our ready-to-upload files.
 
 19
-00:00:55.820 --> 00:00:59.130
-The hottest spot, the coldest spot and the center,
+00:01:03.020 --> 00:01:05.720
+Our online parts list builds one checklist per
 
 20
-00:00:59.400 --> 00:01:01.630
-measured almost nine times a second.
+00:01:05.720 --> 00:01:08.520
+shop, with pre-filled fab links and a one-click
 
 21
-00:01:05.920 --> 00:01:07.730
-Nineteen color palettes.
+00:01:08.520 --> 00:01:09.990
+DigiKey CSV.
 
 22
-00:01:08.000 --> 00:01:09.000
-Three themes.
+00:01:11.280 --> 00:01:14.340
+Already own an older DIY-Thermocam? Check off
 
 23
-00:01:11.140 --> 00:01:13.210
-Everything else is one tap away:
+00:01:14.340 --> 00:01:17.340
+your Teensy, Lepton, breakout board and display
 
 24
-00:01:13.560 --> 00:01:16.090
-set the range, place your own measuring spots,
+00:01:17.340 --> 00:01:19.190
+to reuse them in V4.
 
 25
-00:01:16.260 --> 00:01:18.700
-record photos and video, and look back in the
+00:01:21.280 --> 00:01:24.740
+Switch it on, and Firmware 4.0 opens straight
 
 26
-00:01:18.700 --> 00:01:19.700
-gallery.
+00:01:24.740 --> 00:01:26.010
+into the live image.
 
 27
-00:01:20.980 --> 00:01:22.730
-Find the overloaded breaker.
+00:01:26.980 --> 00:01:30.290
+The hottest spot, the coldest spot and the center,
 
 28
-00:01:23.040 --> 00:01:24.290
-The drafty window.
+00:01:30.560 --> 00:01:32.790
+measured almost nine times a second.
 
 29
-00:01:24.600 --> 00:01:26.630
-The one part that runs too hot.
+00:01:37.080 --> 00:01:38.890
+Nineteen color palettes.
 
 30
-00:01:28.560 --> 00:01:31.120
-With the larger battery, it runs for up to six
+00:01:39.160 --> 00:01:40.160
+Three themes.
 
 31
-00:01:31.120 --> 00:01:34.490
-hours, and it charges over USB-C.
+00:01:42.300 --> 00:01:44.680
+Tap the screen to lock the temperature range,
 
 32
-00:01:36.140 --> 00:01:39.260
-Plug in one cable, and DIY-Thermocam Studio
+00:01:44.680 --> 00:01:47.900
+place up to ninety-six measuring spots, or highlight
 
 33
-00:01:39.260 --> 00:01:42.270
-shows the same image live on your computer.
+00:01:47.900 --> 00:01:50.630
+only hot or cold zones in color.
 
 34
-00:01:43.380 --> 00:01:46.880
-Draw regions, set alarms, and export your recordings,
+00:01:51.280 --> 00:01:53.860
+Capture radiometric photos and video straight
 
 35
-00:01:46.880 --> 00:01:49.370
-on Mac, Windows and Linux.
+00:01:53.860 --> 00:01:57.340
+to microSD, review them in the gallery, or switch
 
 36
-00:01:51.640 --> 00:01:54.500
-All parts, including the sensor, come to just
+00:01:57.340 --> 00:02:00.220
+to USB file transfer mode to browse captures
 
 37
-00:01:54.500 --> 00:01:56.530
-under three hundred dollars.
+00:02:00.220 --> 00:02:01.220
+like a drive.
 
 38
-00:01:59.080 --> 00:02:02.470
-The board, the shell, the firmware and Studio:
+00:02:03.160 --> 00:02:04.910
+Find the overloaded breaker.
 
 39
-00:02:02.820 --> 00:02:05.430
-every file is yours to read and change.
+00:02:05.220 --> 00:02:06.470
+The drafty window.
 
 40
-00:02:06.960 --> 00:02:11.530
+00:02:06.780 --> 00:02:08.810
+The one part that runs too hot.
+
+41
+00:02:10.740 --> 00:02:13.300
+With the larger battery, it runs for up to six
+
+42
+00:02:13.300 --> 00:02:16.670
+hours, and it charges over USB-C.
+
+43
+00:02:18.320 --> 00:02:21.440
+Plug in one cable, and DIY-Thermocam Studio
+
+44
+00:02:21.440 --> 00:02:24.450
+shows the same image live on your computer.
+
+45
+00:02:25.460 --> 00:02:28.670
+Tune palettes, edge sharpening and color highlights,
+
+46
+00:02:28.860 --> 00:02:31.860
+or draw boxes, lines and polygons with live
+
+47
+00:02:31.860 --> 00:02:33.510
+temperature charts and alarms.
+
+48
+00:02:34.600 --> 00:02:37.180
+Re-open any saved capture to change its range
+
+49
+00:02:37.180 --> 00:02:40.320
+and emissivity later, browse the camera's SD
+
+50
+00:02:40.320 --> 00:02:44.460
+card, export MP4 or TIFF, and update firmware
+
+51
+00:02:44.460 --> 00:02:47.610
+over USB, on Mac, Windows and Linux.
+
+52
+00:02:50.000 --> 00:02:52.720
+Every part is off the shelf — check live prices
+
+53
+00:02:52.720 --> 00:02:54.760
+for your region and build your shopping list
+
+54
+00:02:54.760 --> 00:02:58.170
+online at diy-thermocam.net.
+
+55
+00:03:00.720 --> 00:03:04.110
+The board, the shell, the firmware and Studio:
+
+56
+00:03:04.460 --> 00:03:07.070
+every file is yours to read and change.
+
+57
+00:03:08.600 --> 00:03:13.170
 Build your own at diy-thermocam.net.

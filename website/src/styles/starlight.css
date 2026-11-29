@@ -76,6 +76,12 @@ mobile-starlight-toc .toggle { font: 500 12px/1 var(--font-mono); text-transform
 
 /* Sidebar */
 .sidebar-pane { border-inline-end: 1px solid var(--border); }
+@media (min-width: 50rem) {
+  :root[data-sidebar-collapsed="true"] { --sl-sidebar-width: 0px; }
+  :root[data-sidebar-collapsed="true"] nav.sidebar { display: none; }
+  :root[data-sidebar-collapsed="true"] .main-frame { padding-inline-start: 0; }
+  :root[data-sidebar-collapsed="true"]:has(#configurator) .sl-container { max-width: 78rem; }
+}
 .sidebar-content { padding: 20px 12px 40px; }
 .sidebar-content .top-level > li + li { margin-top: 10px; }
 .sidebar-content .group-label .large { font: 500 11.5px/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.09em; color: var(--dim); }
