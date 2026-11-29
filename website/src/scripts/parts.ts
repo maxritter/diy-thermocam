@@ -195,7 +195,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       fileRow(`${fab.dir}${prefix}cpl-bottom.csv`, fab.up[2]);
     const FR4 = 'hardware/enclosure/exports/fr4/';
     const SEAT_REMARK = 'Seat J2, J5 and J6 flush and square before soldering.';
-    const boardPriceHint = region === 'eu' ? '€80–95' : '$88–102';
+    const boardPriceHint = region === 'eu' ? '€65–75' : '$70–80';
     const emptyFeeHint = region === 'eu' ? '€8' : '$8';
     const boardSpecs = [
       { k: '1 · PCB Color & Finish', v: 'Green · LeadFree HASL', tag: 'For Economic PCBA' },

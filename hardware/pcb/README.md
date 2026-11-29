@@ -20,7 +20,7 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 
 **Board options:** 2 layers, 89.4 × 68.4 mm, 1.6 mm FR-4, 1 oz copper, Green solder mask (required for JLCPCB Economic PCBA), LeadFree HASL.
 
-**Assembly at JLCPCB (€88 / $95 for 2 boards):**
+**Assembly at JLCPCB (~€65 / $70 for 2 boards after coupon):**
 - Order **Economic PCBA, Bottom Side** with `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no break-off panel needed), `diy-thermocam-v4.0-bom-bottom.csv` and `diy-thermocam-v4.0-cpl-bottom.csv`. In the BOM step, **tick the unchecked checkbox on `P1,P2,P3,P4` (`C5221289`)** (JLCPCB unchecks tall pogo pins by default due to a ~€0.07/pin manual-placement fee) so all 33 lines / 56 bottom parts are assembled.
 - Then hand-solder only one 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side. Two-sided Standard PCBA files (`panel-gerbers.zip`, `bom.csv`, `cpl.csv`) remain in `fab/jlcpcb/` if you need full two-sided assembly for production runs.
 

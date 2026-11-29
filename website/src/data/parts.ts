@@ -575,7 +575,7 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     min: 'Assembly starts at 2 boards.',
     note: 'Economic (bottom-side) assembly: all 56 bottom parts pre-soldered; you only solder the 2×20 display header J1 (included in DigiKey below).',
     up: ['Gerber step', 'Assembly: BOM (33 lines, J1 omitted)', 'Assembly: CPL (56 bottom parts)'],
-    estBoard: { usd: 95, eu: 88, label: '2 boards' },
+    estBoard: { usd: 70, eu: 64.5, label: '2 boards' },
     estFr4: { usd: 4.5, eu: 4, label: '2 × 5 boards' },
   },
   seeed: {
