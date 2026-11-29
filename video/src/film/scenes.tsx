@@ -257,7 +257,7 @@ export function Assemble() {
         <Shot name="assemble" ts={ts} />
       </div>
       <BoardCard t={t} out={stack - 0.6} />
-      <Title t={t} at={word('board-1', 'board') - 0.3} until={stack - 0.4} title="Pre-soldered. Zero soldering." sub="PLUG & STACK — LIKE LEGO FOR ADULTS" y={54} />
+      <Title t={t} at={word('board-1', 'board') - 0.3} until={stack - 0.4} title="Pre-soldered. Optionally solder-free." sub="SOLDER 1 HEADER BY DEFAULT — OR ZERO" y={54} />
       {items.map(([part, text, side, at], i) => {
         const close = word('stack-1', 'close') + 0.1
         const until = i < items.length - 1 ? Math.max(close, at + 1.6) : at + 2.8
@@ -279,10 +279,10 @@ function BoardCard({ t, out }: { t: number; out: number }) {
   const k = W / IW
   const tilt = ramp(t, 0, out, (x) => x)
   const tags: [number, number, string, number, 'l' | 'r'][] = [
-    [930, 850, 'USB-C', word('board-1', 'module') - 0.1, 'l'],
+    [930, 850, 'USB-C', word('board-1', 'arrives') - 0.1, 'l'],
     [1062, 200, '5 V boost', word('board-1', 'pre-soldered'), 'r'],
-    [327, 500, 'Teensy socket', word('board-1', 'No') - 0.1, 'r'],
-    [653, 440, 'Lepton socket', word('board-1', 'soldering'), 'r'],
+    [327, 500, 'Teensy socket', word('board-1', 'header') - 0.1, 'r'],
+    [653, 440, 'Lepton socket', word('board-1', 'solder-free'), 'r'],
   ]
   return (
     <div style={{ position: 'absolute', left: (1920 - W) / 2, top: 230, width: W, height: IH * k, opacity: o, perspective: 2600 }}>
@@ -333,8 +333,8 @@ export function Cases() {
   )
   return (
     <>
-      {half('case-shell', lerp(480, 0, slide), ramp(t, 0, 0.5), '3D-printed shell', 'YOUR PRINTER OR JLC3DP')}
-      {half('case-laser', lerp(1200, 960, slide), ramp(t, laser - 0.3, laser + 0.5), 'Laser-cut acrylic', 'YOUR LASER OR FORMULOR')}
+      {half('case-shell', lerp(480, 0, slide), ramp(t, 0, 0.5), '3D-printed shell', 'PRINT IT YOURSELF OR ORDER')}
+      {half('case-laser', lerp(1200, 960, slide), ramp(t, laser - 0.3, laser + 0.5), 'Laser-cut acrylic', 'CUT IT YOURSELF OR ORDER')}
       <Title t={t} at={order - 0.15} until={L + 1} title="Make it yourself or order online" sub="3MF · STEP · SVG READY TO UPLOAD" y={68} />
     </>
   )

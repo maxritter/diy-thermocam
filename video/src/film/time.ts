@@ -18,7 +18,6 @@ const SPECS: Spec[] = [
   { id: 'sensor', lead: 0.5, tail: 1.6, gap: 1.0 },
   { id: 'assemble', lead: 0.6, tail: 2.2, gap: 1.1 },
   { id: 'cases', lead: 0.5, tail: 1.4 },
-  { id: 'order', lead: 0.6, tail: 1.4, gap: 0.9 },
   { id: 'boot', lead: 0.6, tail: 0, length: 6.0 },
   { id: 'live', lead: 0.3, tail: 1.3, dark: true },
   { id: 'palettes', lead: 2.8, tail: 1.6, dark: true },
@@ -26,7 +25,6 @@ const SPECS: Spec[] = [
   { id: 'uses', lead: 0.4, tail: 1.4, dark: true },
   { id: 'battery', lead: 0.5, tail: 1.2 },
   { id: 'studio', lead: 0.7, tail: 1.5, gap: 0.9 },
-  { id: 'price', lead: 0.7, tail: 2.0 },
   { id: 'end', lead: 0.8, tail: 3.4, gap: 1.4 },
 ]
 

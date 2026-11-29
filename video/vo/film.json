@@ -13,7 +13,7 @@
     {
       "id": "board-1",
       "scene": "assemble",
-      "text": "Every board and module arrives pre-soldered. No soldering iron needed — it stacks together like Lego for adults."
+      "text": "The board arrives pre-soldered except for one header — or optionally solder-free — and stacks together like Lego for adults."
     },
     {
       "id": "stack-1",
@@ -24,17 +24,6 @@
       "id": "case-1",
       "scene": "cases",
       "text": "Print the shell on your own 3D printer, cut the acrylic case on your own laser, or order either from our ready-to-upload files."
-    },
-    {
-      "id": "order-1",
-      "scene": "order",
-      "text": "Our online parts list builds one checklist per shop, with pre-filled fab links and a one-click DigiKey CSV.",
-      "say": "Our online parts list builds one checklist per shop, with pre-filled fab links and a one-click DigiKey C-S-V."
-    },
-    {
-      "id": "order-2",
-      "scene": "order",
-      "text": "Already own an older DIY-Thermocam? Check off your Teensy, Lepton, breakout board and display to reuse them in V4."
     },
     { "id": "boot-1", "scene": "boot", "text": "Switch it on, and Firmware 4.0 opens straight into the live image." },
     { "id": "live-1", "scene": "live", "text": "The hottest spot, the coldest spot and the center, measured almost nine times a second." },
@@ -63,12 +52,6 @@
       "scene": "studio",
       "text": "Re-open any saved capture to change its range and emissivity later, browse the camera's SD card, export MP4 or TIFF, and update firmware over USB, on Mac, Windows and Linux.",
       "say": "Re-open any saved capture to change its range and emissivity later, browse the camera's S-D card, export M-P-4 or TIFF, and update firmware over U-S-B, on Mac, Windows and Linux."
-    },
-    {
-      "id": "price-1",
-      "scene": "price",
-      "text": "Every part is off the shelf — check live prices for your region and build your shopping list online at diy-thermocam.net.",
-      "say": "Every part is off the shelf — check live prices for your region and build your shopping list online at D-I-Y thermocam dot net."
     },
     { "id": "end-1", "scene": "end", "text": "The board, the shell, the firmware and Studio: every file is yours to read and change." },
     { "id": "end-2", "scene": "end", "text": "Build your own at diy-thermocam.net." }
