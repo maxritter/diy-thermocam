@@ -8,7 +8,7 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 ---
 
 <div class="parts-top not-content">
-  <p class="dlead">Pick what you have and how the shell is made. You get one list per shop.</p>
+  <p class="dlead">Every board and module arrives pre-soldered — no soldering iron needed. Pick what you own and your shell to get one checklist per shop.</p>
   <a class="btn btn-ghost btn-sm parts-guide" href="/building-instructions/">
     <Icon name="screwdriver" /><span>Build guide</span><Icon name="chevron" />
   </a>
@@ -76,8 +76,8 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
     <div class="status" id="copy-status" role="status"></div>
     <div id="orders">
       <ul class="ssr">
-        <li>V4 main board, assembled by JLCPCB, Seeed Fusion or PCBWay ({FAB.jlc.note})</li>
-        <li>Battery floor (0.6 mm) and lid (0.4 mm): bare FR4 boards from any PCB maker</li>
+        <li>V4 main board, assembled by JLCPCB ({FAB.jlc.note})</li>
+        <li>Battery floor (0.6 mm) and lid (0.4 mm): bare FR4 boards from JLCPCB</li>
         {PARTS.map((p) => (
           <li>{p.need ? `${p.need}× ` : ''}{p.name}: {p.d}</li>
         ))}
@@ -128,10 +128,23 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
   .cur input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   .shop { margin-top: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
-  .shop-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
+  .shop-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 13px 16px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
   .shop-h h3 { margin: 0; font-size: 16px; color: var(--text); }
   .shop-h .n { font-size: 13px; color: var(--dim); }
-  .shop-h .st { margin-left: auto; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .shop-r { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+  .shop-h .st { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .badge-cart { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-size: 12px; font-weight: 500; color: var(--text); }
+  .badge-cart.muted { color: var(--muted); background: transparent; border-color: var(--border); }
+  .badge-cart svg { width: 13px; height: 13px; flex: none; color: var(--accent); }
+  .badge-cart.muted svg { color: var(--dim); }
+  .shop-tip { padding: 9px 16px; font-size: 13px; color: var(--muted); background: var(--bg-2); border-bottom: 1px solid var(--border); }
+  .shop-tip b { color: var(--text); font-weight: 600; }
+  .shop-tip a { color: var(--accent); text-decoration: none; }
+  .shop-tip a:hover { text-decoration: underline; }
+  .mini-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: 500 12.5px var(--font-sans); cursor: pointer; transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out); }
+  .mini-btn:hover { background: var(--surface-2); border-color: var(--accent); }
+  .mini-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mini-btn svg { width: 13px; height: 13px; flex: none; color: var(--accent); }
   .prow { display: grid; grid-template-columns: 56px minmax(0, 1fr) 150px 96px; gap: 14px; align-items: center; padding: 12px 16px; }
   .prow + .prow { border-top: 1px solid var(--border); }
   .thumb { width: 56px; height: 56px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--cad); overflow: hidden; display: grid; place-items: center; color: #4b4f57; }
@@ -140,9 +153,10 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
   .thumb svg { width: 26px; height: 26px; }
   .prow b { font-weight: 600; font-size: 14.5px; color: var(--text); }
   .prow .d { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .prow .warn { display: block; color: var(--amber-ink); font-size: 13px; margin-top: 2px; }
-  .prow .links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 13px; }
-  .prow .links a { text-decoration: none; color: var(--accent); }
+  .prow .warn { display: block; color: var(--amber-ink); font-size: 13px; font-weight: 500; margin-top: 3px; }
+  .prow .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 5px; font-size: 13px; }
+  .prow .links a { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; color: var(--accent); font-weight: 500; }
+  .prow .links a svg { width: 13px; height: 13px; flex: none; }
   .prow .links a:hover { text-decoration: underline; }
   .prow select { width: 100%; height: 34px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: 13px var(--font-sans); padding: 0 8px; }
   .prow .p { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--text); }
@@ -151,20 +165,39 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 
   .files { padding: 14px 16px 16px; border-top: 1px solid var(--border); background: var(--bg-2); }
   .files b.h { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+  .files b.h.sub { margin-top: 14px; }
+  .files b.h.sub-flush { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; }
+  .files b.h.sub-flush svg { width: 15px; height: 15px; color: var(--accent); flex: none; }
   .file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-top: 6px; }
   .file code { background: none; border: 0; padding: 0; font-size: 12.5px; overflow-wrap: anywhere; color: var(--text); }
   .file small { display: block; color: var(--dim); font-size: 12.5px; }
   .file a { font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; color: var(--accent); }
-  .files b.h.sub { margin-top: 14px; }
-  .pf-note { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
+  .file a:hover { text-decoration: underline; }
+  .specs-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; }
+  .sk { padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .sk dt { font-size: 11.5px; color: var(--dim); margin: 0; }
+  .sk dd { margin: 2px 0 0; font-size: 13px; color: var(--text); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .sk dd b { font-weight: 600; }
+  .sk-tag { font-size: 11px; font-weight: 600; color: var(--amber-ink); background: var(--amber-soft); border-radius: var(--radius); padding: 1px 5px; }
+  .remark-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 12.5px; color: var(--muted); }
+  .remark-bar b { color: var(--text); font-weight: 600; }
+  .remark-bar code { background: none; border: 0; padding: 0; color: var(--text); font-size: 12.5px; }
+  .callout-warn { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; align-items: start; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--amber-ink); border-radius: var(--radius); background: var(--amber-soft); font-size: 13px; line-height: 1.45; color: var(--text); }
+  .callout-warn svg { width: 16px; height: 16px; margin-top: 2px; color: var(--amber-ink); flex: none; }
+  .callout-warn b { font-weight: 600; color: var(--text); }
+  .callout-warn code { background: var(--surface); border: 1px solid var(--border); padding: 0 4px; border-radius: 2px; font-size: 12px; }
+  .callout-warn a { color: var(--accent); font-weight: 500; }
+  .fr4-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .pf-note { margin: 8px 0 6px; font-size: 13px; color: var(--muted); }
   .pfs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .pf { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
   #orders .pf code { background: none; border: 0; padding: 0; font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
   .pf .q { font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .pf .q.multi { font-size: 11.5px; font-weight: 600; color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber-ink); border-radius: var(--radius); padding: 1px 6px; }
   .pf .fl { display: inline-flex; gap: 8px; }
   .pf .fl a { font-size: 12px; font-weight: 500; text-decoration: none; color: var(--accent); }
   .pf .fl a:hover { text-decoration: underline; }
-  @container (max-width: 620px) { .pfs { grid-template-columns: minmax(0, 1fr); } }
+  @container (max-width: 620px) { .pfs, .specs-k { grid-template-columns: minmax(0, 1fr); } }
   .settings { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
   .settings li { margin: 3px 0; color: var(--muted); }
   .ssr { margin: 18px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }

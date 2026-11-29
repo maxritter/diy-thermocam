@@ -1,6 +1,6 @@
 # Build guide
 
-Turn the assembled board, four modules and a printed shell into a working camera. In each picture, the parts you add are orange.
+No soldering iron needed: every board and module arrives pre-soldered. Plug the modules into their sockets, stack the shell with a PH1 screwdriver, a 5 mm nut driver and tweezers, and flash the firmware over USB-C in Studio. In each picture, the parts you add are orange.
 
 > **V4 is experimental.** Its board and shell are not yet tested on a real camera. A V3 can run the new firmware and Studio today.
 
@@ -16,7 +16,7 @@ Turn the assembled board, four modules and a printed shell into a working camera
 | FLIR Lepton Breakout Board V2.0 + right-angle 2×10 female header *Teledyne FLIR 250-0577-00 (Rev R200) and Sullins PPPC102LJBN-RC (3.15 mm tails)* | DigiKey (or Mouser for the breakout) |
 | 3.2" touch display *ER-TFTM032-3: 4-wire SPI, 5 V, resistive touch, pin header* | BuyDisplay |
 | LiPo battery *Max 5.0 × 50.5 × 62 mm (5.45 mm swollen), 3.7 V, built-in PCM, ≥ 500 mA charge, JST-PH 2.0 mm plug, ≥ 50 mm lead. Reference: Adafruit 258 / PKCELL LP503562 (1200 mAh); or EREMIT 503450 (1000 mAh); or ampul.eu 505060 (2000 mAh, bare wires — add JST-PH plug)* | Adafruit, Eckstein, Gotron, EREMIT or ampul.eu |
-| Standoffs & screws *M2.5×20 (`EJLD-U3-M2.5-L20`), M2.5×11 (`EJLJ-U-M2.5-L11-4`), M2×12 (`EJLD-U3-M2-L12`), M2×5 (`EDLV-M2-L5`), M2.5 screws (`EDLW` / `EDLU`)* | JLCMC (same JLC cart) |
+| Standoffs & screws *M2.5×20 (`EJLD-U3-M2.5-L20`), M2.5×11 (`EJLJ-U-M2.5-L11-4`), M2×12 (`EJLD-U3-M2-L12`), M2×5 (`EDLV-M2-L5`), M2.5 screws (`EDLW` / `EDLU`)* | JLCMC (exact qty, separate JLC order) |
 | Nylon washers, 1/4"-20 hex nut, USB-C cable, microSD card *Essentra `MFW020A` + `MFW010A` nylon washers & `HNSS 025 20` tripod nut at DigiKey; any 16–32 GB Class 10 microSDHC card* | DigiKey, any shop |
 | Tools *PH1 Phillips screwdriver, 5 mm nut driver no more than 7.5 mm across, fine tweezers (no threadlocker needed)* | Any hardware store |
 

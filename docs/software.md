@@ -20,7 +20,7 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 
 | Live | An opened capture | Captures library |
 | --- | --- | --- |
-| ![Studio Live view of a house in the Ironblack palette, with the color scale and the palettes beside it](/images/studio/studio-live-standard.png) | ![A saved snapshot of a solar panel opened in Captures, with a box on the hot cell and its readings](/images/studio/studio-editor.png) | ![The Captures library listing the pictures on the camera's card](/images/studio/studio-sd-browser.png) |
+| ![Studio Live view of a house in Ironblack.](/images/studio/studio-live-standard.png) | ![Saved solar panel snapshot with a hot-cell box.](/images/studio/studio-editor.png) | ![Captures library on the microSD card.](/images/studio/studio-sd-browser.png) |
 
 <details>
 <summary>Technology and speed</summary>

@@ -17,6 +17,10 @@ export interface Offer {
   dist?: Dist;
   alt?: string;
   d?: string;
+  /** Verified distributor / manufacturer part numbers for 1-click CSV export. */
+  mpn?: string;
+  dkPn?: string;
+  minQty?: number;
   us?: number;
   eu?: number;
   euNo?: string;
@@ -42,6 +46,8 @@ export interface Part {
   usNote?: string;
   anyIn?: Region[];
   anyD?: string;
+  /** Group under "Separate local shops" in these regions (e.g. EU LiPo cells blocked from air freight). */
+  separateIn?: Region[];
   shops: Offer[];
 }
 
@@ -54,7 +60,8 @@ const digikey = (path: string) => ({
   eu: `https://www.digikey.de/de/products/detail/${path}`,
 });
 const same = (u: string) => ({ us: u, eu: u });
-const jlcmc = (path: string) => same(`https://jlcmc.com/product/s/${path}`);
+const jlcmc = (cat: 'E01' | 'E09', sku: string) =>
+  same(`https://jlcmc.com/productdetail/${cat}/${sku}`);
 
 export const USD_PER_EUR = 1.08;
 
@@ -70,6 +77,8 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: '16996',
+        dkPn: '1568-16996-ND',
         us: 35.95,
         eu: 31.91,
         u: digikey('sparkfun-electronics/16996/13158152'),
@@ -77,6 +86,7 @@ export const PARTS: Part[] = [
       {
         s: 'Mouser',
         dist: 'mouser',
+        mpn: 'DEV-16996',
         us: 35.95,
         euNo: "Mouser doesn't sell it in Europe",
         u: mouser('DEV-16996'),
@@ -99,11 +109,19 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: '500-0771-01',
         us: 172,
         eu: 152.68,
         u: digikey('flir-lepton/500-0771-01/7606616'),
       },
-      { s: 'Mouser', dist: 'mouser', us: 172, eu: 152.74, u: mouser('500-0771-01') },
+      {
+        s: 'Mouser',
+        dist: 'mouser',
+        mpn: '500-0771-01',
+        us: 172,
+        eu: 152.74,
+        u: mouser('500-0771-01'),
+      },
       { s: 'GroupGets', us: 172, u: same('https://groupgets.com/products/flir-lepton-3-5') },
     ],
   },
@@ -119,11 +137,20 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: '500-0758-03',
+        dkPn: '1577-500-0758-03-ND',
         us: 149,
         eu: 132.27,
         u: digikey('flir-lepton/500-0758-03/16694505'),
       },
-      { s: 'Mouser', dist: 'mouser', us: 149, eu: 132.31, u: mouser('500-0758-03') },
+      {
+        s: 'Mouser',
+        dist: 'mouser',
+        mpn: '500-0758-03',
+        us: 149,
+        eu: 132.31,
+        u: mouser('500-0758-03'),
+      },
     ],
   },
   {
@@ -137,11 +164,20 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: '250-0577-00',
+        dkPn: '1577-250-0577-00-ND',
         us: 66,
         eu: 57.95,
         u: digikey('flir-lepton/250-0577-00/10385179'),
       },
-      { s: 'Mouser', dist: 'mouser', us: 66, eu: 58.61, u: mouser('250-0577-00') },
+      {
+        s: 'Mouser',
+        dist: 'mouser',
+        mpn: '250-0577-00',
+        us: 66,
+        eu: 58.61,
+        u: mouser('250-0577-00'),
+      },
     ],
   },
   {
@@ -153,6 +189,8 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: 'PPPC102LJBN-RC',
+        dkPn: 'S5563-ND',
         us: 1.58,
         eu: 1.39,
         u: digikey('sullins-connector-solutions/PPPC102LJBN-RC/776021'),
@@ -178,20 +216,16 @@ export const PARTS: Part[] = [
   {
     id: 'lipo',
     name: '3.7 V LiPo battery (1000–2000 mAh)',
-    d: 'Reference: Adafruit 258 / LP503562 (1200 mAh). Max 5.0 × 50.5 × 62 mm (5.45 mm swollen) · PCM · JST-PH 2.0 mm · ≥ 50 mm lead · ≥ 500 mA charge. Always check + matches J4.',
+    d: 'Reference: Adafruit 258 / LP503562 (1200 mAh). Built-in PCM · JST-PH 2.0 mm · ≥ 50 mm lead · ≥ 500 mA charge.',
+    warn: 'Max cell size 5.0 × 50.5 × 62 mm (5.45 mm swollen) — thicker cells will not fit the cradle. Always check + matches J4.',
+    separateIn: ['eu'],
     img: '/images/parts/s-lipo.jpg',
     shops: [
       {
-        s: 'Adafruit',
-        alt: 'Adafruit 258 · 1200 mAh (US)',
-        n: 'LiPo, Adafruit 258, 1200 mAh',
-        d: '5 × 34 × 62 mm · JST-PH 2.0 mm (100 mm lead) · PCM · 2.5–3.5 h. Sits between both spacer bars. Max cell: 5.0 × 50.5 × 62 mm.',
-        us: 9.95,
-        u: same('https://www.adafruit.com/product/258'),
-      },
-      {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: '258',
+        dkPn: '1528-1838-ND',
         alt: 'DigiKey · Adafruit 258, 1200 mAh (US)',
         n: 'LiPo, Adafruit 258, 1200 mAh',
         d: '5 × 34 × 62 mm · JST-PH 2.0 mm (100 mm lead) · PCM · 2.5–3.5 h. Sits between both spacer bars.',
@@ -200,10 +234,18 @@ export const PARTS: Part[] = [
         u: digikey('adafruit-industries-llc/258/5054544'),
       },
       {
+        s: 'Adafruit',
+        alt: 'Adafruit 258 · 1200 mAh (US)',
+        n: 'LiPo, Adafruit 258, 1200 mAh',
+        d: '5 × 34 × 62 mm · JST-PH 2.0 mm (100 mm lead) · PCM · 2.5–3.5 h. Sits between both spacer bars.',
+        us: 9.95,
+        u: same('https://www.adafruit.com/product/258'),
+      },
+      {
         s: 'Eckstein',
         alt: 'Eckstein · LP503562, 1200 mAh (DE/EU)',
         n: 'LiPo PKCELL LP503562, 1200 mAh',
-        d: '5 × 35 × 62 mm · JST-PH 2.0 mm · PCM · 2.5–3.5 h. Same cell as Adafruit 258; sits between both spacer bars. Check + at J4. Max cell: 5.0 × 50.5 × 62 mm.',
+        d: '5 × 35 × 62 mm · JST-PH 2.0 mm · PCM · 2.5–3.5 h. Same cell as Adafruit 258; sits between both spacer bars.',
         eu: 5.86,
         u: same(
           'https://eckstein-shop.de/LiPo-Akku-Lithium-Ion-Polymer-Batterie-37V-1200mAh-mit-JST-PHR-2-Stecker-LP503562',
@@ -221,7 +263,7 @@ export const PARTS: Part[] = [
         s: 'EREMIT',
         alt: 'EREMIT · 503450, 1000 mAh (DE/EU)',
         n: 'LiPo EREMIT 503450, 1000 mAh',
-        d: '5 × 34 × 50 mm · JST-PH 2.0 mm · PCM · UN38.3 · 2–3 h. Sits between both spacer bars. Check + at J4.',
+        d: '5 × 34 × 50 mm · JST-PH 2.0 mm · PCM · UN38.3 · 2–3 h. Sits between both spacer bars.',
         eu: 4.83,
         u: same('https://www.eremit.de/p/eremit-3-7v-1000mah-lipo-akku-503450'),
       },
@@ -229,8 +271,8 @@ export const PARTS: Part[] = [
         s: 'ampul.eu',
         alt: 'ampul.eu · 505060, 2000 mAh (bare wires)',
         n: 'LiPo 505060, 2000 mAh',
-        d: '5.0 × 50 × 60 mm · PCM · 4–6 h. Omit the spacer bars. Max cell: 5.0 × 50.5 × 62 mm.',
-        warn: 'Ships with bare wires (no JST-PH plug) — crimp or solder a JST-PH 2.0 mm plug and verify + at J4.',
+        d: '5.0 × 50 × 60 mm · PCM · 4–6 h. Omit both battery spacer bars.',
+        warn: 'Ships with bare wires (no JST-PH plug) — crimp or solder a JST-PH 2.0 mm plug and verify + matches J4.',
         eu: 7.29,
         u: same('https://ampul.eu/en/li-po-batteries/4394-li-pol-battery-2000mah-37v-505060'),
       },
@@ -270,6 +312,8 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: '4474',
+        dkPn: '1528-4474-ND',
         us: 4.95,
         eu: 4.39,
         u: digikey('adafruit-industries-llc/4474/11587355'),
@@ -277,6 +321,7 @@ export const PARTS: Part[] = [
       {
         s: 'Mouser',
         dist: 'mouser',
+        mpn: '4474',
         us: 4.95,
         euNo: 'Mouser sells it only to business buyers in Europe',
         u: mouser('4474'),
@@ -284,8 +329,8 @@ export const PARTS: Part[] = [
     ],
   },
 
-  /* Fasteners: JLCMC (exact quantities inside the same JLC cart) + DigiKey insulating nylon washers.
-     Unit prices below are per piece; parts.ts multiplies by `need` (or `needLaser`). */
+  /* Fasteners: JLCMC exact-SKU links (exact small quantities, separate checkout from JLCPCB/JLC3DP)
+     + DigiKey insulating nylon washers. Unit prices below are per piece; parts.ts multiplies by `need`. */
   {
     id: 'so20',
     need: 4,
@@ -296,8 +341,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EJLD-U3-M2.5-L20',
         us: 0.06,
-        u: jlcmc('E09/EJLD/Double-End-Standoff-Hexagonal-Stud'),
+        u: jlcmc('E09', 'EJLD-U3-M2.5-L20'),
       },
     ],
   },
@@ -310,8 +356,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EJLJ-U-M2.5-L11-4',
         us: 0.04,
-        u: jlcmc('E09/EJLJ/M3-M4-M5-Brass-Hex-Standoff-Spacer'),
+        u: jlcmc('E09', 'EJLJ-U-M2.5-L11-4'),
       },
     ],
   },
@@ -324,8 +371,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EJLD-U3-M2-L12',
         us: 0.02,
-        u: jlcmc('E09/EJLD/Double-End-Standoff-Hexagonal-Stud'),
+        u: jlcmc('E09', 'EJLD-U3-M2-L12'),
       },
     ],
   },
@@ -338,8 +386,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EDLV-M2-L5',
         us: 0.01,
-        u: jlcmc('E02/EDLV/JIS-B-1111-Phillips-Large-Flat-Head-Screw'),
+        u: jlcmc('E01', 'EDLV-M2-L5'),
       },
     ],
   },
@@ -353,8 +402,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EDLW-S1-M2.5-L6',
         us: 0.01,
-        u: jlcmc('E02/EDLW/GB-T-819-Phillips-Countersunk-Head-Screw'),
+        u: jlcmc('E01', 'EDLW-S1-M2.5-L6'),
       },
     ],
   },
@@ -368,8 +418,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EDLW-S1-M2.5-L14',
         us: 0.01,
-        u: jlcmc('E02/EDLW/GB-T-819-Phillips-Countersunk-Head-Screw'),
+        u: jlcmc('E01', 'EDLW-S1-M2.5-L14'),
       },
     ],
   },
@@ -383,8 +434,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EDLU-S1-M-M2.5-L8',
         us: 0.01,
-        u: jlcmc('E02/EDLU/GB-T-818-823-Phillips-Pan-Head-Screw'),
+        u: jlcmc('E01', 'EDLU-S1-M-M2.5-L8'),
       },
     ],
   },
@@ -398,8 +450,9 @@ export const PARTS: Part[] = [
     shops: [
       {
         s: 'JLCMC',
+        mpn: 'EDLU-S1-M-M2.5-L14',
         us: 0.01,
-        u: jlcmc('E02/EDLU/GB-T-818-823-Phillips-Pan-Head-Screw'),
+        u: jlcmc('E01', 'EDLU-S1-M-M2.5-L14'),
       },
     ],
   },
@@ -414,6 +467,8 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: 'MFW020A',
+        dkPn: 'RPC1999-ND',
         us: 0.12,
         eu: 0.11,
         u: digikey('essentra-components/MFW020A/4105388'),
@@ -430,6 +485,8 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: 'MFW010A',
+        dkPn: 'RPC4343-ND',
         us: 0.15,
         eu: 0.14,
         u: digikey('essentra-components/MFW010A/4105387'),
@@ -445,6 +502,9 @@ export const PARTS: Part[] = [
       {
         s: 'DigiKey',
         dist: 'digikey',
+        mpn: 'HNSS 025 20',
+        dkPn: 'H233-ND',
+        minQty: 10,
         us: 1.16,
         eu: 1.03,
         u: digikey('bfirst-industrial/HNSS-025-20/2619052'),
@@ -477,7 +537,7 @@ export interface Fab {
 export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
   jlc: {
     name: 'JLCPCB',
-    url: 'https://jlcpcb.com/',
+    url: 'https://cart.jlcpcb.com/quote?pcbColor=Black&typeNum=4&pcbAType=0&patchLocation=TB',
     dir: 'hardware/pcb/fab/jlcpcb/',
     gerbers: 'panel-gerbers.zip',
     min: 'Assembly starts at 2 boards.',
@@ -574,16 +634,15 @@ export const MAKERS: Maker[] = [
     id: 'jlc3dp',
     kind: 'print',
     name: 'JLC3DP',
-    url: 'https://jlc3dp.com/',
-    short: 'MJF PA12 nylon, in the same JLC cart',
-    how: 'MJF PA12 nylon, dyed black.',
-    where: 'Ships worldwide from China, in the same cart as JLCPCB and JLCMC.',
+    url: 'https://jlc3dp.com/3d-printing-quote',
+    short: 'MJF PA12 nylon, combined JLC cart',
+    how: 'MJF PA12-HP nylon, dyed black.',
+    where: 'Combines shipping in the same JLC cart as JLCPCB.',
     order: [
-      'Technology: MJF (Nylon). Material: PA12, or PA12S if it is offered (takes the dye more evenly).',
-      'Surface Finish: Yes → Dyeing → Dyed Black (skip Sanding). That is the matte black in the pictures.',
-      'Thread: No: every screw goes into a metal standoff or nut.',
-      'Product Desc: Plastic Enclosure (only for customs).',
-      "Not SLA resin, even on discount: JLC3DP's Imagine Black has a 46 °C heat-deflection temperature and is not UV/outdoor-safe, so a running camera or warm car will warp it.",
+      'Technology: MJF (Nylon). Material: PA12-HP Nylon (or PA12S).',
+      'Surface Finish: Yes → Dyeing → Dyed Black (skip Sanding).',
+      'Thread: No. Product Desc: Plastic Enclosure.',
+      'Skip SLA resin (Imagine Black): its 46 °C heat limit warps in sun or a warm car.',
     ],
     est: {
       shell: 25.43,
@@ -606,9 +665,9 @@ export const MAKERS: Maker[] = [
     id: 'formulor',
     kind: 'laser',
     name: 'Formulor',
-    url: 'https://www.formulor.de/en/',
+    url: 'https://www.formulor.de/dateien',
     short: 'Berlin, ships in Europe (~€18)',
-    how: 'Acrylglas Spezial → Acrylglas GS matt — schwarz, opak, einseitig matt (9H01 SC), 3 mm, Platte P2 (384 × 384 mm; P1 is too small). Ask Formulor to confirm 2.8–3.2 mm thickness before cutting.',
+    how: 'Acrylglas GS matt — schwarz, opak, einseitig matt (9H01 SC), 3 mm. Plate P2 (384 × 384 mm) auto-selects on upload.',
     where: 'Ships from Germany: €5.90 within Germany, free from €50.',
     file: 'svg',
     est: {

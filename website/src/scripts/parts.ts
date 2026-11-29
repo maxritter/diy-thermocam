@@ -16,6 +16,7 @@ import {
 const GH = 'https://github.com/maxritter/diy-thermocam/raw/master/';
 const TREE = 'https://github.com/maxritter/diy-thermocam/tree/master/';
 const F = 'diy-thermocam-v4.0-';
+const JLCPCB_FR4_URL = 'https://cart.jlcpcb.com/quote?pcbColor=Black';
 
 const ICON: Record<string, string> = {
   header:
@@ -23,6 +24,24 @@ const ICON: Record<string, string> = {
   screw:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 4h12l-6 4z"/><path d="M12 8v13M9 11l6-1M9 14l6-1M9 17l6-1"/></svg>',
   nut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h10l5 8.5-5 8.5H7L2 12z"/><circle cx="12" cy="12" r="3.5"/></svg>',
+};
+
+const UI_ICON = {
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5M12 17h.01"/></svg>',
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>',
+  download:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  layers:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
+  check:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+};
+
+const csvCell = (v: string | number) => {
+  const s = String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 const form = document.getElementById('cfg') as HTMLFormElement | null;
@@ -93,29 +112,64 @@ if (form && orders && totalEl && plusEl && statusEl) {
     return `<div class="file"><span><code>${esc(name)}</code><small>${esc(label)}: ${esc(where)}</small></span><a href="${href}">${folder ? 'Open folder' : 'Download'}</a></div>`;
   }
 
+  interface CsvItem {
+    qty: number;
+    mpn: string;
+    dkPn: string;
+    ref: string;
+  }
   interface Row {
     html: string;
     price?: number | null;
     own?: boolean;
     pending?: boolean;
   }
+  interface ShopGroup {
+    rows: Row[];
+    extra: string;
+    csv: CsvItem[];
+  }
+  const specGrid = (items: { k: string; v: string; tag?: string }[]) =>
+    `<dl class="specs-k">${items
+      .map(
+        (it) =>
+          `<div class="sk"><dt>${esc(it.k)}</dt><dd><b>${esc(it.v)}</b>${it.tag ? `<span class="sk-tag">${esc(it.tag)}</span>` : ''}</dd></div>`,
+      )
+      .join('')}</dl>`;
+  const warnBox = (title: string, body: string) =>
+    `<div class="callout-warn">${UI_ICON.warn}<div><b>${esc(title)}</b> ${body}</div></div>`;
+  const triggerDownload = (filename: string, content: string) => {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  let lastCsv: Record<string, { filename: string; content: string }> = {};
+
   function render() {
     const st = state();
+    lastCsv = {};
     for (const fs of (form as HTMLFormElement).querySelectorAll<HTMLFieldSetElement>(
       'fieldset[data-kind]',
     ))
       fs.hidden = fs.dataset.kind !== st.shell;
     const fab = FAB[st.fab];
-    const groups: Record<string, { rows: Row[]; extra: string }> = {};
+    const groups: Record<string, ShopGroup> = {};
     const order: string[] = [];
     let total = 0;
     let converted = false;
-    const add = (shop: string, entry: Row) => {
+    const add = (shop: string, entry: Row, csvItem?: CsvItem) => {
       if (!groups[shop]) {
-        groups[shop] = { rows: [], extra: '' };
+        groups[shop] = { rows: [], extra: '', csv: [] };
         order.push(shop);
       }
       groups[shop].rows.push(entry);
+      if (csvItem) groups[shop].csv.push(csvItem);
     };
 
     /* Board fab: assembled main board and the bare FR4 battery boards, each with realistic estimates
@@ -125,47 +179,49 @@ if (form && orders && totalEl && plusEl && statusEl) {
     const boardEst = `<span class="p">${estMoney(fab.estBoard.usd)}<small>${esc(fab.estBoard.label)}</small></span>`;
     const fr4Est = `<span class="p">${estMoney(fab.estFr4.usd)}<small>${esc(fab.estFr4.label)}</small></span>`;
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>V4 main board, assembled</b><span class="d">${esc(fab.note)} ${esc(fab.min)}</span><span class="links"><a href="${fab.url}">${esc(fab.name)}</a></span></span><span></span>${boardEst}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>V4 main board, assembled</b><span class="d">${esc(fab.note)} ${esc(fab.min)}</span><span class="links"><a class="act-link" href="${fab.url}">Open JLCPCB (pre-filled) ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
     });
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">0.6 mm floor + 0.4 mm lid, no copper, black mask. Same for both cases.</span></span><span></span>${fr4Est}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (0.6 mm floor + 0.4 mm lid, black mask, no assembly). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
     });
-    const boardFiles = (prefix: string, drawings: string) =>
+    const boardFiles = (prefix: string) =>
       fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
       fileRow(`${fab.dir}${prefix}bom.csv`, fab.up[1]) +
-      fileRow(`${fab.dir}${prefix}cpl.csv`, fab.up[2]) +
-      (fab.drawings
-        ? fileRow(`hardware/pcb/fab/${drawings}assembly-bottom.pdf`, 'Assembly drawings') +
-          fileRow(`hardware/pcb/fab/${drawings}assembly-top.pdf`, 'Assembly drawings')
-        : '');
+      fileRow(`${fab.dir}${prefix}cpl.csv`, fab.up[2]);
     const FR4 = 'hardware/enclosure/exports/fr4/';
-    const jlc = st.fab === 'jlc';
-    const std = jlc ? ', Standard' : '';
-    /* JLCPCB's Gerber holds the board in a break-off frame (two-sided assembly needs 70 × 70 mm). */
-    const panel = jlc
-      ? [
-          'Delivery Format: Panel by Customer, 1 × 1',
-          'Edge Rails/Fiducials: Added by Customer',
-          'Confirm Production file + Confirm Parts Placement: Yes',
-          'Click NEXT twice to reach Bill of Materials, upload BOM + CPL, then click Process BOM & CPL',
-          'Product Description: Research\\Education\\DIY\\Entertainment (for customs)',
-        ]
-      : [];
     const SEAT_REMARK = 'Seat J1, J2, J5 and J6 flush and square before soldering.';
-    const list = (items: string[]) =>
-      `<ul class="settings">${items.map((s) => `<li>${s}</li>`).join('')}</ul>`;
+    const boardPriceHint = region === 'eu' ? '~€90–100' : '~$95–105';
+    const emptyFeeHint = region === 'eu' ? '~€8' : '~$8';
     groups[fab.name].extra =
-      `<div class="files"><b class="h">Main board: files to upload</b>${boardFiles(F, F)}${list([
-        '2 layers, 1.6 mm FR-4, lead-free HASL or ENIG',
-        `Assembly: both sides${std}`,
-        ...panel,
-        ...(jlc ? [`Remark: <q>${esc(SEAT_REMARK)}</q>`] : []),
-        `Check pin 1 against the <a href="${GH}hardware/pcb/fab/${F}assembly-bottom.pdf">assembly drawing</a>`,
-        ...(jlc ? ['Snap the board out by bending the frame, not the board'] : []),
-      ])}` +
-      `<b class="h sub">Battery floor and lid: files to upload</b>${fileRow(`${FR4}${F}battery_floor-gerbers.zip`, 'Gerber step, 0.6 mm thick')}${fileRow(`${FR4}${F}battery_lid-gerbers.zip`, 'Gerber step, 0.4 mm thick')}${list(
-        ['Bare FR-4, no copper, black solder mask'],
-      )}</div>`;
+      `<div class="files">` +
+      `<b class="h">1. Main board — upload Gerber first, then check every setting below</b>` +
+      boardFiles(F) +
+      specGrid([
+        { k: 'Delivery Format', v: 'Panel by Customer · 1 × 1', tag: 'Reset on upload' },
+        { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
+        { k: 'PCB Assembly', v: 'Standard · Both Sides · Qty 2', tag: 'Not Top only' },
+        { k: 'Edge Rails / Fiducials', v: 'Added by Customer' },
+        { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
+        { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
+      ]) +
+      `<div class="remark-bar"><span><b>Assembly remark:</b> <code>${esc(SEAT_REMARK)}</code></span><button type="button" class="mini-btn" data-copy-text="${esc(SEAT_REMARK)}">${UI_ICON.copy}<span>Copy</span></button></div>` +
+      warnBox(
+        'Check before adding to cart:',
+        `Click <b>NEXT</b> twice to reach <b>Bill of Materials</b>, upload BOM + CPL, and click <b>Process BOM &amp; CPL</b>. Confirm <b>34 lines / 57 parts</b> match (${esc(boardPriceHint)} for 2 boards). If the cart shows ${esc(emptyFeeHint)}, zero parts are assembled. Check pin 1 against the <a href="${GH}hardware/pcb/fab/${F}assembly-bottom.pdf">bottom assembly PDF</a>, and bend the frame to snap the board free while keeping the board flat.`,
+      ) +
+      `<div class="fr4-box">` +
+      `<b class="h sub-flush">${UI_ICON.layers}<span>2. Add both bare FR4 battery boards to the same JLCPCB cart</span></b>` +
+      `<p class="pf-note">Upload each zip as a separate bare-PCB order (no assembly, black solder mask). JLCPCB resets thickness to 1.6 mm on load — set the exact thickness below.</p>` +
+      fileRow(
+        `${FR4}${F}battery_floor-gerbers.zip`,
+        'Set PCB Thickness = 0.6 mm · Black mask · No assembly',
+      ) +
+      fileRow(
+        `${FR4}${F}battery_lid-gerbers.zip`,
+        'Set PCB Thickness = 0.4 mm · Black mask · No assembly',
+      ) +
+      `</div>` +
+      `</div>`;
 
     /* The shell: who makes it, what to order there, the price and the files. */
     const PRINTED = 'hardware/enclosure/exports/3d-printed/';
@@ -187,7 +243,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       const basis = !m.own && est != null && m.est ? ` Estimate: ${m.est.basis}.` : '';
       add(m.name, {
         own: m.own,
-        html: `<div class="prow">${thumb({ img })}<span><b>${esc(what)}</b><span class="d">${esc(m.how)}${m.where ? ` ${esc(m.where)}` : ''}${esc(basis)}</span>${m.url ? `<span class="links"><a href="${esc(m.url)}">Open ${esc(m.name)}</a></span>` : ''}</span><span></span><span class="p">${price}</span></div>`,
+        html: `<div class="prow">${thumb({ img })}<span><b>${esc(what)}</b><span class="d">${esc(m.how)}${m.where ? ` ${esc(m.where)}` : ''}${esc(basis)}</span>${m.url ? `<span class="links"><a class="act-link" href="${esc(m.url)}">Open ${esc(m.name)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">${price}</span></div>`,
       });
       groups[m.name].extra += f;
     };
@@ -201,31 +257,39 @@ if (form && orders && totalEl && plusEl && statusEl) {
           const links = ['step', 'stl', '3mf']
             .map((x) => `<a href="${GH}${base}.${x}">${x.toUpperCase()}</a>`)
             .join('');
-          return `<div class="pf"><code>${esc(pp.file)}</code><span class="q">× ${pp.qty}</span><span class="fl">${links}</span></div>`;
+          const qClass = pp.qty > 1 ? 'q multi' : 'q';
+          const qText = pp.qty > 1 ? `SET QTY × ${pp.qty}` : `× ${pp.qty}`;
+          return `<div class="pf"><code>${esc(pp.file)}</code><span class="${qClass}">${qText}</span><span class="fl">${links}</span></div>`;
         })
         .join('');
       return `<p class="pf-note">${esc(note)}</p><div class="pfs">${rows}</div>`;
     };
     /* Print services want one part per file; the zip holds every part once as STEP and STL,
        plus ORDER.txt with the quantities. */
-    const serviceFiles = (m: Maker, zip: string, parts: PrintPart[], count: number) =>
-      filesBox(
+    const serviceFiles = (m: Maker, zip: string, parts: PrintPart[], count: number) => {
+      const multis = parts
+        .filter((pp) => pp.qty > 1)
+        .map((pp) => `<code>${esc(pp.file)}</code> (×${pp.qty})`);
+      return filesBox(
         'Files to upload',
         fileRow(
           zip,
-          `${m.name}. Unzip, then upload the ${count} files in step/ (or stl/, not both) and set each quantity as in ORDER.txt.`,
+          `${m.name}. Unzip and drag all ${count} files from step/ at once (or stl/, never both).`,
         ) +
-          partFiles(parts, 'Or single files:') +
-          `<b class="h sub">Choose on the order form</b><ul class="settings">${(
-            m.order ?? [
-              'MJF or SLS PA12 nylon, black (dyed). That is the matte black in the pictures.',
-              'No sanding and no threads: every screw goes into a metal standoff or nut.',
-              'Avoid standard resins: they get brittle and soften in a hot car.',
-            ]
-          )
-            .map((s) => `<li>${esc(s)}</li>`)
-            .join('')}</ul>`,
+          partFiles(parts, 'Check every quantity — parts marked amber need 2 pieces:') +
+          `<b class="h sub">Set AFTER uploading your STEP files</b>` +
+          specGrid([
+            { k: 'Technology', v: 'MJF (Nylon)', tag: 'Reset on upload' },
+            { k: 'Material', v: 'PA12-HP Nylon (or PA12S)' },
+            { k: 'Surface Finish', v: 'Yes → Dyeing → Dyed Black', tag: 'Skip Sanding' },
+            { k: 'Thread / Desc', v: 'Thread: No · Plastic Enclosure' },
+          ]) +
+          warnBox(
+            'Two traps to avoid:',
+            `Uploading resets JLC3DP to SLA resin — skip Imagine Black (46 °C heat limit warps in sun or a warm car). Also set <b>Qty = 2</b> on ${multis.join(' and ')}.`,
+          ),
       );
+    };
 
     if (st.shell === 'print') {
       const m = maker(st.pmaker, 'print');
@@ -248,19 +312,47 @@ if (form && orders && totalEl && plusEl && statusEl) {
     } else {
       const m = maker(st.lmaker, 'laser');
       const sheet = `${LASER}${F}laser-sheet.${m.file ?? 'svg'}`;
+      const laserExtra = m.own
+        ? filesBox(
+            'File to cut',
+            fileRow(
+              sheet,
+              'your laser. Blue hairlines cut, red ones engrave the optional logo. Parts span 213.1 × 195.6 mm (0.35 mm kerf).',
+              'Open in',
+            ),
+          )
+        : m.id === 'formulor'
+          ? filesBox(
+              'File to upload',
+              fileRow(
+                sheet,
+                'Formulor (plate P2 auto-selects from the 213.1 × 195.6 mm drawing).',
+              ) +
+                `<b class="h sub">Choose on Formulor after upload</b>` +
+                specGrid([
+                  { k: 'Material', v: 'Acrylglas Spezial → Acrylglas GS matt' },
+                  { k: 'Color', v: 'schwarz, opak, einseitig matt (9H01 SC)' },
+                  { k: 'Thickness', v: '3 mm', tag: 'Confirm 2.8–3.2 mm' },
+                  { k: 'Plate', v: 'P2 (384 × 384 mm)', tag: 'Auto-selected' },
+                ]) +
+                warnBox(
+                  'Expected yellow warning:',
+                  'Formulor flags 8 tiny 0.8 mm button bridges as open paths (non-blocking) — keep them, they hold the spare keys.',
+                ),
+            )
+          : filesBox(
+              'File to upload',
+              fileRow(
+                sheet,
+                `${m.name}. 3 mm black matte cast acrylic (213.1 × 195.6 mm; confirm 2.8–3.2 mm thickness). Blue cuts, red engraves.`,
+              ),
+            );
       shellRow(
         m,
         'Acrylic case, one 3 mm sheet',
         '/images/v4/laser-sheet.jpg',
         m.est?.shell,
-        filesBox(
-          m.own ? 'File to cut' : 'File to upload',
-          fileRow(
-            sheet,
-            `${m.own ? 'your laser' : m.name}. Blue hairlines cut, red ones engrave the logo (optional), as Formulor asks; other services may want other colours. The parts take 213.1 × 195.6 mm. The file allows for a 0.35 mm kerf. The four keys (a spare of each) hang on 0.8 mm bridges.`,
-            m.own ? 'Open in' : 'Upload at',
-          ),
-        ),
+        laserExtra,
       );
       const s = maker(st.smaker, 'print');
       shellRow(
@@ -281,15 +373,16 @@ if (form && orders && totalEl && plusEl && statusEl) {
       );
     }
 
+    const SEPARATE_GROUP = region === 'eu' ? 'Separate local shops' : 'Any local shop';
     for (const p of PARTS as Part[]) {
       if (p.own && st.own.includes(p.own)) continue;
       if (p.sensor && p.sensor !== st.sensor) continue;
       if (p.shell && !p.shell.includes(st.shell as never)) continue;
       if (p.anyIn?.includes(region)) {
         const ex = p.shops.find((s) => s[region] != null);
-        add('Any shop', {
+        add(SEPARATE_GROUP, {
           own: true,
-          html: `<div class="prow">${thumb(p)}<span><b>${esc(p.name)}</b><span class="d">${esc(p.anyD || p.d)}</span>${ex ? `<span class="links"><a href="${esc(ex.u[region])}">For example at ${esc(ex.s)}</a></span>` : ''}</span><span></span><span class="p">Any shop</span></div>`,
+          html: `<div class="prow">${thumb(p)}<span><b>${esc(p.name)}</b><span class="d">${esc(p.anyD || p.d)}</span>${ex ? `<span class="links"><a href="${esc(ex.u[region])}">Example at ${esc(ex.s)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">Any shop</span></div>`,
         });
         continue;
       }
@@ -308,7 +401,8 @@ if (form && orders && totalEl && plusEl && statusEl) {
         p.shops.length > 1
           ? `<select aria-label="Shop for ${esc(p.name)}" data-part="${p.id}">${p.shops.map((s, k) => `<option value="${k}"${k === i ? ' selected' : ''}${usable(s) ? '' : ' disabled'}>${esc(s.alt || s.s)}${usable(s) ? '' : ' (not in Europe)'}</option>`).join('')}</select>`
           : '<span></span>';
-      const link = `<a href="${esc(o.u[region])}">Open at ${esc(o.s)}</a>`;
+      const linkLabel = o.s === 'JLCMC' ? `Open SKU ${o.mpn ?? ''}` : `Open at ${o.s}`;
+      const link = `<a href="${esc(o.u[region])}">${esc(linkLabel)} ${UI_ICON.ext}</a>`;
       const alt = p.shops
         .filter((s, k) => k !== i && s.s !== o.s && usable(s))
         .map((s) => `<a href="${esc(s.u[region])}">or ${esc(s.s)}</a>`)
@@ -326,41 +420,90 @@ if (form && orders && totalEl && plusEl && statusEl) {
           notes += `<span class="d">${esc(m.euNo)}, so it comes from ${esc(o.s)}.</span>`;
       }
       let priceHtml: string;
-      if (line == null) priceHtml = '<span class="pending">Price to come</span>';
+      if (line == null || !pr) priceHtml = '<span class="pending">Price to come</span>';
       else {
+        const unit = pr.v;
         priceHtml =
           money(line) +
           (p.pack
             ? '<small>pack of 100</small>'
             : qty > 1
-              ? `<small>${qty} × ${money(pr!.v)}</small>`
-              : pr?.conv
+              ? `<small>${qty} × ${money(unit)}</small>`
+              : pr.conv
                 ? '<small>converted</small>'
                 : '');
         total += line;
-        if (pr?.conv) converted = true;
+        if (pr.conv) converted = true;
       }
-      add(o.s, {
-        price: line,
-        pending: !!o.pending,
-        html: `<div class="prow">${thumb(p)}<span><b>${need ? `${need}× ` : ''}${esc(o.n || p.name)}</b><span class="d">${esc(o.d || p.d)}</span>${notes}<span class="links">${link}${alt}</span></span>${sel}<span class="p">${priceHtml}</span></div>`,
-      });
+      const groupName = p.separateIn?.includes(region) ? SEPARATE_GROUP : o.s;
+      const csvItem =
+        (o.s === 'DigiKey' || o.s === 'Mouser') && o.mpn
+          ? {
+              qty: o.minQty ?? qty,
+              mpn: o.mpn,
+              dkPn: o.dkPn ?? '',
+              ref: (o.n || p.name).slice(0, 22),
+            }
+          : undefined;
+      add(
+        groupName,
+        {
+          price: line,
+          pending: !!o.pending,
+          html: `<div class="prow">${thumb(p)}<span><b>${need ? `${need}× ` : ''}${esc(o.n || p.name)}</b><span class="d">${esc(o.d || p.d)}</span>${notes}<span class="links">${link}${alt}</span></span>${sel}<span class="p">${priceHtml}</span></div>`,
+        },
+        csvItem,
+      );
     }
 
     let html = '';
     let shops = 0;
-    order.sort((a, b) => Number(a === 'Any shop') - Number(b === 'Any shop'));
+    const isSeparate = (n: string) => n === 'Separate local shops' || n === 'Any local shop';
+    order.sort((a, b) => Number(isSeparate(a)) - Number(isSeparate(b)));
     for (const name of order) {
       const g = groups[name];
       if (!g.rows.every((r) => r.own || r.pending)) shops++;
       const sub = g.rows.reduce((a, r) => a + (r.price || 0), 0);
-      const note =
-        name === 'JLCMC'
-          ? '<span class="n">Ships in the same JLC cart as JLCPCB &amp; JLC3DP — exact quantities, no 100-packs.</span>'
-          : name === 'Any shop'
-            ? '<span class="n">Not in the total</span>'
-            : '';
-      html += `<section class="shop" aria-label="${esc(name)}"><div class="shop-h"><h3>${esc(name)}</h3><span class="n">${g.rows.length}${g.rows.length === 1 ? ' item' : ' items'}</span>${note}<span class="st">${sub ? money(sub) : ''}</span></div>${g.rows.map((r) => r.html).join('')}${g.extra || ''}</section>`;
+      let badge = '';
+      let tip = '';
+      let action = '';
+      if (name === 'JLCPCB' || name === 'JLC3DP') {
+        badge = `<span class="badge-cart">${UI_ICON.cart}<span>Combined JLC cart</span></span>`;
+      } else if (name === 'JLCMC') {
+        badge = `<span class="badge-cart muted">${UI_ICON.cart}<span>Separate JLC order · exact qty</span></span>`;
+        tip =
+          '<div class="shop-tip">Each link opens the exact fastener SKU directly (1-click Add to Cart). JLCMC checks out separately from JLCPCB and JLC3DP.</div>';
+      } else if (name === 'DigiKey' && g.csv.length > 0) {
+        const lines = [
+          'Quantity,Manufacturer Part Number,DigiKey Part Number,Customer Reference',
+          ...g.csv.map((c) => [c.qty, c.mpn, c.dkPn, c.ref].map(csvCell).join(',')),
+        ];
+        lastCsv.DigiKey = {
+          filename: 'diy-thermocam-v4-digikey.csv',
+          content: `${lines.join('\n')}\n`,
+        };
+        action = `<button type="button" class="mini-btn" data-csv="DigiKey">${UI_ICON.download}<span>Download CSV</span></button>`;
+        const dkHost = region === 'eu' ? 'digikey.de' : 'digikey.com';
+        tip = `<div class="shop-tip">Upload this CSV in your ${dkHost} Cart (<b>Upload a File</b>) or <b>myLists</b> to add all ${g.csv.length} parts at once — no login needed.</div>`;
+      } else if (name === 'Mouser' && g.csv.length > 0) {
+        const lines = [
+          'Manufacturer Part Number,Quantity,Customer Part Number',
+          ...g.csv.map((c) => [c.mpn, c.qty, c.ref].map(csvCell).join(',')),
+        ];
+        lastCsv.Mouser = {
+          filename: 'diy-thermocam-v4-mouser.csv',
+          content: `${lines.join('\n')}\n`,
+        };
+        action = `<button type="button" class="mini-btn" data-csv="Mouser">${UI_ICON.download}<span>Download CSV</span></button>`;
+        const mUrl = region === 'eu' ? 'https://www.mouser.de/Bom/' : 'https://www.mouser.com/Bom/';
+        tip = `<div class="shop-tip">Upload this CSV in <a href="${mUrl}">Mouser BOM Tool</a> (free My Mouser login required).</div>`;
+      } else if (name === 'Separate local shops') {
+        tip =
+          '<div class="shop-tip">Air-freight rules block DigiKey and Mouser from shipping standalone LiPo cells to Europe, so grab the battery and microSD card locally.</div>';
+      } else if (name === 'Any local shop') {
+        badge = '<span class="n">Not in the total</span>';
+      }
+      html += `<section class="shop" aria-label="${esc(name)}"><div class="shop-h"><h3>${esc(name)}</h3><span class="n">${g.rows.length}${g.rows.length === 1 ? ' item' : ' items'}</span>${badge}<span class="shop-r">${action}${sub ? `<span class="st">${money(sub)}</span>` : ''}</span></div>${tip}${g.rows.map((r) => r.html).join('')}${g.extra || ''}</section>`;
     }
     (orders as HTMLElement).innerHTML =
       html || '<div class="empty">Nothing to buy. You have every part.</div>';
@@ -377,6 +520,32 @@ if (form && orders && totalEl && plusEl && statusEl) {
         (orders as HTMLElement)
           .querySelector<HTMLSelectElement>(`select[data-part="${id}"]`)
           ?.focus();
+      });
+    }
+    for (const btn of (orders as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      'button[data-csv]',
+    )) {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.csv ?? '';
+        const item = lastCsv[key];
+        if (!item) return;
+        triggerDownload(item.filename, item.content);
+        (statusEl as HTMLElement).textContent = `Downloaded ${item.filename}.`;
+      });
+    }
+    for (const btn of (orders as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      'button[data-copy-text]',
+    )) {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.copyText ?? '';
+        if (!val) return;
+        const done = () => {
+          btn.innerHTML = `${UI_ICON.check}<span>Copied</span>`;
+          setTimeout(() => {
+            btn.innerHTML = `${UI_ICON.copy}<span>Copy</span>`;
+          }, 1800);
+        };
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(val).then(done, () => {});
       });
     }
   }

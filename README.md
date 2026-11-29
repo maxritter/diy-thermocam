@@ -5,7 +5,7 @@
 <h1>DIY-Thermocam<br><sub>Build your own thermal camera</sub></h1>
 
 **A thermal camera that knows the temperature of every pixel. Every file to build it is public.**<br>
-One factory-assembled board, a FLIR Lepton on its Breakout Board V2.0 and a printed case, put together with screwdrivers. No soldering.
+Every board and module arrives pre-soldered: plug in the modules, stack the shell with a screwdriver and nut driver, and flash the firmware over USB-C. No soldering iron required.
 
 <a href="https://github.com/maxritter/diy-thermocam/releases"><img src="https://img.shields.io/github/v/release/maxritter/diy-thermocam?sort=semver&amp;style=for-the-badge&amp;label=latest&amp;color=e8661a&amp;labelColor=30363d" alt="Latest release"></a>
 <a href="https://github.com/maxritter/diy-thermocam/releases"><img src="https://img.shields.io/github/downloads/maxritter/diy-thermocam/total?style=for-the-badge&amp;color=e8661a&amp;labelColor=30363d" alt="Downloads"></a>
@@ -32,7 +32,7 @@ One factory-assembled board, a FLIR Lepton on its Breakout Board V2.0 and a prin
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="website/public/images/brand/readme-hero-dark.webp">
-  <img src="website/public/images/brand/readme-hero-light.webp" alt="The DIY-Thermocam V4 with a live thermal image on its touchscreen, Studio measuring a hot breaker on a computer, and five thermal pictures: a solar panel, a house in winter, a dog, a circuit board and a fox at night." width="840">
+  <img src="website/public/images/brand/readme-hero-light.webp" alt="DIY-Thermocam V4 showing a live thermal image, Studio measuring a hot breaker, and five thermal captures" width="840">
 </picture>
 
 <sub>V4 is experimental: its board and case haven't been tested on a real camera yet. A V3 runs firmware 4.0 and Studio today.<br>The thermal pictures are example scenes, rendered the way Studio exports them.</sub>
@@ -50,7 +50,7 @@ One factory-assembled board, a FLIR Lepton on its Breakout Board V2.0 and a prin
 
 | Sensor | Range | Battery | Parts |
 | --- | --- | --- | --- |
-| FLIR Lepton 3.5 or 3.1R, 160 × 120 pixels | −10 to +450 °C, under 50 mK | 2.5–3.5 hours on the 1200 mAh LiPo, up to 6 with a 2000 mAh cell | About $356, or $184 without the sensor |
+| FLIR Lepton 3.5 or 3.1R, 160 × 120 pixels | −10 to +450 °C, under 50 mK | 2.5–3.5 hours on the 1200 mAh LiPo, up to 6 with a 2000 mAh cell | About $359, or $187 without the sensor |
 
 ## Build one
 

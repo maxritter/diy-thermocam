@@ -49,22 +49,22 @@ One board, fully assembled by the fab. You plug in the Teensy 4.1, the FLIR Lept
 
 ### Ordering the assembled board
 
-1. Check the interactive [bill of materials](/docs/partlist/).
-2. Download your fab's folder from [`hardware/pcb/fab/`](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb/fab): `jlcpcb/`, `seeed/` or `pcbway/`.
-3. Place one assembly order at JLCPCB, Seeed Studio Fusion or PCBWay.
-4. Follow the order settings and checks in the [PCB README](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb#order-the-board).
+1. Open the interactive [parts list](/docs/partlist/) for pre-filled shop links, CSV downloads and every upload file.
+2. Upload `diy-thermocam-v4.0-panel-gerbers.zip`, `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` from [`hardware/pcb/fab/jlcpcb/`](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb/fab/jlcpcb).
+3. Follow the full checklist in the [PCB README](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb#order-the-board).
 
-At JLCPCB:
+At JLCPCB, set these **after** uploading the Gerber zip (JLCPCB resets finish and panel mode on upload):
 
-- Choose *Panel by Customer* (1×1, no edge rails) and *Tooling holes: Added by Customer*.
-- Every part comes from JLCPCB's own stock.
+- **Delivery Format:** *Panel by Customer* (1×1) and **Edge Rails/Fiducials:** *Added by Customer*.
+- **Surface Finish:** *LeadFree HASL* or *ENIG* (not OSP).
+- **PCB Assembly:** *Standard*, *Both Sides*, Qty 2 (minimum).
+- Click **NEXT** twice, upload BOM + CPL, click **Process BOM & CPL**, and confirm **34 lines / 57 parts** match (~€90–100 for 2 boards).
 
 <details>
-<summary>What each fab folder holds</summary>
+<summary>Other PCB fabs and what each folder holds</summary>
 
-- `diy-thermocam-v4.0-panel-gerbers.zip` (JLCPCB) or `diy-thermocam-v4.0-gerbers.zip` (Seeed, PCBWay), plus `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv`.
-
-The JLCPCB Gerber puts the board in a 107.4 × 86.4 mm break-off frame. JLCPCB assembles both sides only on panels of at least 70 × 70 mm.
+- `hardware/pcb/fab/` also keeps ready-to-upload folders for `seeed/` and `pcbway/` (`diy-thermocam-v4.0-gerbers.zip`, BOM and CPL).
+- The JLCPCB Gerber puts the board in a 107.4 × 86.4 mm break-off frame. JLCPCB assembles both sides only on panels of at least 70 × 70 mm.
 
 </details>
 
@@ -93,30 +93,31 @@ Each part comes as STEP, STL and 3MF, plus a print plate for one camera.
 | Material | MJF PA12, dyed black | PETG |
 | Settings | | 0.4 mm nozzle, 0.2 mm layers, 3–4 walls |
 
-- For a service, unzip `diy-thermocam-v4.0-shell-print-files.zip`.
-- Upload every file in its `step/` folder, each once.
+- For JLC3DP, unzip `diy-thermocam-v4.0-shell-print-files.zip` and drag all 7 files from `step/` at once.
+- **Set Qty = 2 on `battery_spacer`** (every other shell file is Qty 1).
+- After uploading, set **MJF (Nylon) → PA12-HP Nylon → Surface Finish: Yes → Dyeing → Dyed Black** and **Thread: No** (skip SLA resin).
 - At home, print in the plate file's orientation.
 - `back_shell`, `lens_cap` and `battery_cradle` need supports from the build plate only.
 - The other parts need no supports.
 
 ### Cutting the acrylic case
 
-- Cut the plates and keys, plus a spare of each, from one sheet (`SVG` or `DXF`).
-- Order cast (GS) acrylic. Ask the service to confirm 2.8–3.2 mm before cutting.
-- The parts take 213.1 × 195.6 mm: Formulor's P2 sheet (384 × 384 mm).
+- Upload `diy-thermocam-v4.0-laser-sheet.svg` at [Formulor](https://www.formulor.de/dateien) (or `DXF` elsewhere).
+- Pick **Acrylglas Spezial → Acrylglas GS matt — schwarz, opak, einseitig matt (9H01 SC), 3 mm** and ask to confirm 2.8–3.2 mm before cutting.
+- Formulor auto-selects plate **P2 (384 × 384 mm)** from the 213.1 × 195.6 mm drawing.
+- Keep the 8 tiny 0.8 mm button bridges (Formulor shows a non-blocking yellow warning for them).
 - Blue RGB(0, 0, 255) lines cut; red RGB(255, 0, 0) lines engrave the optional logo.
-- Those are Formulor's colors. Other services may use others.
 
-The case also needs small printed parts: the battery cradle, 2 battery spacers, the tripod mount, 2 display spacers and the microSD chute.
+The case also needs 7 small printed parts: the battery cradle, **2** battery spacers, the tripod mount, **2** display spacers and the microSD chute.
 
 - Unzip `diy-thermocam-v4.0-acrylic-files.zip`. It also holds the laser sheet.
-- Upload every file in its `step/` folder. `ORDER.txt` gives the quantities.
+- Upload all 5 files from `step/` and set **Qty = 2** on `battery_spacer` and `display_spacer`.
 
 ### Battery floor and lid
 
-Both builds need two bare FR4 boards: a 0.6 mm floor and a 0.4 mm lid.
+Both builds need two bare FR4 boards from JLCPCB (add both to the same cart as the main board):
 
-- Gerbers: `hardware/enclosure/exports/fr4/`
-- Order from a PCB maker with no copper and black solder mask.
+- `diy-thermocam-v4.0-battery_floor-gerbers.zip` — set **PCB Thickness = 0.6 mm**, black solder mask, no assembly.
+- `diy-thermocam-v4.0-battery_lid-gerbers.zip` — set **PCB Thickness = 0.4 mm**, black solder mask, no assembly.
 
 The shell takes ergonomic ideas from the community [3.0b enclosure](https://github.com/helmarw/DIY-Thermocam/tree/master/Enclosure/3.0b) by helmarw.
