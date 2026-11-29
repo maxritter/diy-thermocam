@@ -42,9 +42,9 @@ Board, schematic, BOM and enclosure files are in [`hardware/`](https://github.co
 
 ## PCB V4.0
 
-One board, bottom-side pre-soldered by the fab (all 56 bottom parts). Solder one 2×20 display header (`J1`), then plug in the Teensy 4.1, Lepton Breakout V2.0 (via the right-angle header), display, and LiPo.
+One compact main board, pre-soldered by the fab. Solder the 2×20 display header (`J1`), then plug in the Teensy 4.1, Lepton Breakout V2.0, display, and LiPo.
 
-- **Size:** 89.4 × 68.4 mm, 1.6 mm FR-4, 2 layers, 1 oz copper, lead-free HASL or ENIG.
+- **Size:** 89.4 × 68.4 mm, 1.6 mm FR-4, 2 layers, 1 oz copper, Green mask, LeadFree HASL.
 - **Carries:** USB-C, TI `BQ24074` charger, TI `TPS61022` boost, reverse-polarity protection, `XC6206` RTC supply, SMD switches, spring pins for Teensy USB/VBAT/PROG, and the sockets for the Teensy, Lepton Breakout V2.0 and display.
 
 ### Ordering the assembled board
@@ -54,7 +54,7 @@ One board, bottom-side pre-soldered by the fab (all 56 bottom parts). Solder one
 3. Follow the full checklist in the [PCB README](https://github.com/maxritter/diy-thermocam/tree/master/hardware/pcb#order-the-board).
 
 At JLCPCB (~€88 / $95 for 2 boards):
-- Upload `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no panel needed), then set **Surface Finish:** *LeadFree HASL* or *ENIG* (not OSP) and **PCB Assembly:** *Economic*, *Bottom Side*, Qty 2.
+- Upload `diy-thermocam-v4.0-gerbers.zip`, keep **PCB Color:** *Green* and **Surface Finish:** *LeadFree HASL*, and enable **PCB Assembly:** *Economic*, *Bottom Side*, Qty 2.
 - Upload `bom-bottom.csv` + `cpl-bottom.csv`, click **Process BOM & CPL**, and confirm **33 lines / 56 parts** match.
 - Solder the single 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side before stacking the modules.
 
@@ -106,7 +106,7 @@ Each part comes as STEP, STL and 3MF, plus a print plate for one camera.
 - Keep the 8 tiny 0.8 mm button bridges (Formulor shows a non-blocking yellow warning for them).
 - Blue RGB(0, 0, 255) lines cut; red RGB(255, 0, 0) lines engrave the optional logo.
 
-The case also needs 7 small printed parts: the battery cradle, **2** battery spacers, the tripod mount, **2** display spacers and the microSD chute.
+> **3D-printed parts still required:** Even with laser-cut acrylic outer plates, V4 requires **7 small 3D-printed internal parts** (`battery_cradle`, 2× `battery_spacer`, `tripod_mount`, 2× `display_spacer`, and `sd_chute` — about $7 / €6.50 at JLC3DP in your combined JLC cart, or print at home). Button and power-switch keys are cut directly from the acrylic sheet.
 
 - Unzip `diy-thermocam-v4.0-acrylic-files.zip`. It also holds the laser sheet.
 - Upload all 5 files from `step/` and set **Qty = 2** on `battery_spacer` and `display_spacer`.
@@ -115,7 +115,7 @@ The case also needs 7 small printed parts: the battery cradle, **2** battery spa
 
 Both builds need two bare FR4 boards from JLCPCB (add both to the same cart as the main board):
 
-- `diy-thermocam-v4.0-battery_floor-gerbers.zip` — set **PCB Thickness = 0.6 mm**, black solder mask, no assembly.
-- `diy-thermocam-v4.0-battery_lid-gerbers.zip` — set **PCB Thickness = 0.6 mm**, black solder mask, no assembly.
+- `diy-thermocam-v4.0-battery_floor-gerbers.zip` — set **PCB Thickness = 0.6 mm**, default Green mask, no assembly.
+- `diy-thermocam-v4.0-battery_lid-gerbers.zip` — set **PCB Thickness = 0.6 mm**, default Green mask, no assembly.
 
 The shell takes ergonomic ideas from the community [3.0b enclosure](https://github.com/helmarw/DIY-Thermocam/tree/master/Enclosure/3.0b) by helmarw.

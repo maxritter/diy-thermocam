@@ -16,7 +16,7 @@ import {
 const GH = 'https://github.com/maxritter/diy-thermocam/raw/master/';
 const TREE = 'https://github.com/maxritter/diy-thermocam/tree/master/';
 const F = 'diy-thermocam-v4.0-';
-const JLCPCB_FR4_URL = 'https://cart.jlcpcb.com/quote?pcbColor=Black';
+const JLCPCB_FR4_URL = 'https://cart.jlcpcb.com/quote';
 
 const ICON: Record<string, string> = {
   header:
@@ -187,7 +187,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
     });
     add(fab.name, {
       price: fr4Price,
-      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (both 0.6 mm, black mask, no assembly). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}" target="_blank" rel="noopener noreferrer">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (both 0.6 mm, default Green, no assembly). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}" target="_blank" rel="noopener noreferrer">Open JLCPCB ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
     });
     const boardFiles = (prefix: string) =>
       fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
@@ -198,12 +198,10 @@ if (form && orders && totalEl && plusEl && statusEl) {
     const boardPriceHint = region === 'eu' ? '€80–95' : '$88–102';
     const emptyFeeHint = region === 'eu' ? '€8' : '$8';
     const boardSpecs = [
-      { k: '1 · Delivery Format', v: 'Single PCB' },
-      { k: '2 · Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
-      { k: '3 · PCB Assembly', v: 'Economic · Bottom Side · Qty 2' },
-      { k: '4 · Confirm Files', v: 'Production file + Parts placement: Yes' },
-      { k: '5 · Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
-      { k: '6 · You Solder at Home', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
+      { k: '1 · PCB Color & Finish', v: 'Green · LeadFree HASL', tag: 'For Economic PCBA' },
+      { k: '2 · PCB Assembly', v: 'Economic · Bottom Side · Qty 2' },
+      { k: '3 · Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
+      { k: '4 · You Solder at Home', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
     ];
     groups[fab.name].extra =
       `<div class="files">` +
@@ -217,15 +215,9 @@ if (form && orders && totalEl && plusEl && statusEl) {
       ) +
       `<div class="fr4-box">` +
       `<b class="h sub-flush">${UI_ICON.layers}<span>2. Add both bare FR4 battery boards to the same JLCPCB cart</span></b>` +
-      `<p class="pf-note">Upload each zip as a separate bare-PCB order (no assembly, black solder mask). JLCPCB resets thickness to 1.6 mm on load — set the exact thickness below.</p>` +
-      fileRow(
-        `${FR4}${F}battery_floor-gerbers.zip`,
-        'Set PCB Thickness = 0.6 mm · Black mask · No assembly',
-      ) +
-      fileRow(
-        `${FR4}${F}battery_lid-gerbers.zip`,
-        'Set PCB Thickness = 0.6 mm · Black mask · No assembly',
-      ) +
+      `<p class="pf-note">Upload each zip as a separate bare-PCB order (no assembly, keep default Green mask). JLCPCB resets thickness to 1.6 mm on load — set 0.6 mm below.</p>` +
+      fileRow(`${FR4}${F}battery_floor-gerbers.zip`, 'Set PCB Thickness = 0.6 mm · No assembly') +
+      fileRow(`${FR4}${F}battery_lid-gerbers.zip`, 'Set PCB Thickness = 0.6 mm · No assembly') +
       `</div>` +
       `</div>`;
 
@@ -597,9 +589,27 @@ if (form && orders && totalEl && plusEl && statusEl) {
     }
   }
 
+  const V3_PARTS = ['teensy', 'lepton', 'breakout', 'display', 'm25standoffs', 'sd'];
+  const v3Preset = document.getElementById('v3-preset') as HTMLInputElement | null;
+  const syncV3Preset = () => {
+    if (!v3Preset) return;
+    const checked = new Set(
+      [...form.querySelectorAll<HTMLInputElement>('input[name="own"]:checked')].map((i) => i.value),
+    );
+    v3Preset.checked = V3_PARTS.every((v) => checked.has(v));
+  };
+
   form.addEventListener('change', (e) => {
     statusEl.textContent = '';
-    if ((e.target as HTMLInputElement).name === 'dist') chosenShop = {};
+    const target = e.target as HTMLInputElement;
+    if (target === v3Preset) {
+      for (const inp of form.querySelectorAll<HTMLInputElement>('input[name="own"]')) {
+        if (V3_PARTS.includes(inp.value)) inp.checked = v3Preset.checked;
+      }
+    } else if (target.name === 'own') {
+      syncV3Preset();
+    }
+    if (target.name === 'dist') chosenShop = {};
     render();
   });
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="cur"]')) {

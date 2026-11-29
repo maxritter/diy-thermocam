@@ -56,7 +56,7 @@ It also needs the FR4 battery floor and lid below.
 
 ## Order the battery floor and lid
 
-Both builds hold the LiPo between two thin 0.6 mm FR4 boards: a floor that rests in the printed cradle and a lid on top. At that thickness a printed plate would be thinner than a print service accepts. Order them from a PCB maker as bare boards with no copper, black solder mask and 0.6 mm thickness. The boards have no holes, so the Gerber zips have no drill file. The usual minimum order of five covers five cameras.
+Both builds hold the LiPo between two thin 0.6 mm FR4 boards: a floor that rests in the printed cradle and a lid on top. At that thickness a printed plate would be thinner than a print service accepts. Order them from a PCB maker as bare boards with no copper, default green solder mask and 0.6 mm thickness. The boards have no holes, so the Gerber zips have no drill file. The usual minimum order of five covers five cameras.
 
 | Board | Upload | Thickness |
 | --- | --- | :-: |

@@ -243,6 +243,7 @@ export const PARTS: Part[] = [
   },
   {
     id: 'lipo',
+    own: 'lipo',
     name: '3.7 V LiPo battery (1000–2000 mAh)',
     d: 'Reference: Adafruit 258 / LP503562 (1200 mAh). Built-in PCM · JST-PH 2.0 mm · ≥ 50 mm lead · ≥ 500 mA charge.',
     warn: 'Max cell size 5.0 × 50.5 × 62 mm (5.45 mm swollen) — thicker cells will not fit the cradle. Always check + matches J4.',
@@ -362,6 +363,7 @@ export const PARTS: Part[] = [
      + DigiKey insulating nylon washers. Unit prices below are per piece; parts.ts multiplies by `need`. */
   {
     id: 'so20',
+    own: 'm25standoffs',
     need: 4,
     name: 'Hex standoff M2.5 × 20, female/female',
     d: 'Brass, SW 4.6 mm · EJLD-U3-M2.5-L20',
@@ -378,6 +380,7 @@ export const PARTS: Part[] = [
   },
   {
     id: 'so11',
+    own: 'm25standoffs',
     need: 4,
     name: 'Hex standoff M2.5 × 11, male/female',
     d: 'Brass, SW 4.7 mm, 4 mm stud · EJLJ-U-M2.5-L11-4',
@@ -566,16 +569,12 @@ export interface Fab {
 export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
   jlc: {
     name: 'JLCPCB',
-    url: 'https://cart.jlcpcb.com/quote?pcbColor=Black&typeNum=4&pcbAType=1&patchLocation=B',
+    url: 'https://cart.jlcpcb.com/quote?pcbColor=Green&typeNum=4&pcbAType=1&patchLocation=B',
     dir: 'hardware/pcb/fab/jlcpcb/',
     gerbers: 'gerbers.zip',
     min: 'Assembly starts at 2 boards.',
     note: 'Economic (bottom-side) assembly: all 56 bottom parts pre-soldered; you only solder the 2×20 display header J1 (included in DigiKey below).',
-    up: [
-      'Gerber step (Single PCB)',
-      'Assembly: BOM (33 lines, J1 omitted)',
-      'Assembly: CPL (56 bottom parts)',
-    ],
+    up: ['Gerber step', 'Assembly: BOM (33 lines, J1 omitted)', 'Assembly: CPL (56 bottom parts)'],
     estBoard: { usd: 95, eu: 88, label: '2 boards' },
     estFr4: { usd: 4.5, eu: 4, label: '2 × 5 boards' },
   },

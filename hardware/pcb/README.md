@@ -18,7 +18,7 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 | [Seeed Fusion](https://www.seeedstudio.com/fusion_pcb.html) | [`fab/seeed/`](fab/seeed/) | Upload `diy-thermocam-v4.0-gerbers.zip`. Seeed buys the parts; the BOM links each one on LCSC. Also upload both assembly drawings. Takes about 4 weeks. |
 | [PCBWay](https://www.pcbway.com/pcb-assembly.html) | [`fab/pcbway/`](fab/pcbway/) | Upload `diy-thermocam-v4.0-gerbers.zip`. PCBWay buys the parts; the notes column lists each LCSC number. Answer "no" to Chinese substitutes. |
 
-**Board options:** 2 layers, 89.4 × 68.4 mm, 1.6 mm FR-4, 1 oz copper, lead-free HASL or ENIG, any solder mask colour.
+**Board options:** 2 layers, 89.4 × 68.4 mm, 1.6 mm FR-4, 1 oz copper, Green solder mask (required for JLCPCB Economic PCBA), LeadFree HASL.
 
 **Assembly at JLCPCB (€88 / $95 for 2 boards):**
 - Order **Economic PCBA, Bottom Side** with `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no break-off panel needed), `diy-thermocam-v4.0-bom-bottom.csv` and `diy-thermocam-v4.0-cpl-bottom.csv` (33 lines / 56 bottom parts).

@@ -1,6 +1,6 @@
 # Build guide
 
-The main board arrives pre-soldered except for one 2×20 display header (`J1`), which takes a minute to solder. Plug the modules into their sockets, stack the shell with a PH1 screwdriver, a 5 mm nut driver and tweezers, and flash the firmware over USB-C in Studio. In each picture, the parts you add are orange.
+Solder the display header onto the assembled main board, plug in the modules, close the enclosure, and flash Firmware 4.0 over USB-C. In each drawing, the new parts are orange.
 
 > **V4 is experimental.** Its board and shell are not yet tested on a real camera. A V3 can run the new firmware and Studio today.
 
