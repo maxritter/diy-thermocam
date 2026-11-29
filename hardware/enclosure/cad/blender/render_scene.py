@@ -163,7 +163,7 @@ BACK_SHELL_ONLY = ["front_shell", "cap_open", "cap_closed", "battery_stack", "sh
 SHELL_STEPS: list[Step] = [
     # Carrier before Teensy: a nut driver on the H102/H103 nuts needs the Teensy's place
     _step("assembly-3d-01-lepton-screws.png", 1, ["pcba", "lepton_washers", "lepton_screws"],
-          [("m2washer", 4, "Nylon washer M2"), ("m2x18", 4, "M2 × 18")],
+          [("m2washer", 4, "Nylon washer M2"), ("m2x18", 4, "M2 × 5")],
           offsets={"lepton_washers": 7, "lepton_screws": 16}, highlight=["lepton_washers", "lepton_screws"],
           elevation=40),
     _step("assembly-3d-02-lepton.png", 2, ["pcba", "lepton"],

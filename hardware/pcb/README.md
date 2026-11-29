@@ -25,10 +25,12 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 **Panel at JLCPCB.** Double-sided assembly needs a board of at least 70 × 70 mm. The JLCPCB Gerber already holds the board in a 107.4 × 86.4 mm routed frame with small break-off tabs, three tooling holes and six fiducials. The tabs stay clear of the USB-C connector, both switches and the tripod fin. In the order form:
 
 - choose *Delivery Format: Panel by Customer*, 1 design, 1 × 1, and add no edge rails: the frame is in the file;
-- in the assembly options set *Tooling holes: Added by Customer*, because the frame already has them;
-- keep the CPL file as it is: its coordinates match the board inside the frame;
-- turn on production-file confirmation, so you approve the placement before assembly starts;
-- add the remark *"Seat the through-hole sockets (J1, J2, J5, J6) flush and square before soldering."*
+- set *Surface Finish: LeadFree HASL* (or *ENIG*, not OSP) and *Assembly Side: Both Sides* (*PCBA Qty: Custom Qty → 2* if you only want 2 assembled boards);
+- set *Edge Rails/Fiducials: Added by Customer*, because the frame already has them;
+- turn on *Confirm Production file* and *Confirm Parts Placement*, so you approve the placement before assembly starts;
+- under *Advanced Options → Assembly remark*, set *Yes* and enter *"Seat the through-hole sockets (J1, J2, J5, J6) flush and square before soldering."*;
+- click **NEXT** twice to reach the **Bill of Materials** step, upload `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` as they are (the CPL coordinates match the board inside the frame), and click **Process BOM & CPL** (confirm **34 component lines / 57 parts** are matched);
+- on the **Quote & Order** step, set *Product Description* to **Research\\Education\\DIY\\Entertainment** (for customs).
 
 Standard PCBA adds a setup fee, a stencil and a hand-soldering charge for the through-hole parts; the quote shows them before you pay. The boards arrive in their frames. Snap each one out by bending the frame, never the board, and never lever against the USB-C connector or the switches. File the small tab stubs flush.
 
@@ -41,7 +43,7 @@ Standard PCBA adds a setup fee, a stencil and a hand-soldering charge for the th
 ## What you plug in
 
 - **Teensy 4.1 with pins** into `J5`/`J6`, as it comes. Leave its five inner pads empty: spring pins `P3` (`VBAT`, clock supply) and `P4` (`Program`, PROG button) press on them from below. If pins are soldered there, cut them flush underneath first; never force the Teensy down.
-- **FLIR Lepton 3.5** (or 3.1R or 2.5) snapped into a **FLIR Lepton Breakout Board V2.0 (`250-0577-00`, Rev R200)**, fitted onto a **Sullins `PPPC102LJBN-RC`** right-angle 2×10 female header (3.15 mm tails; do not substitute shorter-tail headers). Check the breakout label on arrival: older Rev R120 boards had D1 fitted backwards and cannot power from `J2` pin 2. Mount the breakout on four M2×18 screws with 12 mm sleeves plus three 0.3 mm M2 nylon washers (`003.03.010`) on each sleeve (= 12.9 mm spacing) and 1.2 mm ISO 4035 M2 thin nuts (`002.09.012`), so the right-angle header's bends clear `J2` even at worst-case socket height (+0.24 mm) while its legs seat 3.8 mm deep into `J2`.
+- **FLIR Lepton 3.5** (or 3.1R or 2.5) snapped into a **FLIR Lepton Breakout Board V2.0 (`250-0577-00`, Rev R200)**, fitted onto a **Sullins `PPPC102LJBN-RC`** right-angle 2×10 female header (3.15 mm tails; do not substitute shorter-tail headers). Check the breakout label on arrival: older Rev R120 boards had D1 fitted backwards and cannot power from `J2` pin 2. Mount the breakout on four `M2 × 12 mm` brass F-F hex standoffs (`005.01.123`) with `M2 × 5 mm` screws (`001.14.112`) and `0.3 mm` M2 nylon washers (`003.03.010`: 1 under each display-side head, 1 on `B.Cu`, 2 on the breakout side = 12.9 mm spacing, zero threadlocker needed). That keeps the right-angle header's bends clear of `J2` even at worst-case socket height (+0.24 mm) while its legs seat 3.8 mm deep into `J2`.
 - **BuyDisplay `ER-TFTM032-3`** into `J1`, from the display side.
 - **LiPo battery** (Adafruit 258, or a `505060` cell; JST-PH) into `J4`. Check that its `+` wire matches the `+` mark first.
 

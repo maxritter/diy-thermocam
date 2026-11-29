@@ -196,12 +196,14 @@ def build_real_parts(p: EnclosureParams) -> dict[str, Solid]:
         z_bo_bot - p.lepton_socketed_h, z_bo_bot,
     )
     for i, (hx, hy) in enumerate(p.lepton_breakout_holes):
-        m[f"lepton_sleeve_{i}"] = cyl(hx, hy, z_bo_top, pcb_back, 2.0)
-        m[f"lepton_shim_{i}"] = cyl(hx, hy, pcb_back - p.lepton_shim_t, pcb_back, 2.5)
+        # M2x12 SW4 F-F brass hex standoff (005.01.123): worst-case rotated corner radius = 4.0/sqrt(3) = 2.31 mm
+        # Insulated on both ends by 0.3 mm nylon washers (1 on B.Cu: 19.7..20.0; 2 on Breakout: 7.1..7.7)
+        m[f"lepton_standoff_{i}"] = cyl(hx, hy, z_bo_top + 0.6, pcb_back - 0.3, 4.0 / math.sqrt(3.0))
+        m[f"lepton_shim_pcb_{i}"] = cyl(hx, hy, pcb_back - 0.3, pcb_back, 2.5)
+        m[f"lepton_shim_bo_{i}"] = cyl(hx, hy, z_bo_top, z_bo_top + 0.6, 2.5)
         m[f"lepton_washer_{i}"] = cyl(hx, hy, pcb_top, pcb_top + 0.3, 2.5)
-        m[f"lepton_head_{i}"] = cyl(hx, hy, pcb_top + 0.3, pcb_top + 0.3 + 1.3, 1.9)
-        m[f"lepton_nut_{i}"] = hex_prism(hx, hy, z_bo_bot - 1.2, z_bo_bot, 4.0)
-        m[f"lepton_screw_tip_{i}"] = cyl(hx, hy, pcb_top + 0.3 - 18.0, z_bo_bot - 1.2, 1.0)
+        m[f"lepton_head_top_{i}"] = cyl(hx, hy, pcb_top + 0.3, pcb_top + 0.3 + 1.3, 1.9)
+        m[f"lepton_head_bot_{i}"] = cyl(hx, hy, z_bo_bot - 1.3, z_bo_bot, 1.9)
     # HC-PM254-8.5H-2x10PZ: body = KiCad courtyard (29.69..56.07 x 19.52..25.11) less its 0.25 mm margin
     m["J2_socket"] = box(29.94, 55.82, 19.77, 24.86, pcb_back - 8.5, pcb_back)
     # Display: J1 socket + display header, PCB, module (max height), back-side parts

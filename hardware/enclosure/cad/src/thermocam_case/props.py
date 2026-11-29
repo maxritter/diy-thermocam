@@ -408,15 +408,19 @@ def lepton_on_breakout(p: EnclosureParams) -> list[RenderProp]:
         RenderProp("lepton_smd", _group(smd), "ic_black"),
         *_lepton(p, z_bot),
     ]
-    # 4x M2x18 ISO 1207 screws on Ø2.2/5.0 x 0.3 nylon washers, 4x 2.2/4.0 x 12 sleeves + 2x 0.3 mm shims, 4x M2 nuts
+    # 4x M2x12 SW4 brass F-F standoffs (005.01.123), 8x M2x5 ISO 1207 screws (001.14.112),
+    # 16x Ø2.2/5.0 x 0.3 nylon washers (003.03.010: 1 under display head, 1 on B.Cu, 2 on Breakout)
     pcb_top = p.pcb_z_back + p.pcb_t
     for i, (x, y) in enumerate(p.lepton_breakout_holes):
         props += [
-            RenderProp(f"lepton_spacer_{i}", _tube(x, y, z_top, p.lepton_sleeve_len, 2.0, 1.1), "nylon_black"),
-            RenderProp(f"lepton_shim_{i}", _tube(x, y, p.pcb_z_back - p.lepton_shim_t, p.lepton_shim_t, 2.5, 1.1), "nylon_black"),
+            RenderProp(f"lepton_spacer_{i}", _hex_standoff_m2(x, y, z_top + 0.6, p.lepton_sleeve_len), "nickel"),
+            RenderProp(f"lepton_shim_{i}", _group([
+                _tube(x, y, p.pcb_z_back - 0.3, 0.3, 2.5, 1.1),
+                _tube(x, y, z_top, 0.6, 2.5, 1.1),
+            ]), "nylon_black"),
             RenderProp(f"lepton_washer_{i}", _tube(x, y, pcb_top, 0.3, 2.5, 1.1), "nylon_black"),
-            RenderProp(f"lepton_screw_{i}", _cheese_head_m2(x, y, pcb_top + 0.3, 18.0), "zinc"),
-            RenderProp(f"lepton_nut_{i}", _hex_nut_m2(x, y, z_bot - 1.2), "zinc"),
+            RenderProp(f"lepton_screw_{i}", _cheese_head_m2(x, y, pcb_top + 0.3, 5.0), "steel"),
+            RenderProp(f"lepton_nut_{i}", _cheese_head_m2_up(x, y, z_bot, 5.0), "steel"),
         ]
     return props
 
@@ -440,14 +444,25 @@ def _cheese_head_m2(x: float, y: float, z_seat: float, length: float) -> Solid:
     return _solid(bp.part)
 
 
-def _hex_nut_m2(x: float, y: float, z0: float) -> Solid:
-    """ISO 4035 M2 thin hex nut (SW 4, 1.2 mm)."""
+def _hex_standoff_m2(x: float, y: float, z0: float, length: float) -> Solid:
+    """SW4 x 12 mm F-F M2 brass hex standoff (005.01.123), flats parallel to X/Teensy."""
     with BuildPart() as bp:
         with BuildSketch(Plane.XY.offset(z0)):
             with Locations((x, y)):
-                RegularPolygon(radius=4.0 / 3**0.5, side_count=6)
-                Circle(1.0, mode=Mode.SUBTRACT)
-        extrude(amount=1.2)
+                RegularPolygon(radius=4.0 / 3**0.5, side_count=6, rotation=30.0)
+                Circle(0.85, mode=Mode.SUBTRACT)
+        extrude(amount=length)
+    return _solid(bp.part)
+
+
+def _cheese_head_m2_up(x: float, y: float, z_seat: float, length: float) -> Solid:
+    """ISO 1207 M2 slotted cheese head (Ø3.8 x 1.3) seated at z_seat on the -Z face, shank pointing +Z."""
+    with BuildPart() as bp:
+        with Locations((x, y, z_seat)):
+            Cylinder(1.9, 1.3, align=(Align.CENTER, Align.CENTER, Align.MAX))
+            Cylinder(0.95, length, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        with Locations((x, y, z_seat - 1.3)):
+            Box(3.9, 0.5, 0.6, align=(Align.CENTER, Align.CENTER, Align.MIN), mode=Mode.SUBTRACT)
     return _solid(bp.part)
 
 

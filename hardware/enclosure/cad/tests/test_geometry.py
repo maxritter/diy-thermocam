@@ -281,8 +281,12 @@ def test_breakout_v2_and_adapter_clear_both_enclosures_and_main_board(enc, laser
     j2_max_mouth_z = P.pcb_z_back - (J2_SOCKET_H + 0.15)  # Hong Cheng 8.50 +-0.15 mm worst-case tall socket
     assert k.real["lepton_adapter_even_bends"].bounding_box().max.Z <= j2_max_mouth_z - 0.20
     assert (z_bo_top + 5.08 + 3.15) - j2_mouth_z >= 3.5
-    # M2x18 screw reaches cleanly past the 1.2 mm ISO 4035 M2 nut through the 12.9 mm sleeve + shim stack
-    assert 18.0 - (0.3 + P.pcb_t + P.lepton_sleeve_len + P.lepton_shim_t + P.breakout_t + 1.2) >= 0.35
+    # Both M2x5 screws (display side & breakout side) bite >= 2.5 mm into the 12 mm F-F M2 standoff
+    # and leave plenty of room so their tips never meet inside the through-threaded standoff
+    top_bite = 5.0 - (0.3 + P.pcb_t + 0.3)
+    bot_bite = 5.0 - (P.breakout_t + 0.6)
+    assert top_bite >= 2.5 and bot_bite >= 2.5
+    assert top_bite + bot_bite <= P.lepton_sleeve_len - 4.0
     # Breakout jumpers (Z 7.4..16.6) leave at least 2.5 mm air gap to the main PCB back (Z 20.0),
     # and stay clear of every SMD component on the real KiCad main board
     j2_box = k.real["J2_socket"].bounding_box()
@@ -490,11 +494,11 @@ def test_panel_tab_stubs_clear_both_cases(enc, laser, k) -> None:
 
 
 def test_breakout_and_its_sleeves_clear_the_teensy(k) -> None:
-    """FLIR Breakout V2.0 shares the Teensy PCB's height (Z 6.4..8.0 vs 7.4..9.0): its edge stays
-    0.5 mm off the Teensy, and the nylon sleeves stay 0.5 mm clear."""
+    """FLIR Breakout V2.0 shares the Teensy PCB's height: its edge stays >= 0.5 mm off the Teensy,
+    and the SW4 M2x12 hex standoffs stay >= 0.20 mm clear even at worst-case corner rotation."""
     t41 = k.real["T41_pcb"]
     assert k.real["breakout_pcb"].distance_to(t41) >= 0.5 - 1e-6
-    assert min(k.real[f"lepton_sleeve_{i}"].distance_to(t41) for i in range(4)) >= 0.5 - 1e-6
+    assert min(k.real[f"lepton_standoff_{i}"].distance_to(t41) for i in range(4)) >= 0.20 - 1e-6
 
 
 # --- Printed parts ---------------------------------------------------------------------------------
