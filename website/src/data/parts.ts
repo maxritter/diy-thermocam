@@ -60,8 +60,7 @@ const digikey = (path: string) => ({
   eu: `https://www.digikey.de/de/products/detail/${path}`,
 });
 const same = (u: string) => ({ us: u, eu: u });
-const jlcmc = (cat: 'E01' | 'E09', sku: string) =>
-  same(`https://jlcmc.com/productdetail/${cat}/${sku}`);
+const ettinger = (slug: string, art: string) => same(`https://www.ettinger.de/p/${slug}/${art}`);
 
 export const USD_PER_EUR = 1.08;
 
@@ -360,132 +359,166 @@ export const PARTS: Part[] = [
     ],
   },
 
-  /* Fasteners: JLCMC exact-SKU links (exact small quantities in the same JLC cart as JLCPCB & JLC3DP)
-     + DigiKey insulating nylon washers. Unit prices below are per piece; parts.ts multiplies by `need`. */
+  /* Fasteners: ettinger.de (100-packs, verified SKUs) + DigiKey small-quantity nylon washers & tripod nut. */
   {
     id: 'so20',
     own: 'm25standoffs',
+    pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 20, female/female',
-    d: 'Brass, SW 4.6 mm · EJLD-U3-M2.5-L20',
+    d: 'Brass, nickel-plated, SW 5 · Ettinger 005.02.205',
     img: '/images/parts/s-so20.jpg',
     fit: true,
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EJLD-U3-M2.5-L20',
-        us: 0.08,
-        u: jlcmc('E09', 'EJLD-U3-M2.5-L20'),
+        s: 'ettinger.de',
+        eu: 19.6,
+        u: ettinger(
+          'abstandsbolzen-messing-vernickelt-i-i-sw5x20-gewinde-m2-5x6-m2-5x6',
+          '005.02.205',
+        ),
       },
     ],
   },
   {
     id: 'so11',
     own: 'm25standoffs',
+    pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 11, male/female',
-    d: 'Brass, SW 4.7 mm, 4 mm stud · EJLJ-U-M2.5-L11-4',
+    d: 'SW 5, 6 mm stud · Ettinger 005.12.119 (stainless) or 005.12.115 (brass)',
     img: '/images/parts/s-so11.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EJLJ-U-M2.5-L11-4',
-        us: 0.05,
-        u: jlcmc('E09', 'EJLJ-U-M2.5-L11-4'),
+        s: 'ettinger.de',
+        alt: 'Stainless (in stock)',
+        eu: 56.8,
+        u: ettinger(
+          'abstandsbolzen-stahl-rostfrei-blank-i-a-sw5x11-i-m2-5x7-a-m2-5x6-m.-freistich',
+          '005.12.119',
+        ),
+      },
+      {
+        s: 'ettinger.de',
+        alt: 'Brass (longer lead time)',
+        d: 'Brass, SW 5, 6 mm stud · Ettinger 005.12.115',
+        eu: 20.7,
+        u: ettinger(
+          'abstandsbolzen-messing-vernickelt-i-a-sw5x11-i-m2-5x6-a-m2-5x6-m.-freistich',
+          '005.12.115',
+        ),
       },
     ],
   },
   {
     id: 'm2so12',
+    pack: true,
     need: 4,
     name: 'Hex standoff M2 × 12, female/female',
-    d: 'Brass, SW 3.0 mm · mounts Breakout V2.0 (no threadlocker) · EJLD-U3-M2-L12',
+    d: 'Brass, nickel-plated, SW 4 · mounts Breakout V2.0 (no threadlocker) · Ettinger 005.01.123',
     img: '/images/parts/s-so11.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EJLD-U3-M2-L12',
-        us: 0.02,
-        u: jlcmc('E09', 'EJLD-U3-M2-L12'),
+        s: 'ettinger.de',
+        eu: 18.2,
+        u: ettinger(
+          'abstandsbolzen-messing-vernickelt-i-i-sw4x12-gewinde-m2-durchgehend',
+          '005.01.123',
+        ),
       },
     ],
   },
   {
     id: 'm2x5',
+    pack: true,
     need: 8,
-    name: 'Screw M2 × 5, small pan head, Phillips',
-    d: 'SUS304, GB/T 823 (D = 3.5 mm clears Breakout vias, K = 1.4 mm) · 4 display side + 4 Breakout side · EDLU-S1-S-M2-L5',
+    name: 'Screw M2 × 5, cheese head, slotted',
+    d: 'Stainless A2, ISO 1207 (D = 3.8 mm, K = 1.3 mm) · 4 display side + 4 Breakout side · Ettinger 001.14.112',
     img: '/images/parts/s-m2x18.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EDLU-S1-S-M2-L5',
-        us: 0.01,
-        u: jlcmc('E01', 'EDLU-S1-S-M2-L5'),
+        s: 'ettinger.de',
+        eu: 1.75,
+        u: ettinger(
+          'zylinderkopfschraube-iso1207-m2x5-stahl-rostfrei-a2-blank-schlitz',
+          '001.14.112',
+        ),
       },
     ],
   },
   {
     id: 'csk6',
+    pack: true,
     need: 4,
     shell: ['print'],
     name: 'Countersunk screw M2.5 × 6',
-    d: 'SUS304, Phillips PH1, back · EDLW-S1-M2.5-L6',
+    d: 'Stainless A2, ISO 7046, Phillips PH1, back · Ettinger 001.12.228',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EDLW-S1-M2.5-L6',
-        us: 0.01,
-        u: jlcmc('E01', 'EDLW-S1-M2.5-L6'),
+        s: 'ettinger.de',
+        eu: 2.4,
+        u: ettinger(
+          'senkkopfschraube-iso7046-m2-5x6-stahl-rostfrei-a2-blank-phillips',
+          '001.12.228',
+        ),
       },
     ],
   },
   {
-    id: 'csk12',
+    id: 'csk14',
+    pack: true,
     need: 4,
     shell: ['print'],
-    name: 'Countersunk screw M2.5 × 12',
-    d: 'SUS304, Phillips PH1, front (clears L11 5 mm blind bore) · EDLW-S1-M2.5-L12',
+    name: 'Countersunk screw M2.5 × 14',
+    d: 'Stainless A2, ISO 7046, Phillips PH1, front · Ettinger 082.22.212',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EDLW-S1-M2.5-L12',
-        us: 0.01,
-        u: jlcmc('E01', 'EDLW-S1-M2.5-L12'),
+        s: 'ettinger.de',
+        eu: 3.15,
+        u: ettinger(
+          'senkkopfschraube-iso7046-m2-5x14-stahl-rostfrei-a2-blank-phillips',
+          '082.22.212',
+        ),
       },
     ],
   },
   {
     id: 'pan8',
+    pack: true,
     need: 4,
     shell: ['laser'],
     name: 'Pan head screw M2.5 × 8',
-    d: 'SUS304, Phillips PH1, back plate · EDLU-S1-M-M2.5-L8',
+    d: 'Stainless A2, ISO 7045, Phillips PH1, back plate · Ettinger 001.17.232',
     img: '/images/parts/s-pan.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EDLU-S1-M-M2.5-L8',
-        us: 0.01,
-        u: jlcmc('E01', 'EDLU-S1-M-M2.5-L8'),
+        s: 'ettinger.de',
+        eu: 2.95,
+        u: ettinger(
+          'flachkopfschraube-iso7045-m2-5x8-stahl-rf-a2-blank-phillips-linsenkopf',
+          '001.17.232',
+        ),
       },
     ],
   },
   {
     id: 'pan14',
+    pack: true,
     need: 4,
     shell: ['laser'],
     name: 'Pan head screw M2.5 × 14',
-    d: 'SUS304, Phillips PH1, front plate · EDLU-S1-M-M2.5-L14',
+    d: 'Stainless A2, ISO 7045, Phillips PH1, front plate · Ettinger 001.17.298',
     img: '/images/parts/s-pan.jpg',
     shops: [
       {
-        s: 'JLCMC',
-        mpn: 'EDLU-S1-M-M2.5-L14',
-        us: 0.01,
-        u: jlcmc('E01', 'EDLU-S1-M-M2.5-L14'),
+        s: 'ettinger.de',
+        eu: 7.2,
+        u: ettinger(
+          'flachkopfschraube-iso7045-m2-5x14-stahl-rf-a2-blank-phillips-linsenkopf',
+          '001.17.298',
+        ),
       },
     ],
   },
@@ -494,7 +527,7 @@ export const PARTS: Part[] = [
     need: 4,
     needLaser: 16,
     name: 'Washer M2.5, nylon',
-    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (RPC1999-ND; acrylic qty includes 4 thin-sheet spares)',
+    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (DigiKey) or Ettinger 003.03.026 (pack of 100)',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
@@ -506,13 +539,20 @@ export const PARTS: Part[] = [
         eu: 0.11,
         u: digikey('essentra-components/MFW020A/4105388'),
       },
+      {
+        s: 'ettinger.de',
+        alt: 'ettinger.de (pack of 100)',
+        d: 'Ø2.7/6.0 × 0.5 mm, PA6.6, pack of 100 · Ettinger 003.03.026',
+        eu: 4.2,
+        u: ettinger('unterlegscheibe-iso7089-oe2-7-6-0-x-0-5-pa6.6-natur', '003.03.026'),
+      },
     ],
   },
   {
     id: 'm2washer',
     need: 20,
     name: 'Washer M2, nylon',
-    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · Essentra MFW010A (RPC4343-ND; 16 used + 4 spares — snip a 0.6 mm flat on 6 Breakout washers facing Teensy/J5/J7)',
+    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · Essentra MFW010A (DigiKey) or Ettinger 003.03.010 (pack of 100; snip a 0.6 mm flat on 6 Breakout washers)',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
@@ -523,6 +563,13 @@ export const PARTS: Part[] = [
         us: 0.15,
         eu: 0.14,
         u: digikey('essentra-components/MFW010A/4105387'),
+      },
+      {
+        s: 'ettinger.de',
+        alt: 'ettinger.de (pack of 100)',
+        d: 'Ø2.2/5.0 × 0.3 mm, PA6.0, pack of 100 · Ettinger 003.03.010',
+        eu: 8.4,
+        u: ettinger('unterlegscheibe-oe2-2-5-0-x-0-3-pa6.0-schwarz', '003.03.010'),
       },
     ],
   },
@@ -576,8 +623,8 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     min: 'Assembly starts at 2 boards.',
     note: 'Economic (bottom-side) assembly: all 56 bottom parts pre-soldered; you only solder the 2×20 display header J1 (included in DigiKey below).',
     up: ['Gerber step', 'Assembly: BOM (33 lines, J1 omitted)', 'Assembly: CPL (56 bottom parts)'],
-    estBoard: { usd: 70, eu: 64.5, label: '2 boards' },
-    estFr4: { usd: 4.5, eu: 4, label: '2 × 5 boards' },
+    estBoard: { usd: 67, eu: 62, label: '2 boards (after coupon)' },
+    estFr4: { usd: 11.65, eu: 10.8, label: '2 × 5 boards' },
   },
   seeed: {
     name: 'Seeed Fusion',
@@ -660,7 +707,7 @@ export const MAKERS: Maker[] = [
     url: 'https://jlc3dp.com/3d-printing-quote',
     short: 'MJF PA12 nylon, combined JLC cart',
     how: 'MJF PA12-HP nylon, dyed black.',
-    where: 'Combines shipping in the same JLC cart as JLCPCB and JLCMC.',
+    where: 'Combines shipping in the same JLC cart as JLCPCB.',
     order: [
       'Technology: MJF (Nylon). Material: PA12-HP Nylon (or PA12S).',
       'Surface Finish: Yes → Dyeing → Dyed Black (skip Sanding).',
@@ -668,9 +715,9 @@ export const MAKERS: Maker[] = [
       'Skip SLA resin (Imagine Black): its 46 °C heat limit warps in sun or a warm car.',
     ],
     est: {
-      shell: 25.43,
-      small: 7,
-      basis: '$0.275 per gram, at least $1 per part, before dyeing and shipping',
+      shell: 32.05,
+      small: 7.5,
+      basis: '8 MJF PA12-HP dyed-black pieces (incl. dyeing), excl. shipping',
     },
   },
   {

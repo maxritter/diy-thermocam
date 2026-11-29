@@ -16,7 +16,7 @@ Solder the display header onto the assembled main board, plug in the modules, cl
 | FLIR Lepton Breakout Board V2.0 + right-angle 2×10 female header *Teledyne FLIR 250-0577-00 (Rev R200) and Sullins PPPC102LJBN-RC (3.15 mm tails)* | DigiKey (or Mouser for the breakout) |
 | 3.2" touch display *ER-TFTM032-3: 4-wire SPI, 5 V, resistive touch, pin header* | BuyDisplay |
 | LiPo battery *Max 5.0 × 50.5 × 62 mm (5.45 mm swollen), 3.7 V, built-in PCM, ≥ 500 mA charge, JST-PH 2.0 mm plug, ≥ 50 mm lead. Reference: Adafruit 258 / PKCELL LP503562 (1200 mAh); or EREMIT 503450 (1000 mAh); or ampul.eu 505060 (2000 mAh, bare wires — add JST-PH plug)* | Adafruit, Eckstein, Gotron, EREMIT or ampul.eu |
-| Standoffs & screws *M2.5×20 (`EJLD-U3-M2.5-L20`), M2.5×11 (`EJLJ-U-M2.5-L11-4`), M2×12 (`EJLD-U3-M2-L12`), M2×5 (`EDLU-S1-S-M2-L5`), M2.5 screws (`EDLW-S1-M2.5-L6`/`L12` shell or `EDLU-S1-M-M2.5-L8`/`L14` acrylic)* | JLCMC (combined JLC cart) |
+| Standoffs & screws *M2.5×20 (`005.02.205`), M2.5×11 (`005.12.119`/`115`), M2×12 (`005.01.123`), M2×5 (`001.14.112`), M2.5 screws (`001.12.228`/`082.22.212` shell or `001.17.232`/`298` acrylic)* | ettinger.de (or local DIN hardware) |
 | Nylon washers, 1/4"-20 hex nut, USB-C cable, microSD card *Essentra `MFW020A` + `20× MFW010A` nylon washers & `HNSS 025 20` tripod nut at DigiKey; any 16–32 GB Class 10 microSDHC card* | DigiKey, any shop |
 | Tools *Soldering iron (for display header J1), PH1 screwdriver, 3/16" (4.76 mm) or 5 mm nut driver (≤ 7.5 mm OD), fine tweezers, flush cutters* | Any hardware store |
 

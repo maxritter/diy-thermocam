@@ -67,20 +67,20 @@ Both builds hold the LiPo between two thin 0.6 mm FR4 boards: a floor that rests
 
 ## Buy the hardware
 
-All metal standoffs and screws come in exact small quantities (~$0.60 total) via direct SKU links at **[JLCMC](https://jlcmc.com/)** in the same JLC cart as JLCPCB and JLC3DP. The insulating nylon washers and 1/4"-20 tripod nut come in your **[DigiKey](https://www.digikey.com/)** electronics order. No 100-packs and no threadlocker needed.
+All metric standoffs, screws, and nylon washers are available in one order from **[ettinger.de](https://www.ettinger.de/)** (packs of 100), or in small quantities using the DIN/ISO specs below from any hardware store. The small-quantity nylon washers and 1/4"-20 tripod nut are also in the **[DigiKey](https://www.digikey.com/)** electronics CSV. No threadlocker is needed.
 
 | Qty | Part | Standard | Order SKU | Used in |
 | :-: | --- | --- | --- | --- |
-| 4 | Hex standoff M2.5 × 20, F-F, brass, SW 4.6 | – | [JLCMC `EJLD-U3-M2.5-L20`](https://jlcmc.com/productdetail/E09/EJLD-U3-M2.5-L20) | both |
-| 4 | Hex standoff M2.5 × 11, M-F, brass, SW 4.7 (4 mm stud) | – | [JLCMC `EJLJ-U-M2.5-L11-4`](https://jlcmc.com/productdetail/E09/EJLJ-U-M2.5-L11-4) | both |
-| 4 | Countersunk screw M2.5 × 6, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L6`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L6) | shell, back |
-| 4 | Countersunk screw M2.5 × 12, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L12`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L12) | shell, front |
-| 4 | Pan head screw M2.5 × 8, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L8`](https://jlcmc.com/productdetail/E01/EDLU-S1-M-M2.5-L8) | acrylic, back |
-| 4 | Pan head screw M2.5 × 14, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L14`](https://jlcmc.com/productdetail/E01/EDLU-S1-M-M2.5-L14) | acrylic, front |
-| 4 | Hex standoff M2 × 12, F-F, brass, SW 3.0 | – | [JLCMC `EJLD-U3-M2-L12`](https://jlcmc.com/productdetail/E09/EJLD-U3-M2-L12) | both (Lepton) |
-| 8 | Small pan screw M2 × 5, Phillips, SUS304 (`D = 3.5 mm`, `K = 1.4 mm`) | GB/T 823 | [JLCMC `EDLU-S1-S-M2-L5`](https://jlcmc.com/productdetail/E01/EDLU-S1-S-M2-L5) | both (Lepton) |
-| 4 (+12) | Washer M2.5, nylon, 2.7/6.0 × 0.5 mm | DIN 125 | [DigiKey `MFW020A`](https://www.digikey.com/en/products/detail/essentra-components/MFW020A/4105388) | both (+12 for acrylic incl. thin-sheet spares) |
-| 20 | Washer M2, nylon, 2.2/5.0 × 0.3 mm | DIN 125 | [DigiKey `MFW010A`](https://www.digikey.com/en/products/detail/essentra-components/MFW010A/4105387) | both (16 used + 4 spares; snip 0.6 mm flat on 6 Breakout washers) |
+| 4 | Hex standoff M2.5 × 20, F-F, brass, SW 5 | – | [Ettinger `005.02.205`](https://www.ettinger.de/p/abstandsbolzen-messing-vernickelt-i-i-sw5x20-gewinde-m2-5x6-m2-5x6/005.02.205) | both |
+| 4 | Hex standoff M2.5 × 11, M-F, stainless/brass, SW 5 (6 mm stud) | – | [Ettinger `005.12.119`](https://www.ettinger.de/p/abstandsbolzen-stahl-rostfrei-blank-i-a-sw5x11-i-m2-5x7-a-m2-5x6-m.-freistich/005.12.119) / [`005.12.115`](https://www.ettinger.de/p/abstandsbolzen-messing-vernickelt-i-a-sw5x11-i-m2-5x6-a-m2-5x6-m.-freistich/005.12.115) | both |
+| 4 | Countersunk screw M2.5 × 6, Phillips, A2 | ISO 7046 / DIN 965 | [Ettinger `001.12.228`](https://www.ettinger.de/p/senkkopfschraube-iso7046-m2-5x6-stahl-rostfrei-a2-blank-phillips/001.12.228) | shell, back |
+| 4 | Countersunk screw M2.5 × 14, Phillips, A2 | ISO 7046 / DIN 965 | [Ettinger `082.22.212`](https://www.ettinger.de/p/senkkopfschraube-iso7046-m2-5x14-stahl-rostfrei-a2-blank-phillips/082.22.212) | shell, front |
+| 4 | Pan head screw M2.5 × 8, Phillips, A2 | ISO 7045 / DIN 7985 | [Ettinger `001.17.232`](https://www.ettinger.de/p/flachkopfschraube-iso7045-m2-5x8-stahl-rf-a2-blank-phillips-linsenkopf/001.17.232) | acrylic, back |
+| 4 | Pan head screw M2.5 × 14, Phillips, A2 | ISO 7045 / DIN 7985 | [Ettinger `001.17.298`](https://www.ettinger.de/p/flachkopfschraube-iso7045-m2-5x14-stahl-rf-a2-blank-phillips-linsenkopf/001.17.298) | acrylic, front |
+| 4 | Hex standoff M2 × 12, F-F, brass, SW 4 | – | [Ettinger `005.01.123`](https://www.ettinger.de/p/abstandsbolzen-messing-vernickelt-i-i-sw4x12-gewinde-m2-durchgehend/005.01.123) | both (Lepton) |
+| 8 | Cheese head screw M2 × 5, slotted, A2 (`D = 3.8 mm`, `K = 1.3 mm`) | ISO 1207 / DIN 84 | [Ettinger `001.14.112`](https://www.ettinger.de/p/zylinderkopfschraube-iso1207-m2x5-stahl-rostfrei-a2-blank-schlitz/001.14.112) | both (Lepton) |
+| 4 (+12) | Washer M2.5, nylon, 2.7/6.0 × 0.5 mm | DIN 125 | [DigiKey `MFW020A`](https://www.digikey.com/en/products/detail/essentra-components/MFW020A/4105388) / [Ettinger `003.03.026`](https://www.ettinger.de/p/unterlegscheibe-iso7089-oe2-7-6-0-x-0-5-pa6.6-natur/003.03.026) | both (+12 for acrylic) |
+| 20 | Washer M2, nylon, 2.2/5.0 × 0.3 mm | DIN 125 | [DigiKey `MFW010A`](https://www.digikey.com/en/products/detail/essentra-components/MFW010A/4105387) / [Ettinger `003.03.010`](https://www.ettinger.de/p/unterlegscheibe-oe2-2-5-0-x-0-3-pa6.0-schwarz/003.03.010) | both (16 used + 4 spares; snip 0.6 mm flat on 6 Breakout washers) |
 | 1 | Hex nut 1/4"-20 UNC, 7/16" (11.1 mm) AF × 5.56 mm, stainless | ASME B18.2.2 | [DigiKey `HNSS 025 20`](https://www.digikey.com/en/products/detail/bfirst-industrial/HNSS-025-20/2619052) | both (tripod) |
 
 The M2.5 nylon washers keep the rear standoffs off the button pads on the board back. The M2 nylon washers insulate the M2 hardware on both PCB sides and set the 12.9 mm spacing for the Breakout V2.0 (`250-0577-00`) and its header (`PPPC102LJBN-RC`). No threadlocker is needed. See the [main parts list](../bom/README.md) for electronics.

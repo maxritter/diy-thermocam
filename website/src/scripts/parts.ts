@@ -275,26 +275,30 @@ if (form && orders && totalEl && plusEl && statusEl) {
     /* Print services want one part per file; the zip holds every part once as STEP and STL,
        plus ORDER.txt with the quantities. */
     const serviceFiles = (m: Maker, zip: string, parts: PrintPart[], count: number) => {
-      const multis = parts
-        .filter((pp) => pp.qty > 1)
-        .map((pp) => `<code>${esc(pp.file)}</code> (×${pp.qty})`);
+      const multiParts = parts.filter((pp) => pp.qty > 1);
+      const multis = multiParts.map((pp) => `<code>${esc(pp.file)}</code> (×${pp.qty})`);
+      const multisPlain = multiParts.map((pp) => `${pp.file} ×${pp.qty}`).join(', ');
       return filesBox(
         'Files to upload',
         fileRow(
           zip,
           `${m.name}. Unzip and drag all ${count} files from step/ at once (or stl/, never both).`,
         ) +
-          partFiles(parts, 'Check every quantity — parts marked amber need 2 pieces:') +
+          partFiles(
+            parts,
+            'Double-check every quantity — parts highlighted amber MUST be set to Qty 2:',
+          ) +
           `<b class="h sub">Set AFTER uploading your STEP files</b>` +
           specGrid([
             { k: 'Technology', v: 'MJF (Nylon)', tag: 'Reset on upload' },
             { k: 'Material', v: 'PA12-HP Nylon (or PA12S)' },
             { k: 'Surface Finish', v: 'Yes → Dyeing → Dyed Black', tag: 'Skip Sanding' },
+            { k: 'Quantities (default is 1!)', v: multisPlain, tag: 'SET QTY = 2' },
             { k: 'Thread / Desc', v: 'Thread: No · Plastic Enclosure' },
           ]) +
           warnBox(
-            'Two traps to avoid:',
-            `Uploading resets JLC3DP to SLA resin — skip Imagine Black (46 °C heat limit warps in sun or a warm car). Also set <b>Qty = 2</b> on ${multis.join(' and ')}.`,
+            'Do not forget before checkout:',
+            `1) Change <b>Qty from 1 → 2</b> on ${multis.join(' and ')} (JLC3DP defaults every uploaded file to Qty 1). 2) Uploading resets JLC3DP to SLA resin — switch back to <b>MJF PA12-HP Nylon</b> (SLA resin softens at 46 °C).`,
           ),
       );
     };
@@ -403,14 +407,14 @@ if (form && orders && totalEl && plusEl && statusEl) {
       const i = chosenShop[p.id] ?? def;
       const o = p.shops[i];
       const pr = o.pending ? null : priceOf(o);
-      const qty = need && !p.pack ? need : 1;
+      const isPack = !!p.pack || o.s === 'ettinger.de';
+      const qty = need && !isPack ? need : 1;
       const line = pr ? pr.v * qty : null;
       const sel =
         p.shops.length > 1
           ? `<select aria-label="Shop for ${esc(p.name)}" data-part="${p.id}">${p.shops.map((s, k) => `<option value="${k}"${k === i ? ' selected' : ''}${usable(s) ? '' : ' disabled'}>${esc(s.alt || s.s)}${usable(s) ? '' : ' (not in Europe)'}</option>`).join('')}</select>`
           : '<span></span>';
-      const linkLabel = o.s === 'JLCMC' ? `Open SKU ${o.mpn ?? ''}` : `Open at ${o.s}`;
-      const link = `<a href="${esc(o.u[region])}" target="_blank" rel="noopener noreferrer">${esc(linkLabel)} ${UI_ICON.ext}</a>`;
+      const link = `<a href="${esc(o.u[region])}" target="_blank" rel="noopener noreferrer">Open at ${esc(o.s)} ${UI_ICON.ext}</a>`;
       const alt = p.shops
         .filter((s, k) => k !== i && s.s !== o.s && usable(s))
         .map(
@@ -436,7 +440,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
         const unit = pr.v;
         priceHtml =
           money(line) +
-          (p.pack
+          (isPack
             ? '<small>pack of 100</small>'
             : qty > 1
               ? `<small>${qty} × ${money(unit)}</small>`
@@ -469,16 +473,16 @@ if (form && orders && totalEl && plusEl && statusEl) {
 
     let html = '';
     let shops = 0;
-    const isJlc = (n: string) => n === 'JLCPCB' || n === 'JLC3DP' || n === 'JLCMC';
+    const isJlc = (n: string) => n === 'JLCPCB' || n === 'JLC3DP';
     const isSeparate = (n: string) => n === 'Separate local shops' || n === 'Any local shop';
     const shopRank = (n: string) => {
       if (n === 'JLCPCB') return 0;
       if (n === 'JLC3DP') return 1;
-      if (n === 'JLCMC') return 2;
       if (n === 'My 3D printer' || n === 'My laser cutter' || n === 'Formulor' || n === 'Ponoko')
-        return 3;
-      if (n === 'DigiKey' || n === 'Mouser') return 4;
-      if (n === 'BuyDisplay') return 5;
+        return 2;
+      if (n === 'DigiKey' || n === 'Mouser') return 3;
+      if (n === 'BuyDisplay') return 4;
+      if (n === 'ettinger.de') return 5;
       if (isSeparate(n)) return 7;
       return 6;
     };
@@ -493,9 +497,9 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (!inBundle && isJlc(name)) {
         badge = `<span class="badge-cart">${UI_ICON.cart}<span>Combined JLC cart</span></span>`;
       }
-      if (name === 'JLCMC') {
+      if (name === 'ettinger.de') {
         tip =
-          '<div class="shop-tip">Each link opens the exact fastener SKU directly (1-click Add to Cart) — combines in the same JLC cart as JLCPCB and JLC3DP with exact small quantities.</div>';
+          '<div class="shop-tip">Ettinger sells in packs of 100 (great for multiple builds). Building one camera? You can also grab these exact DIN metric sizes in small packs from a local hardware store, eBay, or Amazon.</div>';
       } else if (name === 'DigiKey' && g.csv.length > 0) {
         const lines = [
           'Quantity,Manufacturer Part Number,DigiKey Part Number,Customer Reference',
