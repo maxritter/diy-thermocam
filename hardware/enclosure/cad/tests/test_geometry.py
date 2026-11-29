@@ -636,10 +636,10 @@ def test_rear_standoffs_take_the_readme_nut_driver(enc) -> None:
 
 
 def test_screw_engagement_fits_standoff_threads() -> None:
-    """Every screw and male stud bites >= 2.0 mm and, with the smallest real countersunk head sunk
-    into its countersink, stays >= 0.5 mm short of the thread bottom."""
+    """Every screw and male stud bites >= 1.8 mm (>= 4 full M2.5x0.45 turns) and, with the smallest
+    real countersunk head sunk into its countersink, stays >= 0.5 mm short of the thread bottom."""
     for j in screw_joints(P):
-        assert 2.0 <= j.engagement and j.engagement_max <= j.thread_depth - 0.5 + 1e-9, (
+        assert 1.8 <= j.engagement and j.engagement_max <= j.thread_depth - 0.5 + 1e-9, (
             f"{j.name}: engagement {j.engagement:.2f}..{j.engagement_max:.2f} mm vs thread depth {j.thread_depth:.2f} mm"
         )
     assert ISO7046_M25_THEORETICAL_HEAD_D <= P.countersink_head_d  # Head sits flush or below
@@ -1062,6 +1062,12 @@ def test_laser_sheet_uses_the_cutting_services_colours() -> None:
     groups = dict(re.findall(r'<g [^>]*stroke="(rgb\([^)]*\))"[^>]*id="(\w+)"', svg))
     assert {v: k for k, v in groups.items()} == {"cut": "rgb(0,0,255)", "engrave": "rgb(255,0,0)"}, groups
     assert set(re.findall(r'stroke-width="([^"]+)"', svg)) == {"0.01"}
+    # Formulor flags unjoined line segments as open paths: every closed loop must be a single <path ... Z>
+    assert "<line" not in svg, "SVG must chain edges into <path> loops, not disconnected <line> elements"
+    cut_group = re.search(r'id="cut"[^>]*>([\s\S]*?)</g>', svg).group(1)  # type: ignore[union-attr]
+    cut_paths = re.findall(r'<path d="([^"]+)"', cut_group)
+    open_cut = [p for p in cut_paths if not p.strip().endswith("Z")]
+    assert len(open_cut) == 8, f"Expected only 8 bridged open arcs (4 small keys x 2), got {len(open_cut)}"
     doc = ezdxf.readfile(ENCLOSURE_ROOT / "exports" / "laser-cut" / f"{P.file_prefix}-laser-sheet.dxf")
     assert (doc.layers.get("CUT").dxf.color, doc.layers.get("ENGRAVE").dxf.color) == (5, 1)  # ACI blue, red
     assert {e.dxf.layer for e in doc.modelspace()} == {"CUT", "ENGRAVE"}

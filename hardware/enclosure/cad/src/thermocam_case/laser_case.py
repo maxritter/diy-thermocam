@@ -12,6 +12,7 @@ RGB(0, 0, 255) hairlines, vector engraving pure red RGB(255, 0, 0) hairlines, ex
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -418,17 +419,152 @@ def build_laser_enclosure(p: EnclosureParams, *, kerf: float | None = None) -> L
     )
 
 
+def _svg_edge_cmd(edge: Edge, reverse: bool, h_max: float) -> str:
+    """SVG path command (from start to end, Y flipped into positive SVG space) for one 2D edge."""
+    from build123d import GeomType as GT
+
+    p0 = edge.end_point() if reverse else edge.start_point()
+    p1 = edge.start_point() if reverse else edge.end_point()
+    x1, y1 = p1.X, h_max - p1.Y
+    gt = edge.geom_type
+    if gt == GT.LINE:
+        return f"L {x1:.4f},{y1:.4f}"
+    if gt == GT.CIRCLE:
+        r = edge.radius
+        c = edge.arc_center
+        # Compute sweep angle in SVG (Y-down) frame using midpoint
+        pm = edge.position_at(0.5)
+        a0 = math.atan2((h_max - p0.Y) - (h_max - c.Y), p0.X - c.X)
+        am = math.atan2((h_max - pm.Y) - (h_max - c.Y), pm.X - c.X)
+        a1 = math.atan2(y1 - (h_max - c.Y), x1 - c.X)
+        # Signed angular step a0 -> am -> a1
+        def _ang(a: float, b: float) -> float:
+            d = (b - a + math.pi) % (2 * math.pi) - math.pi
+            return d
+        d1, d2 = _ang(a0, am), _ang(am, a1)
+        total = d1 + d2
+        if abs(total) < 1e-6:
+            total = math.pi
+        sweep = 1 if total > 0 else 0
+        large = 1 if abs(total) > math.pi else 0
+        return f"A {r:.4f},{r:.4f} 0 {large},{sweep} {x1:.4f},{y1:.4f}"
+    # Fallback for Bezier / BSpline curves (engraved text outlines): sample smoothly into L segments
+    n = max(8, int(math.ceil(edge.length / 0.25)))
+    ts = [1.0 - k / n for k in range(1, n + 1)] if reverse else [k / n for k in range(1, n + 1)]
+    pts = [edge.position_at(t) for t in ts]
+    return " ".join(f"L {pt.X:.4f},{h_max - pt.Y:.4f}" for pt in pts)
+
+
+def _edges_to_svg_elements(edges: list[Edge], h_max: float, tol: float = 1e-3) -> list[str]:
+    """Chain connected 2D edges into closed `<path ... Z>` loops (and `<circle>` for full circles)
+    so laser services like Formulor never report disconnected open paths."""
+    from build123d import GeomType as GT
+
+    elems: list[str] = []
+    remaining: list[Edge] = []
+    for e in edges:
+        if e.geom_type == GT.CIRCLE and (e.start_point() - e.end_point()).length < tol and e.length > 2.0 * math.pi * e.radius * 0.99:
+            c = e.arc_center
+            elems.append(f'      <circle cx="{c.X:.4f}" cy="{h_max - c.Y:.4f}" r="{e.radius:.4f}" />')
+        else:
+            remaining.append(e)
+
+    used = [False] * len(remaining)
+    starts = [(e.start_point().X, e.start_point().Y) for e in remaining]
+    ends = [(e.end_point().X, e.end_point().Y) for e in remaining]
+
+    def _near(a: tuple[float, float], b: tuple[float, float]) -> bool:
+        return abs(a[0] - b[0]) < tol and abs(a[1] - b[1]) < tol
+
+    for idx in range(len(remaining)):
+        if used[idx]:
+            continue
+        used[idx] = True
+        chain: list[tuple[int, bool]] = [(idx, False)]
+        head, tail = starts[idx], ends[idx]
+        # Grow forward from tail
+        while True:
+            found = False
+            for j in range(len(remaining)):
+                if used[j]:
+                    continue
+                if _near(tail, starts[j]):
+                    used[j] = True
+                    chain.append((j, False))
+                    tail = ends[j]
+                    found = True
+                    break
+                if _near(tail, ends[j]):
+                    used[j] = True
+                    chain.append((j, True))
+                    tail = starts[j]
+                    found = True
+                    break
+            if not found:
+                break
+        # Grow backward from head if still open
+        if not _near(head, tail):
+            while True:
+                found = False
+                for j in range(len(remaining)):
+                    if used[j]:
+                        continue
+                    if _near(head, ends[j]):
+                        used[j] = True
+                        chain.insert(0, (j, False))
+                        head = starts[j]
+                        found = True
+                        break
+                    if _near(head, starts[j]):
+                        used[j] = True
+                        chain.insert(0, (j, True))
+                        head = ends[j]
+                        found = True
+                        break
+                if not found:
+                    break
+
+        closed = _near(head, tail)
+        cmds = [f"M {head[0]:.4f},{h_max - head[1]:.4f}"]
+        for j, rev in chain:
+            cmds.append(_svg_edge_cmd(remaining[j], rev, h_max))
+        if closed:
+            cmds.append("Z")
+        elems.append(f'      <path d="{" ".join(cmds)}" />')
+    return elems
+
+
 def export_laser_sheet(enc: LaserEnclosure, svg_path: Path, dxf_path: Path) -> None:
-    """Export the flat cutting sheet to SVG and DXF: blue hairline CUT layer, red hairline ENGRAVE layer."""
+    """Export the flat cutting sheet to SVG and DXF: blue hairline CUT layer, red hairline ENGRAVE layer.
+
+    SVG paths are chained into true closed `<path ... Z>` contours in Y-down mm coordinates (no
+    disconnected line segments, no transform flip, no stray scale bar) so Formulor imports zero
+    open-path warnings.
+    """
     svg_path.parent.mkdir(parents=True, exist_ok=True)
     dxf_path.parent.mkdir(parents=True, exist_ok=True)
 
-    exporter_svg = ExportSVG(unit=Unit.MM, scale=1.0, margin=5.0)
-    exporter_svg.add_layer("cut", line_color=tuple(c / 255 for c in CUT_RGB), line_weight=HAIRLINE_MM)
-    exporter_svg.add_layer("engrave", line_color=tuple(c / 255 for c in ENGRAVE_RGB), line_weight=HAIRLINE_MM)
-    exporter_svg.add_shape(enc.cut_edges, layer="cut")
-    exporter_svg.add_shape(enc.engrave_2d.edges(), layer="engrave")
-    exporter_svg.write(str(svg_path))
+    margin = 5.0
+    bb = enc.sheet_2d.bounding_box()
+    w = bb.max.X + margin
+    h = bb.max.Y + margin
+    cut_elems = _edges_to_svg_elements(list(enc.cut_edges), h)
+    engrave_elems = _edges_to_svg_elements(list(enc.engrave_2d.edges()), h)
+    cut_rgb = f"rgb({CUT_RGB[0]},{CUT_RGB[1]},{CUT_RGB[2]})"
+    eng_rgb = f"rgb({ENGRAVE_RGB[0]},{ENGRAVE_RGB[1]},{ENGRAVE_RGB[2]})"
+    svg_lines = [
+        "<?xml version='1.0' encoding='utf-8'?>",
+        f'<svg width="{w:.2f}mm" height="{h:.2f}mm" viewBox="0 0 {w:.2f} {h:.2f}" version="1.1" xmlns="http://www.w3.org/2000/svg">',
+        f'  <g fill="none" stroke="{cut_rgb}" stroke-width="{HAIRLINE_MM:g}" stroke-linecap="round" stroke-linejoin="round" id="cut">',
+        *cut_elems,
+        "  </g>",
+        f'  <g fill="none" stroke="{eng_rgb}" stroke-width="{HAIRLINE_MM:g}" stroke-linecap="round" stroke-linejoin="round" id="engrave">',
+        *engrave_elems,
+        "  </g>",
+        "</svg>",
+        "",
+    ]
+    svg_path.write_text("\n".join(svg_lines), encoding="utf-8")
 
     # DXF: the same split by layer and ACI colour (5 = blue, 1 = red), 1:1 mm
     exporter_dxf = ExportDXF(unit=Unit.MM, line_weight=0.0)

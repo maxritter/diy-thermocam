@@ -36,9 +36,9 @@ from build123d import (
 
 from .params import EnclosureParams
 
-M25_HEX_AF = 5.0          # Standoff across-flats (SW 5)
+M25_HEX_AF = 4.7          # JLCMC brass standoff across-flats (4.6 mm on EJLD M2.5x20, 4.7 mm on EJLJ M2.5x11)
 M25_TAP_D = 2.5
-M25_MALE_LEN = 6.0        # Male thread length of the M-F standoffs
+M25_MALE_LEN = 4.0        # Male thread length of JLCMC EJLJ-U-M2.5-L11-4 (1.9 mm = 4.2 full turns past 1.6 mm PCB + 0.5 mm washer)
 DIN965_M25_HEAD_D = 4.7   # ISO 7046 M2.5 actual head diameter (max)
 DIN965_M25_HEAD_D_MIN = 4.4  # ... and (min): the 90 deg cone is cut off this far below its Ø5.5 edge
 DIN965_M25_HEAD_K = 1.5   # 90 deg countersunk head height (from the theoretical Ø5.5 edge)
