@@ -55,7 +55,7 @@ One compact main board, pre-soldered by the fab. Solder the 2×20 display header
 
 At JLCPCB (~€88 / $95 for 2 boards):
 - Upload `diy-thermocam-v4.0-gerbers.zip`, keep **PCB Color:** *Green* and **Surface Finish:** *LeadFree HASL*, and enable **PCB Assembly:** *Economic*, *Bottom Side*, Qty 2.
-- Upload `bom-bottom.csv` + `cpl-bottom.csv`, click **Process BOM & CPL**, and confirm **33 lines / 56 parts** match.
+- Upload `bom-bottom.csv` + `cpl-bottom.csv` and click **Process BOM & CPL**. JLCPCB leaves `P1,P2,P3,P4` (`C5221289`, the 4 pogo pins) unchecked by default due to a ~€0.07/pin manual-placement fee — **tick that checkbox** so all **33 lines / 56 parts** are assembled.
 - Solder the single 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side before stacking the modules.
 
 <details>
