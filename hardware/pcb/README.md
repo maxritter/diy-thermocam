@@ -22,15 +22,15 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 
 **Assembly:** no soldering iron needed. Order double-sided assembly (Standard PCBA at JLCPCB), because the board has a part on its top side: all SMD parts and the Teensy and Lepton sockets go on the bottom side; only the display socket `J1` (2×20, through-hole) sits on the top side.
 
-**Panel at JLCPCB.** Double-sided assembly needs a board of at least 70 × 70 mm. The JLCPCB Gerber already holds the board in a 107.4 × 86.4 mm routed frame with small break-off tabs, three tooling holes and six fiducials. The tabs stay clear of the USB-C connector, both switches and the tripod fin. In the order form:
+**Panel at JLCPCB.** Double-sided assembly needs a board of at least 70 × 70 mm. The JLCPCB Gerber already holds the board in a 107.4 × 86.4 mm routed frame with small break-off tabs, three tooling holes and six fiducials. The tabs stay clear of the USB-C connector, both switches and the tripod fin. **Upload `diy-thermocam-v4.0-panel-gerbers.zip` first**, because JLCPCB resets finish and panel mode when parsing a 2-layer Gerber, then set:
 
-- choose *Delivery Format: Panel by Customer*, 1 design, 1 × 1, and add no edge rails: the frame is in the file;
-- set *Surface Finish: LeadFree HASL* (or *ENIG*, not OSP) and *Assembly Side: Both Sides* (*PCBA Qty: Custom Qty → 2* if you only want 2 assembled boards);
-- set *Edge Rails/Fiducials: Added by Customer*, because the frame already has them;
-- turn on *Confirm Production file* and *Confirm Parts Placement*, so you approve the placement before assembly starts;
-- under *Advanced Options → Assembly remark*, set *Yes* and enter *"Seat the through-hole sockets (J1, J2, J5, J6) flush and square before soldering."*;
-- click **NEXT** twice to reach the **Bill of Materials** step, upload `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` as they are (the CPL coordinates match the board inside the frame), and click **Process BOM & CPL** (confirm **34 component lines / 57 parts** are matched);
-- on the **Quote & Order** step, set *Product Description* to **Research\\Education\\DIY\\Entertainment** (for customs).
+- *Delivery Format: Panel by Customer*, 1 design, 1 × 1, and add no edge rails (the frame is in the file);
+- *Surface Finish: LeadFree HASL* or *ENIG* (not OSP) and *PCB Assembly: Standard, Both Sides* (*PCBA Qty: Custom Qty → 2* for 2 assembled boards);
+- *Edge Rails/Fiducials: Added by Customer*;
+- *Confirm Production file* and *Confirm Parts Placement: Yes*;
+- under *Advanced Options → Assembly remark*, set *Yes* and enter *"Seat J1, J2, J5 and J6 flush and square before soldering."*;
+- click **NEXT** twice to reach **Bill of Materials**, upload `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv`, and click **Process BOM & CPL** — confirm **34 component lines / 57 parts** match (~€90–100 for 2 boards; a ~€8 cart line means zero parts are assembled);
+- on **Quote & Order**, set *Product Description* to **Research\\Education\\DIY\\Entertainment** (for customs).
 
 Standard PCBA adds a setup fee, a stencil and a hand-soldering charge for the through-hole parts; the quote shows them before you pay. The boards arrive in their frames. Snap each one out by bending the frame, never the board, and never lever against the USB-C connector or the switches. File the small tab stubs flush.
 

@@ -87,13 +87,21 @@ def _order_text(title: str, rows: list[tuple[str, int]], extra: list[str]) -> st
     lines = [
         f"DIY-Thermocam V4.0 - {title}",
         "",
-        "Upload every file from ONE folder (step/, or stl/ if the service takes no STEP), never both:",
-        "each folder holds every part once, one part per file. Set the quantity of each file below.",
+        "Upload every file from ONE folder (step/, or stl/ if the service takes no STEP), never both.",
+        "JLC3DP lets you drag all STEP files in at once, then resets material to SLA resin.",
         "",
-        "Material: MJF PA12 (nylon), dyed black.",
+        "Set AFTER uploading on JLC3DP (https://jlc3dp.com/3d-printing-quote):",
+        "  Technology:     MJF (Nylon)  -- NOT SLA resin (Imagine Black warps at 46 C)",
+        "  Material:       PA12-HP Nylon (or PA12S)",
+        "  Surface Finish: Yes -> Dyeing -> Dyed Black (skip Sanding)",
+        "  Thread:         No",
+        "  Product Desc:   Plastic Enclosure",
         "",
         f"{'Part'.ljust(width)}Qty",
-        *[f"{name.ljust(width)}{qty}" for name, qty in rows],
+        *[
+            f"{name.ljust(width)}{qty}{'   <-- SET QTY = ' + str(qty) if qty > 1 else ''}"
+            for name, qty in rows
+        ],
         "",
         *extra,
     ]
@@ -137,11 +145,13 @@ def export_service_files(root: Path, laser_sheet: tuple[Path, Path], p: Enclosur
         rows.append((name, qty))
     members["ORDER.txt"] = _order_text(
         "laser-cut acrylic case: files for the cutting and print services", rows,
-        ["Laser sheet (laser-sheet/): 3 mm black cast acrylic (GS). Please confirm the sheet measures",
-         "2.8-3.2 mm before cutting (slots are cut 3.2 mm wide). The parts take 213.1 x 195.6 mm",
-         "(Formulor P2). Blue RGB(0,0,255) hairlines are cuts; red RGB(255,0,0) hairlines are the optional",
-         "engraving on the back plate (Formulor's colour rules). The file allows for a 0.35 mm kerf. The",
-         "four keys (a spare of each) hang on 0.8 mm bridges.", FR4_NOTE])
+        ["Laser sheet (laser-sheet/): upload to Formulor (https://www.formulor.de/dateien).",
+         "  Material: Acrylglas Spezial -> Acrylglas GS matt -> schwarz, opak, einseitig matt (9H01 SC), 3 mm.",
+         "  Plate:    P2 (384 x 384 mm) is auto-selected from the 213.1 x 195.6 mm drawing.",
+         "  Tolerance: confirm the sheet measures 2.8-3.2 mm before cutting (slots are 3.2 mm wide).",
+         "  Colours:  blue RGB(0,0,255) cuts; red RGB(255,0,0) engraves the optional back logo.",
+         "  Warning:  Formulor flags 8 tiny 0.8 mm button bridges as open paths (non-blocking; keep them).",
+         FR4_NOTE])
     _write_zip(out["laser_zip"], members)
     written += [out["shell_zip"], out["laser_zip"]]
     return written

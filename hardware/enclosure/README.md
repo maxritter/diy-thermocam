@@ -4,7 +4,7 @@
 
 > **V4 is experimental and not yet tested.** No camera has been built in these enclosures yet.
 
-Two enclosures for the V4.0 board, built from one parametric CAD model: a **3D-printed shell** and a **laser-cut acrylic case**. Both hold the same board stack, so the hardware list and most build steps are shared. You need a PH1 Phillips screwdriver, a 2 mm flat screwdriver, fine tweezers, and a 5 mm nut driver whose socket is at most 7.5 mm across (for the M2.5 hex standoffs). No threadlocker is needed.
+Two enclosures for the V4.0 board share one parametric CAD model: a **3D-printed shell** and a **laser-cut acrylic case**. Both hold the same board stack and use the same fasteners. You need a PH1 Phillips screwdriver, a 2 mm flat screwdriver, fine tweezers, and a 5 mm nut driver up to 7.5 mm wide. No threadlocker is needed.
 
 | 3D-printed shell | Laser-cut acrylic |
 | --- | --- |
@@ -12,7 +12,7 @@ Two enclosures for the V4.0 board, built from one parametric CAD model: a **3D-p
 | Order MJF PA12 from a print service, or print at home | Order 3 mm black cast acrylic from a laser-cutting service, plus a few small printed parts |
 | Sliding lens cap, capture button, switch slider, captive tripod nut | Six interlocking plates; button and switch keys cut from the same sheet |
 
-In both cases the 1/4"-20 tripod thread sits in the middle of the bottom face, and the USB-C port is 23 mm to its left, so a tripod plate up to 30 mm wide, centred on the screw, leaves the cable free. A wider quick-release plate covers the port while the camera is on it.
+The 1/4"-20 tripod thread sits in the middle of the bottom face, 23 mm right of the USB-C port. A tripod plate up to 30 mm wide, centred on the screw, leaves the cable free; wider quick-release plates cover the port while attached.
 
 ![Section through the 3D-printed shell at the Lepton](renders/v4.0-3d-section.jpg)
 
@@ -67,23 +67,23 @@ Both builds hold the LiPo between two thin FR4 boards: a 0.6 mm floor that rests
 
 ## Buy the hardware
 
-All metal standoffs and screws come in exact small quantities (~$0.60 total) from **[JLCMC](https://jlcmc.com/)** inside the same JLC cart as your PCB and 3D-printed shell. The insulating nylon washers and 1/4"-20 tripod nut come in your **[DigiKey](https://www.digikey.com/)** electronics order. No 100-packs and no threadlocker needed.
+All metal standoffs and screws come in exact small quantities (~$0.60 total) via direct SKU links at **[JLCMC](https://jlcmc.com/)** (separate checkout from JLCPCB and JLC3DP). The insulating nylon washers and 1/4"-20 tripod nut come in your **[DigiKey](https://www.digikey.com/)** electronics order. No 100-packs and no threadlocker needed.
 
 | Qty | Part | Standard | Order SKU | Used in |
 | :-: | --- | --- | --- | --- |
-| 4 | Hex standoff M2.5 × 20, F-F, brass, SW 4.6 | – | [JLCMC `EJLD-U3-M2.5-L20`](https://jlcmc.com/product/s/E09/EJLD/Double-End-Standoff-Hexagonal-Stud) | both |
-| 4 | Hex standoff M2.5 × 11, M-F, brass, SW 4.7 (4 mm stud) | – | [JLCMC `EJLJ-U-M2.5-L11-4`](https://jlcmc.com/product/s/E09/EJLJ/M3-M4-M5-Brass-Hex-Standoff-Spacer) | both |
-| 4 | Countersunk screw M2.5 × 6, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L6`](https://jlcmc.com/product/s/E02/EDLW/GB-T-819-Phillips-Countersunk-Head-Screw) | shell, back |
-| 4 | Countersunk screw M2.5 × 14, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L14`](https://jlcmc.com/product/s/E02/EDLW/GB-T-819-Phillips-Countersunk-Head-Screw) | shell, front |
-| 4 | Pan head screw M2.5 × 8, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L8`](https://jlcmc.com/product/s/E02/EDLU/GB-T-818-823-Phillips-Pan-Head-Screw) | acrylic, back |
-| 4 | Pan head screw M2.5 × 14, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L14`](https://jlcmc.com/product/s/E02/EDLU/GB-T-818-823-Phillips-Pan-Head-Screw) | acrylic, front |
-| 4 | Hex standoff M2 × 12, F-F, brass, SW 3.0 | – | [JLCMC `EJLD-U3-M2-L12`](https://jlcmc.com/product/s/E09/EJLD/Double-End-Standoff-Hexagonal-Stud) | both (Lepton) |
-| 8 | Truss head screw M2 × 5, Phillips, SUS304 (`K = 1.3 mm`) | JIS B 1111 | [JLCMC `EDLV-M2-L5`](https://jlcmc.com/product/s/E02/EDLV/JIS-B-1111-Phillips-Large-Flat-Head-Screw) | both (Lepton) |
+| 4 | Hex standoff M2.5 × 20, F-F, brass, SW 4.6 | – | [JLCMC `EJLD-U3-M2.5-L20`](https://jlcmc.com/productdetail/E09/EJLD-U3-M2.5-L20) | both |
+| 4 | Hex standoff M2.5 × 11, M-F, brass, SW 4.7 (4 mm stud) | – | [JLCMC `EJLJ-U-M2.5-L11-4`](https://jlcmc.com/productdetail/E09/EJLJ-U-M2.5-L11-4) | both |
+| 4 | Countersunk screw M2.5 × 6, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L6`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L6) | shell, back |
+| 4 | Countersunk screw M2.5 × 14, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L14`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L14) | shell, front |
+| 4 | Pan head screw M2.5 × 8, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L8`](https://jlcmc.com/productdetail/E01/EDLU-S1-M-M2.5-L8) | acrylic, back |
+| 4 | Pan head screw M2.5 × 14, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L14`](https://jlcmc.com/productdetail/E01/EDLU-S1-M-M2.5-L14) | acrylic, front |
+| 4 | Hex standoff M2 × 12, F-F, brass, SW 3.0 | – | [JLCMC `EJLD-U3-M2-L12`](https://jlcmc.com/productdetail/E09/EJLD-U3-M2-L12) | both (Lepton) |
+| 8 | Truss head screw M2 × 5, Phillips, SUS304 (`K = 1.3 mm`) | JIS B 1111 | [JLCMC `EDLV-M2-L5`](https://jlcmc.com/productdetail/E01/EDLV-M2-L5) | both (Lepton) |
 | 4 (+8) | Washer M2.5, nylon, 2.7/6.0 × 0.5 mm | DIN 125 | [DigiKey `MFW020A`](https://www.digikey.com/en/products/detail/essentra-components/MFW020A/4105388) | both (+8 under acrylic screws) |
 | 16 | Washer M2, nylon, 2.2/5.0 × 0.3 mm | DIN 125 | [DigiKey `MFW010A`](https://www.digikey.com/en/products/detail/essentra-components/MFW010A/4105387) | both (Lepton: 4 display + 4 PCB back + 8 breakout) |
 | 1 | Hex nut 1/4"-20 UNC, 7/16" (11.1 mm) AF × 5.56 mm, stainless | ASME B18.2.2 | [DigiKey `HNSS 025 20`](https://www.digikey.com/en/products/detail/bfirst-industrial/HNSS-025-20/2619052) | both (tripod) |
 
-The nylon washers on the rear standoffs keep their hex corners off the capture and Prog button pads on the back of the board. The M2 nylon washers insulate the M2 screw heads and brass standoffs from the PCB tracks on both sides and set the 12.9 mm spacing for the FLIR Lepton Breakout Board V2.0 (`250-0577-00`), whose right-angle 2 × 10 male header connects to J2 through the right-angle 2 × 10 female header (`PPPC102LJBN-RC`). No threadlocker is needed. The breakout board, battery and modules are in the [main parts list](../bom/README.md).
+The M2.5 nylon washers keep the rear standoffs off the button pads on the board back. The M2 nylon washers insulate the M2 hardware on both PCB sides and set the 12.9 mm spacing for the Breakout V2.0 (`250-0577-00`) and its header (`PPPC102LJBN-RC`). No threadlocker is needed. See the [main parts list](../bom/README.md) for electronics.
 
 ## Build the 3D-printed shell
 
@@ -92,9 +92,9 @@ The board and battery steps are the same for the acrylic case. Orange marks the 
 | | |
 | --- | --- |
 | ![Step 1](renders/assembly-3d-01-lepton-screws.png) | ![Step 2](renders/assembly-3d-02-lepton.png) |
-| **1. Lepton standoffs.** From the display side, screw the four M2 × 12 brass standoffs (`EJLD-U3-M2-L12`) onto the main board with M2 × 5 screws (`EDLV-M2-L5`), placing one 0.3 mm M2 nylon washer (`MFW010A`) under each screw head and one between the board back and each standoff. | **2. Lepton.** Turn the board over and place two 0.3 mm M2 nylon washers (`MFW010A`) on top of each M2 × 12 standoff (= 12.9 mm total spacing, so the right-angle header clears `J2` across tolerances). Check that the FLIR Breakout Board V2.0 is Rev R200, snap the Lepton into it, and push the right-angle 2 × 10 female header (`PPPC102LJBN-RC`) onto the breakout's header (legs pointing toward the main board). Lower the breakout onto the standoffs so the adapter's legs go into `J2`, then fasten it with the remaining four M2 × 5 screws (`EDLV-M2-L5`) until snug — no threadlocker needed. Fit the breakout before the Teensy so you have easy access to the two right-hand screws. |
+| **1. Lepton standoffs.** From the display side, fasten the four M2 × 12 brass standoffs (`EJLD-U3-M2-L12`) with M2 × 5 screws (`EDLV-M2-L5`). Put one 0.3 mm M2 nylon washer (`MFW010A`) under each screw head and one on the board back. | **2. Lepton.** Turn the board over and place two 0.3 mm M2 nylon washers (`MFW010A`) on each M2 × 12 standoff (12.9 mm spacing). Confirm the Breakout V2.0 label says Rev R200, snap in the Lepton, and push on the right-angle header (`PPPC102LJBN-RC`). Lower its legs into `J2` and fasten with the four M2 × 5 screws (`EDLV-M2-L5`). Fit the breakout before the Teensy for screw clearance. |
 | ![Step 3](renders/assembly-3d-03-teensy.png) | ![Step 4](renders/assembly-3d-04-rear-standoffs.png) |
-| **3. Teensy.** Push the Teensy 4.1 into its two sockets on the back of the board, next to the breakout, USB end toward the bottom edge. | **4. Rear standoffs.** Stand the four 20 mm standoffs in their seats in the back shell and screw them on from outside with the M2.5 × 6 countersunk screws, holding each standoff with the 5 mm nut driver. Two standoffs sit close to the Prog pin guide and the button guide, so the socket must be at most 7.5 mm across. |
+| **3. Teensy.** Push the Teensy 4.1 into its two back-side sockets beside the breakout, USB end toward the bottom edge. | **4. Rear standoffs.** Seat the four 20 mm standoffs in the back shell and fasten from outside with M2.5 × 6 countersunk screws. Hold each with the 5 mm nut driver (max 7.5 mm socket width). |
 | ![Step 5](renders/assembly-3d-05-back-shell-parts.png) | ![Step 6](renders/assembly-3d-06-board.png) |
 | **5. Tripod nut and slider.** With the shell open side up, drop the 1/4"-20 nut into its pocket and push it home past the two ribs with a screwdriver; they hold it in line with the tripod hole. Drop the switch slider into its slot. | **6. Battery and board.** Plug the LiPo into J4 on the back of the board and lay its wires round the right board edge, level with J4; J4 is out of reach once the board is in. Put a nylon M2.5 washer on each standoff and lower the board onto them, holding the LiPo above it. Line the slider up with the slide switch so the switch drops into its fork. |
 | ![Step 7](renders/assembly-3d-07-capture-button.png) | ![Step 8](renders/assembly-3d-08-mid-standoffs.png) |
@@ -119,7 +119,7 @@ The microSD card goes in last, through the slot in the top edge: push it in with
 | ![Step 3](renders/assembly-laser-3-stack.png) | ![Step 4](renders/assembly-laser-4-top.png) |
 | **3. Board stack.** Follow shell steps 1–3, 6 and 8–11 (the acrylic case has no slider; its switch key goes in at step 5). The board slides down past the tripod mount's fin, which then holds the mount in place. | **4. Top plate.** From the inside, push the button key into the small slot in the top plate. Hold it there and slot the top plate straight down into the back plate. Press the key: you should feel the switch click. |
 | ![Step 5](renders/assembly-laser-5-sides.png) | ![Step 6](renders/assembly-laser-6-front-plate.png) |
-| **5. Side plates.** From the inside, push the switch key into the slot in the right plate. Slot the right plate straight down so the key's fork goes over the slide switch, then slot in the left plate. | **6. Front plate.** Lay the two spacer bars on the display's mounting holes, put the front plate on and tighten the M2.5 × 14 pan head screws, a nylon washer under each head. |
+| **5. Side plates.** Push the switch key into the right plate's slot from inside. Drop the right plate onto the back plate with the fork over the slide switch, then slot in the left plate. | **6. Front plate.** Lay the two spacer bars on the display's mounting holes, fit the front plate, and tighten the M2.5 × 14 pan head screws with nylon washers. |
 | ![Step 7](renders/assembly-laser-7-sd-chute.png) | |
 | **7. microSD chute.** Push the chute into the slot in the top plate until it clicks. Insert the card through it with fine tweezers until it stops, about 11 mm below the chute's opening; the socket doesn't click. | |
 

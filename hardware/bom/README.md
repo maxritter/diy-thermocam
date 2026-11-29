@@ -2,11 +2,11 @@
 
 [`bom.csv`](bom.csv) lists every part of the DIY-Thermocam V4.0: the parts the PCB manufacturer solders onto the main board, and the modules and accessories you buy yourself. The order files in [`hardware/pcb/fab/`](../pcb/fab/) and the parts list on the website are generated from it, so change part numbers here and nowhere else.
 
-A complete camera costs about **$356** at reference prices with a FLIR Lepton 3.5 and Breakout Board V2.0, or **$184** without the Lepton sensor. Shipping, PCB assembly fees and the optional sensors are not included.
+A complete camera costs about **$359** at reference prices with a FLIR Lepton 3.5 and Breakout Board V2.0, or **$187** without the Lepton sensor. Shipping, PCB assembly fees and the optional sensors are not included.
 
 ## What you buy yourself
 
-The assembled main board comes from JLCPCB, Seeed Fusion or PCBWay (see [`hardware/pcb/`](../pcb/README.md)). You add:
+The assembled main board and bare FR4 battery boards come from JLCPCB (see [`hardware/pcb/`](../pcb/README.md); Seeed Fusion and PCBWay folders are also included). You add:
 
 | Part | Choose |
 | --- | --- |
