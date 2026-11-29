@@ -214,9 +214,13 @@ if (form && orders && totalEl && plusEl && statusEl) {
       ) +
       `<div class="fr4-box">` +
       `<b class="h sub-flush">${UI_ICON.layers}<span>2. Add both bare FR4 battery boards to the same JLCPCB cart</span></b>` +
-      `<p class="pf-note">Upload each zip as a separate bare-PCB order (no assembly, keep default Green mask). JLCPCB resets thickness to 1.6 mm on load — set 0.6 mm below.</p>` +
-      fileRow(`${FR4}${F}battery_floor-gerbers.zip`, 'Set PCB Thickness = 0.6 mm · No assembly') +
-      fileRow(`${FR4}${F}battery_lid-gerbers.zip`, 'Set PCB Thickness = 0.6 mm · No assembly') +
+      `<p class="pf-note">Upload each zip as a separate bare-PCB order. JLCPCB defaults to 1.6 mm on every upload — change both boards to <b>0.6 mm</b>.</p>` +
+      fileRow(`${FR4}${F}battery_floor-gerbers.zip`, 'Bare PCB #1 (no assembly)', 'Order as') +
+      fileRow(`${FR4}${F}battery_lid-gerbers.zip`, 'Bare PCB #2 (no assembly)', 'Order as') +
+      specGrid([
+        { k: 'PCB Thickness (both boards)', v: '0.6 mm', tag: 'Change from 1.6 mm' },
+        { k: 'Color & Assembly', v: 'Default Green · No assembly' },
+      ]) +
       `</div>` +
       `</div>`;
 
