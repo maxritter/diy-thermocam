@@ -257,7 +257,7 @@ export function Assemble() {
         <Shot name="assemble" ts={ts} />
       </div>
       <BoardCard t={t} out={stack - 0.6} />
-      <Title t={t} at={word('board-1', 'board') - 0.3} until={stack - 0.4} title="Pre-soldered. Optionally solder-free." sub="SOLDER 1 HEADER BY DEFAULT — OR ZERO" y={54} />
+      <Title t={t} at={word('board-1', 'board') - 0.3} until={stack - 0.4} title="Pre-soldered. Just one header." sub="ALL SMD PRE-SOLDERED · PLUG & STACK" y={54} />
       {items.map(([part, text, side, at], i) => {
         const close = word('stack-1', 'close') + 0.1
         const until = i < items.length - 1 ? Math.max(close, at + 1.6) : at + 2.8
@@ -282,7 +282,7 @@ function BoardCard({ t, out }: { t: number; out: number }) {
     [930, 850, 'USB-C', word('board-1', 'arrives') - 0.1, 'l'],
     [1062, 200, '5 V boost', word('board-1', 'pre-soldered'), 'r'],
     [327, 500, 'Teensy socket', word('board-1', 'header') - 0.1, 'r'],
-    [653, 440, 'Lepton socket', word('board-1', 'solder-free'), 'r'],
+    [653, 440, 'Lepton socket', word('board-1', 'solder') - 0.1, 'r'],
   ]
   return (
     <div style={{ position: 'absolute', left: (1920 - W) / 2, top: 230, width: W, height: IH * k, opacity: o, perspective: 2600 }}>
@@ -1038,7 +1038,7 @@ export function Price() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// End: the camera opens into its layers one last time, closes, and the address lands
+// End: the camera opens into its layers, then settles into an upright front hero view above the URL + OS icons
 // ---------------------------------------------------------------------------------------------
 
 function endKnots(): [number, number][] {
@@ -1046,11 +1046,10 @@ function endKnots(): [number, number][] {
   const e2 = lineAt('end-2')
   return [
     [0, 0.3],
-    [e1 - 0.3, 0.6],
-    [e1 + 1.5, 2.8],
-    [e2 - 0.5, 6.0],
-    [e2 + 1.3, 8.0],
-    [e2 + 4.5, 10.0],
+    [e1 - 0.3, 0.8],
+    [e1 + 1.5, 3.0],
+    [e2 - 0.4, 5.4],
+    [e2 + 0.6, 5.8],
   ]
 }
 
@@ -1060,9 +1059,13 @@ export function endLands() {
 
 export function End() {
   const t = useT()
+  const L = len('end')
   const ts = warp(t, endKnots())
   const e2 = lineAt('end-2')
   const site = endLands()
+  // Crossfade from the exploded view into the upright front-view hero shot before the final URL lands
+  const hero = ramp(t, e2 - 0.55, e2 + 0.25, INOUT)
+  const endShotTs = lerp(2.0, 9.2, ramp(t, e2 - 0.55, L, (x) => x))
   const tags: [string, string, 'l' | 'r', number][] = [
     ['pcba', 'Board files', 'l', word('end-1', 'board')],
     ['front_shell', 'Shell model', 'r', word('end-1', 'shell')],
@@ -1070,13 +1073,22 @@ export function End() {
   ]
   return (
     <>
-      <Shot name="explode" ts={ts} />
+      {hero < 1 ? (
+        <div style={{ position: 'absolute', inset: 0, opacity: 1 - hero }}>
+          <Shot name="explode" ts={ts} />
+        </div>
+      ) : null}
+      {hero > 0 ? (
+        <div style={{ position: 'absolute', inset: 0, opacity: hero, translate: '0 -88px', scale: '0.88' }}>
+          <Shot name="end" ts={endShotTs} soft />
+        </div>
+      ) : null}
       {tags.map(([part, text, side, at]) => (
-        <PartLabel key={part} pts={explodePts as unknown as Pts} ts={ts} part={part} text={text} side={side} o={window_(t, at, e2 - 0.4, 0.4, 0.4)} />
+        <PartLabel key={part} pts={explodePts as unknown as Pts} ts={ts} part={part} text={text} side={side} o={window_(t, at, e2 - 0.5, 0.4, 0.35)} />
       ))}
       {(() => {
         const at = word('end-1', 'Studio')
-        const o = window_(t, at, e2 - 0.4, 0.4, 0.4)
+        const o = window_(t, at, e2 - 0.5, 0.4, 0.35)
         return o > 0 ? (
           <div style={{ position: 'absolute', left: 200, top: 130, width: 340, opacity: o, translate: `0 ${lerp(12, 0, ramp(t, at, at + 0.4))}px`, textAlign: 'center' }}>
             <Img src={staticFile('film/studio-live.png')} style={{ width: 340, borderRadius: 10, boxShadow: '0 30px 60px -28px rgba(20,22,26,0.55), 0 0 0 1px rgba(20,22,26,0.1)' }} />
@@ -1086,12 +1098,15 @@ export function End() {
           </div>
         ) : null
       })()}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 96, textAlign: 'center', opacity: ramp(t, site - 0.2, site + 0.5), translate: `0 ${lerp(14, 0, ramp(t, site - 0.2, site + 0.6))}px` }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 78, textAlign: 'center', opacity: ramp(t, site - 0.2, site + 0.5), translate: `0 ${lerp(14, 0, ramp(t, site - 0.2, site + 0.6))}px` }}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 24 }}>
           <Img src={staticFile('film/logo-mark.svg')} style={{ width: 62, height: 62, scale: String(lerp(0.6, 1, ramp(t, site - 0.2, site + 0.5, POP))) }} />
           <div style={{ fontFamily: SANS, fontWeight: 300, fontSize: 68, letterSpacing: '-0.015em', color: C.ink }}>diy-thermocam.net</div>
         </div>
-        <Caps style={{ marginTop: 18, opacity: ramp(t, site + 0.8, site + 1.4) }}>FREE TO BUILD FOR NON-COMMERCIAL USE</Caps>
+        <div style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 20, opacity: ramp(t, site + 0.65, site + 1.25) }}>
+          <Caps style={{ fontSize: 19, letterSpacing: '0.18em', color: C.inkSoft }}>STUDIO APP FOR</Caps>
+          <Img src={staticFile('film/os-marks-light.svg')} style={{ height: 26, width: 'auto', opacity: 0.85 }} />
+        </div>
       </div>
     </>
   )
