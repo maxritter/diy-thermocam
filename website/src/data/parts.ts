@@ -610,11 +610,11 @@ export const MAKERS: Maker[] = [
     how: 'MJF PA12 nylon, dyed black.',
     where: 'Ships worldwide from China, in the same cart as JLCPCB.',
     order: [
-      'Technology: MJF (Nylon). Material: PA12, or PA12S if it is offered (it takes the dye more evenly).',
-      'Color: Black, dyed. That is the matte black in the pictures.',
-      'Surface finish or sanding: No. Thread: No: every screw goes into a metal standoff or nut.',
-      'Product description: the plastic enclosure entry; it is only for customs.',
-      "Not SLA resin, even on discount: JLC3DP's Imagine Black is made for miniatures, and its Black Resin softens at 58–65 °C, which a camera in a hot car can reach.",
+      'Technology: MJF (Nylon). Material: PA12, or PA12S if it is offered (takes the dye more evenly).',
+      'Surface Finish: Yes → Dyeing → Dyed Black (skip Sanding). That is the matte black in the pictures.',
+      'Thread: No: every screw goes into a metal standoff or nut.',
+      'Product Desc: Plastic Enclosure (only for customs).',
+      "Not SLA resin, even on discount: JLC3DP's Imagine Black has a 46 °C heat-deflection temperature and is not UV/outdoor-safe, so a running camera or warm car will warp it.",
     ],
     est: {
       shell: 25.43,

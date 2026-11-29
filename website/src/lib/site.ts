@@ -20,7 +20,7 @@ export const SITE = {
 
 export const NAV_LINKS = [
   { label: 'Camera', href: '/device-features/' },
-  { label: 'Build', href: '/building-instructions/' },
+  { label: 'Build', href: '/docs/partlist/' },
   { label: 'Studio', href: '/software/' },
   { label: 'Gallery', href: '/thermal-images/' },
   { label: 'Docs', href: '/docs/' },

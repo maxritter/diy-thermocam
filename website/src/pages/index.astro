@@ -1,22 +1,21 @@
 ---
 import DownloadList from '../components/DownloadList.astro';
-import FilmButton from '../components/FilmButton.astro';
 import Icon from '../components/Icon.astro';
 import StudioTabs from '../components/StudioTabs.astro';
 import V4Status from '../components/V4Status.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
 import { EXAMPLE_H, EXAMPLE_W, EXAMPLES } from '../data/examples';
 import { getFirmwareReleases } from '../lib/releases';
-import { DOWNLOADS, FILM, SITE } from '../lib/site';
+import { DOWNLOADS, FILM, filmLength, SITE } from '../lib/site';
 
 const rel = await getFirmwareReleases();
+const filmDur = filmLength();
 
 const views = [
   { id: 'front', label: 'Front', src: '/images/v4/view-front.jpg', h: 1066, alt: 'DIY-Thermocam V4 in its printed shell, the 3.2-inch display showing a live thermal image with spot temperatures' },
   { id: 'back', label: 'Back', src: '/images/v4/view-back.jpg', h: 1066, alt: 'The back of the camera with the lens cap open over the FLIR Lepton' },
   { id: 'inside', label: 'Inside', src: '/images/v4/view-inside.jpg', h: 1066, alt: 'A cut through the camera: display, board, Teensy and battery stacked on standoffs' },
   { id: 'kit', label: 'Kit', src: '/images/v4/view-kit.jpg', h: 1066, alt: 'Every part of the kit laid out: shell, display, board, modules, battery and screws' },
-  { id: 'acrylic', label: 'Acrylic', src: '/images/v4/view-acrylic.jpg', h: 1066, alt: 'The laser-cut acrylic case' },
 ];
 
 const jsonLd = [
@@ -42,17 +41,16 @@ const jsonLd = [
       <div class="hero-grid">
         <div class="hero-copy">
           <div data-reveal><V4Status compact /></div>
-          <h1 data-reveal style="--i:1">Build your own <span class="hl">thermal camera</span></h1>
+          <h1 data-reveal style="--i:1">Build your own<br /><span class="hl">thermal camera</span></h1>
           <p class="lead" data-reveal style="--i:2">
             A handheld thermal camera with a FLIR Lepton. The board arrives assembled: plug in four modules
             and close the case. No soldering.
           </p>
           <div class="cta" data-reveal style="--i:3">
             <a class="btn btn-primary" data-os-download href="/software/#download"><Icon name="download" /><span>Download Studio</span></a>
-            {FILM.seconds > 0 ? <FilmButton /> : null}
-            <a class="btn btn-ghost cta-parts" href="/docs/partlist/"><Icon name="list" /><span>See the parts list</span></a>
+            <a class="btn btn-ghost" href="/docs/partlist/"><Icon name="screwdriver" /><span>Build your device</span></a>
           </div>
-          <div class="hero-dl" role="group" aria-label="Studio, firmware and parts" data-reveal style="--i:4">
+          <div class="hero-dl" role="group" aria-label="Studio and firmware" data-reveal style="--i:4">
             <span class="dl-label">Studio</span>
             <div class="dl-chips">
               {DOWNLOADS.map((d) => (
@@ -64,10 +62,6 @@ const jsonLd = [
               <a class="dl-chip" href={SITE.firmwareUrl}><Icon name="chip" class="chip-ic" /><span>V3 &amp; V4 · <span data-fw-latest-ver>{rel.latest.version}</span></span><Icon name="arrowUpRight" class="chip-ext" /></a>
               <a class="dl-chip" data-fw-legacy-link href={rel.legacy.url}><Icon name="chip" class="chip-ic" /><span>V1 &amp; V2 · <span data-fw-legacy-ver>{rel.legacy.version}</span></span><Icon name="arrowUpRight" class="chip-ext" /></a>
             </div>
-            <span class="dl-label">Parts</span>
-            <div class="dl-chips">
-              <a class="dl-chip" href="/docs/partlist/"><Icon name="list" class="chip-ic" /><span>Shops for your country, with prices</span></a>
-            </div>
           </div>
         </div>
         <div class="hero-views" data-reveal style="--i:2">
@@ -78,6 +72,15 @@ const jsonLd = [
             <span class="vf" aria-hidden="true"></span>
           </figure>
           <div class="thumbs" role="tablist" aria-label="Camera views">
+            {FILM.seconds > 0 ? (
+              <a class="thumb film-tab film-open" href={FILM.src} data-film-dialog="hero-film-dlg" aria-label={`Watch the film, ${filmDur}`}>
+                <span class="thumb-img">
+                  <img src={FILM.poster} alt="" width="360" height="240" decoding="async" />
+                  <span class="thumb-play" aria-hidden="true"><Icon name="play" /></span>
+                </span>
+                <span class="thumb-label">Film {filmDur}</span>
+              </a>
+            ) : null}
             {views.map((v, i) => (
               <button type="button" role="tab" class="thumb" id={`vt-${v.id}`} aria-controls={`v-${v.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
                 <span class="thumb-img"><img src={v.src.replace('.jpg', '-thumb.jpg')} alt="" width="360" height="240" decoding="async" /></span>
@@ -85,6 +88,15 @@ const jsonLd = [
               </button>
             ))}
           </div>
+          {FILM.seconds > 0 ? (
+            <dialog class="film-dlg" id="hero-film-dlg" aria-label={FILM.title}>
+              <button class="film-close" type="button" aria-label="Close the film"><Icon name="close" /></button>
+              <video controls playsinline preload="none" poster={FILM.poster} width="1920" height="1080">
+                <source src={FILM.src} type="video/mp4" />
+                <track kind="captions" src={FILM.captions} srclang="en" label="English" />
+              </video>
+            </dialog>
+          ) : null}
         </div>
       </div>
       <dl class="specs">
@@ -211,16 +223,34 @@ const jsonLd = [
   </section>
 </MarketingLayout>
 
+<script>
+  for (const open of document.querySelectorAll<HTMLAnchorElement>('a.film-open[data-film-dialog]')) {
+    const id = open.dataset.filmDialog;
+    const dialog = id ? (document.getElementById(id) as HTMLDialogElement | null) : null;
+    const video = dialog?.querySelector('video');
+    if (!dialog || !video) continue;
+    open.addEventListener('click', (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      dialog.showModal();
+      video.play().catch(() => {});
+    });
+    dialog.querySelector('.film-close')?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => video.pause());
+  }
+</script>
+
 <style>
   .hero { padding-block: 64px 0; }
   .hero-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 64px; align-items: center; }
   .hero h1 { font-size: clamp(44px, 5.1vw, 70px); line-height: 1.12; }
-  .hero h1 .hl { white-space: nowrap; }
+  .hero h1 .hl { display: inline-block; white-space: nowrap; }
   .lead { margin: 26px 0 0; font-size: 16px; line-height: 1.7; color: var(--muted); max-width: 50ch; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
   .cta .btn :global(.ic) { display: inline-flex; }
-  /* On wider screens the parts list is a row under the downloads; on phones, where that block is hidden, a button. */
-  .cta .cta-parts { display: none; }
 
   .hero-dl { margin-top: 28px; padding-top: 20px; border-top: 1px dashed var(--border-strong); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; align-items: center; }
   .dl-label { font: 500 11.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.09em; color: var(--dim); }
@@ -247,13 +277,27 @@ const jsonLd = [
       linear-gradient(var(--c), var(--c)) bottom right / var(--t) var(--l) no-repeat; }
 
   .thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-  .thumb { display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 0; border: 0; background: none; color: var(--dim); font: 500 11px/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.09em; text-align: left; cursor: pointer; }
-  .thumb-img { display: block; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: var(--cad); outline: 1px solid var(--border); outline-offset: -1px; opacity: 0.62; filter: grayscale(0.7); transition: opacity 160ms ease, filter 160ms ease, outline-color 160ms ease; }
+  .thumb { display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 0; border: 0; background: none; color: var(--dim); font: 500 11px/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.09em; text-align: left; text-decoration: none; cursor: pointer; }
+  .thumb-img { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: var(--cad); outline: 1px solid var(--border); outline-offset: -1px; opacity: 0.62; filter: grayscale(0.7); transition: opacity 160ms ease, filter 160ms ease, outline-color 160ms ease; }
   .thumb-img img { width: 100%; height: 100%; object-fit: cover; }
   .thumb:hover { color: var(--text); }
   .thumb:hover .thumb-img { opacity: 1; filter: none; }
   .thumb[aria-selected='true'] { color: var(--text); }
   .thumb[aria-selected='true'] .thumb-img { opacity: 1; filter: none; outline: 2px solid var(--hot); outline-offset: -2px; }
+  .thumb.film-tab { color: var(--text); }
+  .thumb.film-tab .thumb-img { opacity: 0.92; filter: none; }
+  .thumb.film-tab:hover .thumb-img { outline: 2px solid var(--hot); outline-offset: -2px; }
+  .thumb-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 28%); }
+  .thumb-play :global(.ic) { width: 28px; height: 28px; border-radius: 999px; background: rgb(18 17 16 / 86%); color: #fff; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / 28%); transition: transform 160ms ease, background-color 160ms ease; }
+  .thumb-play :global(.ic svg) { width: 13px; height: 13px; display: block; }
+  .thumb.film-tab:hover .thumb-play :global(.ic) { transform: scale(1.08); background: var(--hot); color: var(--on-accent); border-color: var(--hot); }
+
+  .film-dlg { width: min(1200px, 94vw); max-width: none; padding: 0; border: 1px solid var(--border-strong); background: #000; overflow: visible; }
+  .film-dlg::backdrop { background: rgb(0 0 0 / 82%); }
+  .film-dlg video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+  .film-close { position: absolute; top: -44px; right: 0; width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; color: #fff; cursor: pointer; }
+  .film-close :global(svg) { width: 22px; height: 22px; display: block; }
+  .film-close:focus-visible { outline: 2px solid var(--hot); }
 
   .specs { display: grid; grid-template-columns: 1fr 1fr 1.05fr 1.25fr 0.8fr; border-block: 1px solid var(--border); margin: 72px 0 0; }
   .spec { padding: 20px 20px 22px 0; }
@@ -363,7 +407,6 @@ const jsonLd = [
     .hero { padding-top: 28px; }
     .hero h1 { font-size: clamp(38px, 11.4vw, 52px); }
     .hero-dl { display: none; }
-    .cta .cta-parts { display: inline-flex; }
     .specs { margin-top: 44px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .spec dd { font-size: 20px; white-space: normal; }
     .stage-text { font-size: clamp(34px, 10.5vw, 46px); }

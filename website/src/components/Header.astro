@@ -8,7 +8,10 @@ interface Props {
 }
 
 const { currentPath } = Astro.props;
-const isCurrent = (href: string) => currentPath === href || (href !== '/' && currentPath.startsWith(href));
+const isCurrent = (href: string) =>
+  currentPath === href ||
+  (href === '/docs/partlist/' && currentPath.startsWith('/building-instructions/')) ||
+  (href !== '/' && currentPath.startsWith(href));
 ---
 
 <a class="skip" href="#main-content">Skip to content</a>

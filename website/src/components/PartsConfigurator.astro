@@ -1,12 +1,18 @@
 ---
 import { FAB, MAKERS, PARTS } from '../data/parts';
+import Icon from './Icon.astro';
 import V4Status from './V4Status.astro';
 
 const printers = MAKERS.filter((m) => m.kind === 'print');
 const lasers = MAKERS.filter((m) => m.kind === 'laser');
 ---
 
-<p class="dlead">Pick what you have and how the shell is made. You get one list per shop.</p>
+<div class="parts-top not-content">
+  <p class="dlead">Pick what you have and how the shell is made. You get one list per shop.</p>
+  <a class="btn btn-ghost btn-sm parts-guide" href="/building-instructions/">
+    <Icon name="screwdriver" /><span>Build guide</span><Icon name="chevron" />
+  </a>
+</div>
 <V4Status compact />
 
 <div class="cfg-grid not-content" id="configurator">
@@ -97,6 +103,11 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 
 <style is:global>
   :root:has(#configurator) .sl-container { max-width: 66rem; }
+  .parts-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 10px; }
+  .parts-top .dlead { margin: 0; }
+  .parts-guide { flex: none; }
+  .parts-guide :global(.ic) { display: inline-flex; }
+  .parts-guide :global(.ic svg) { width: 15px; height: 15px; display: block; }
   #orders { container-type: inline-size; }
   .cfg-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 4px; }
   .cfg { position: sticky; top: calc(var(--sl-nav-height) + 20px); max-height: calc(100vh - var(--sl-nav-height) - 40px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); padding: 18px; display: grid; gap: 22px; }
