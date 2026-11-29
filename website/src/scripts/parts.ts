@@ -71,7 +71,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
     return {
       own: fd.getAll('own') as string[],
       sensor: String(fd.get('sensor')),
-      fab: String(fd.get('fab')) as keyof typeof FAB,
+      fab: 'jlc' as keyof typeof FAB,
       shell: String(fd.get('shell')) as Shell,
       pmaker: String(fd.get('pmaker')),
       lmaker: String(fd.get('lmaker')),
@@ -302,7 +302,8 @@ if (form && orders && totalEl && plusEl && statusEl) {
       const i = chosenShop[p.id] ?? def;
       const o = p.shops[i];
       const pr = o.pending ? null : priceOf(o);
-      const line = pr ? pr.v : null;
+      const qty = need && !p.pack ? need : 1;
+      const line = pr ? pr.v * qty : null;
       const sel =
         p.shops.length > 1
           ? `<select aria-label="Shop for ${esc(p.name)}" data-part="${p.id}">${p.shops.map((s, k) => `<option value="${k}"${k === i ? ' selected' : ''}${usable(s) ? '' : ' disabled'}>${esc(s.alt || s.s)}${usable(s) ? '' : ' (not in Europe)'}</option>`).join('')}</select>`
@@ -329,7 +330,13 @@ if (form && orders && totalEl && plusEl && statusEl) {
       else {
         priceHtml =
           money(line) +
-          (p.pack ? '<small>pack of 100</small>' : pr?.conv ? '<small>converted</small>' : '');
+          (p.pack
+            ? '<small>pack of 100</small>'
+            : qty > 1
+              ? `<small>${qty} × ${money(pr!.v)}</small>`
+              : pr?.conv
+                ? '<small>converted</small>'
+                : '');
         total += line;
         if (pr?.conv) converted = true;
       }
@@ -348,8 +355,8 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (!g.rows.every((r) => r.own || r.pending)) shops++;
       const sub = g.rows.reduce((a, r) => a + (r.price || 0), 0);
       const note =
-        name === 'ettinger.de'
-          ? `<span class="n">Packs of 100, net prices${region === 'us' ? ', ships from Germany' : ''}. Standard ISO/DIN parts — small quantities also fit from any fastener shop.</span>`
+        name === 'JLCMC'
+          ? '<span class="n">Ships in the same JLC cart as JLCPCB &amp; JLC3DP — exact quantities, no 100-packs.</span>'
           : name === 'Any shop'
             ? '<span class="n">Not in the total</span>'
             : '';

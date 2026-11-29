@@ -54,7 +54,7 @@ const digikey = (path: string) => ({
   eu: `https://www.digikey.de/de/products/detail/${path}`,
 });
 const same = (u: string) => ({ us: u, eu: u });
-const ettinger = (slug: string, art: string) => same(`https://www.ettinger.de/p/${slug}/${art}`);
+const jlcmc = (path: string) => same(`https://jlcmc.com/product/s/${path}`);
 
 export const USD_PER_EUR = 1.08;
 
@@ -240,14 +240,23 @@ export const PARTS: Part[] = [
     id: 'sd',
     own: 'sd',
     name: 'microSD card, 16–32 GB',
-    d: 'Any Class 10 card.',
+    d: 'Any 16–32 GB Class 10 / U1 microSDHC card (e.g. SanDisk Ultra or Kingston Canvas Select Plus, ~$10–18 / €10–18).',
     img: '/images/parts/s-microsd.jpg',
     anyIn: ['us', 'eu'],
     shops: [
       {
-        s: 'SparkFun',
-        us: 14.95,
-        u: same('https://www.sparkfun.com/microsd-card-with-adapter-32gb-class-10.html'),
+        s: 'Welectron',
+        eu: 15.04,
+        u: same(
+          'https://www.welectron.com/SanDisk-SDSQUA4-032G-GN6MA-Ultra-microSD-Card-32-GB-98-MB-s',
+        ),
+      },
+      {
+        s: 'B&H Photo',
+        us: 19.99,
+        u: same(
+          'https://www.bhphotovideo.com/c/product/1638656-REG/sandisk_sdsqunr_032_gn3ma_32gb_ultra_uhs_i_microsd.html',
+        ),
       },
     ],
   },
@@ -255,7 +264,7 @@ export const PARTS: Part[] = [
     id: 'cable',
     own: 'cable',
     name: 'USB-C cable, 1 m',
-    d: 'Adafruit 4474, USB-A to USB-C',
+    d: 'Adafruit 4474, USB-A to USB-C (data + power, ≥ 1.5 A)',
     img: '/images/parts/s-cable.jpg',
     shops: [
       {
@@ -275,195 +284,155 @@ export const PARTS: Part[] = [
     ],
   },
 
-  /* Fasteners: ettinger.de, net € per pack of 100. */
+  /* Fasteners: JLCMC (exact quantities inside the same JLC cart) + DigiKey insulating nylon washers.
+     Unit prices below are per piece; parts.ts multiplies by `need` (or `needLaser`). */
   {
     id: 'so20',
-    pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 20, female/female',
-    d: 'Brass, nickel-plated, SW 5 · 005.02.205',
+    d: 'Brass, SW 4.6 mm · EJLD-U3-M2.5-L20',
     img: '/images/parts/s-so20.jpg',
     fit: true,
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 19.6,
-        u: ettinger(
-          'abstandsbolzen-messing-vernickelt-i-i-sw5x20-gewinde-m2-5x6-m2-5x6',
-          '005.02.205',
-        ),
+        s: 'JLCMC',
+        us: 0.06,
+        u: jlcmc('E09/EJLD/Double-End-Standoff-Hexagonal-Stud'),
       },
     ],
   },
   {
     id: 'so11',
-    pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 11, male/female',
-    d: 'Stainless · 005.12.119',
+    d: 'Brass, SW 4.7 mm, 4 mm stud · EJLJ-U-M2.5-L11-4',
     img: '/images/parts/s-so11.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        alt: 'Stainless, in stock',
-        eu: 56.8,
-        u: ettinger(
-          'abstandsbolzen-stahl-rostfrei-blank-i-a-sw5x11-i-m2-5x7-a-m2-5x6-m.-freistich',
-          '005.12.119',
-        ),
-      },
-      {
-        s: 'ettinger.de',
-        alt: 'Brass, not in stock',
-        d: 'Brass, about 100 days · 005.12.115',
-        eu: 20.7,
-        u: ettinger(
-          'abstandsbolzen-messing-vernickelt-i-a-sw5x11-i-m2-5x6-a-m2-5x6-m.-freistich',
-          '005.12.115',
-        ),
-      },
-    ],
-  },
-  {
-    id: 'washer25',
-    pack: true,
-    need: 4,
-    needLaser: 12,
-    name: 'Washer M2.5, nylon',
-    d: 'One on each rear standoff, under the board · 003.03.026',
-    img: '/images/parts/s-washer.jpg',
-    shops: [
-      {
-        s: 'ettinger.de',
-        eu: 4.2,
-        u: ettinger('unterlegscheibe-iso7089-oe2-7-6-0-x-0-5-pa6.6-natur', '003.03.026'),
+        s: 'JLCMC',
+        us: 0.04,
+        u: jlcmc('E09/EJLJ/M3-M4-M5-Brass-Hex-Standoff-Spacer'),
       },
     ],
   },
   {
     id: 'm2so12',
-    pack: true,
     need: 4,
     name: 'Hex standoff M2 × 12, female/female',
-    d: 'Brass, nickel-plated, SW 4 · mounts Breakout V2.0 (no threadlocker) · 005.01.123',
+    d: 'Brass, SW 3.0 mm · mounts Breakout V2.0 (no threadlocker) · EJLD-U3-M2-L12',
     img: '/images/parts/s-so11.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 18.2,
-        u: ettinger(
-          'abstandsbolzen-messing-vernickelt-i-i-sw4x12-gewinde-m2-durchgehend',
-          '005.01.123',
-        ),
+        s: 'JLCMC',
+        us: 0.02,
+        u: jlcmc('E09/EJLD/Double-End-Standoff-Hexagonal-Stud'),
       },
     ],
   },
   {
     id: 'm2x5',
-    pack: true,
     need: 8,
-    name: 'Screw M2 × 5, cheese head, slotted',
-    d: 'Stainless A2, ISO 1207 · 4 display side + 4 Breakout side · 001.14.112',
+    name: 'Screw M2 × 5, truss head, Phillips',
+    d: 'SUS304, JIS B 1111 (K = 1.3 mm) · 4 display side + 4 Breakout side · EDLV-M2-L5',
     img: '/images/parts/s-m2x18.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 1.75,
-        u: ettinger(
-          'zylinderkopfschraube-iso1207-m2x5-stahl-rostfrei-a2-blank-schlitz',
-          '001.14.112',
-        ),
-      },
-    ],
-  },
-  {
-    id: 'm2washer',
-    pack: true,
-    need: 16,
-    name: 'Washer M2, nylon',
-    d: 'Ø2.2/5.0 × 0.3 mm · 1 under display head, 1 on PCB back, 2 on Breakout · 003.03.010',
-    img: '/images/parts/s-washer.jpg',
-    shops: [
-      {
-        s: 'ettinger.de',
-        eu: 8.4,
-        u: ettinger('unterlegscheibe-oe2-2-5-0-x-0-3-pa6.0-schwarz', '003.03.010'),
+        s: 'JLCMC',
+        us: 0.01,
+        u: jlcmc('E02/EDLV/JIS-B-1111-Phillips-Large-Flat-Head-Screw'),
       },
     ],
   },
   {
     id: 'csk6',
-    pack: true,
     need: 4,
     shell: ['print'],
     name: 'Countersunk screw M2.5 × 6',
-    d: 'A2, Phillips PH1, back · 001.12.228',
+    d: 'SUS304, Phillips PH1, back · EDLW-S1-M2.5-L6',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 2.4,
-        u: ettinger(
-          'senkkopfschraube-iso7046-m2-5x6-stahl-rostfrei-a2-blank-phillips',
-          '001.12.228',
-        ),
+        s: 'JLCMC',
+        us: 0.01,
+        u: jlcmc('E02/EDLW/GB-T-819-Phillips-Countersunk-Head-Screw'),
       },
     ],
   },
   {
     id: 'csk14',
-    pack: true,
     need: 4,
     shell: ['print'],
     name: 'Countersunk screw M2.5 × 14',
-    d: 'A2, Phillips PH1, front · 082.22.212',
+    d: 'SUS304, Phillips PH1, front · EDLW-S1-M2.5-L14',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 3.15,
-        u: ettinger(
-          'senkkopfschraube-iso7046-m2-5x14-stahl-rostfrei-a2-blank-phillips',
-          '082.22.212',
-        ),
+        s: 'JLCMC',
+        us: 0.01,
+        u: jlcmc('E02/EDLW/GB-T-819-Phillips-Countersunk-Head-Screw'),
       },
     ],
   },
   {
     id: 'pan8',
-    pack: true,
     need: 4,
     shell: ['laser'],
     name: 'Pan head screw M2.5 × 8',
-    d: 'A2, Phillips PH1, back plate · 001.17.232',
+    d: 'SUS304, Phillips PH1, back plate · EDLU-S1-M-M2.5-L8',
     img: '/images/parts/s-pan.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 2.95,
-        u: ettinger(
-          'flachkopfschraube-iso7045-m2-5x8-stahl-rf-a2-blank-phillips-linsenkopf',
-          '001.17.232',
-        ),
+        s: 'JLCMC',
+        us: 0.01,
+        u: jlcmc('E02/EDLU/GB-T-818-823-Phillips-Pan-Head-Screw'),
       },
     ],
   },
   {
     id: 'pan14',
-    pack: true,
     need: 4,
     shell: ['laser'],
     name: 'Pan head screw M2.5 × 14',
-    d: 'A2, Phillips PH1, front plate · 001.17.298',
+    d: 'SUS304, Phillips PH1, front plate · EDLU-S1-M-M2.5-L14',
     img: '/images/parts/s-pan.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 7.2,
-        u: ettinger(
-          'flachkopfschraube-iso7045-m2-5x14-stahl-rf-a2-blank-phillips-linsenkopf',
-          '001.17.298',
-        ),
+        s: 'JLCMC',
+        us: 0.01,
+        u: jlcmc('E02/EDLU/GB-T-818-823-Phillips-Pan-Head-Screw'),
+      },
+    ],
+  },
+  {
+    id: 'washer25',
+    need: 4,
+    needLaser: 12,
+    name: 'Washer M2.5, nylon',
+    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (RPC1999-ND)',
+    img: '/images/parts/s-washer.jpg',
+    shops: [
+      {
+        s: 'DigiKey',
+        dist: 'digikey',
+        us: 0.12,
+        eu: 0.11,
+        u: digikey('essentra-components/MFW020A/4105388'),
+      },
+    ],
+  },
+  {
+    id: 'm2washer',
+    need: 16,
+    name: 'Washer M2, nylon',
+    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · 1 display, 1 PCB back, 2 Breakout · Essentra MFW010A (RPC4343-ND)',
+    img: '/images/parts/s-washer.jpg',
+    shops: [
+      {
+        s: 'DigiKey',
+        dist: 'digikey',
+        us: 0.15,
+        eu: 0.14,
+        u: digikey('essentra-components/MFW010A/4105387'),
       },
     ],
   },
@@ -606,9 +575,9 @@ export const MAKERS: Maker[] = [
     kind: 'print',
     name: 'JLC3DP',
     url: 'https://jlc3dp.com/',
-    short: 'MJF nylon, from China, price by weight',
+    short: 'MJF PA12 nylon, in the same JLC cart',
     how: 'MJF PA12 nylon, dyed black.',
-    where: 'Ships worldwide from China, in the same cart as JLCPCB.',
+    where: 'Ships worldwide from China, in the same cart as JLCPCB and JLCMC.',
     order: [
       'Technology: MJF (Nylon). Material: PA12, or PA12S if it is offered (takes the dye more evenly).',
       'Surface Finish: Yes → Dyeing → Dyed Black (skip Sanding). That is the matte black in the pictures.',
@@ -621,33 +590,6 @@ export const MAKERS: Maker[] = [
       small: 7,
       basis: '$0.275 per gram, at least $1 per part, before dyeing and shipping',
     },
-  },
-  {
-    id: 'pcbway3d',
-    kind: 'print',
-    name: 'PCBWay',
-    url: 'https://www.pcbway.com/rapid-prototyping/3d-printing/',
-    short: 'MJF or SLS nylon, from China',
-    how: 'MJF or SLS PA12 nylon, dyed black.',
-    where: 'Ships worldwide from China, in the same cart as a PCBWay board.',
-  },
-  {
-    id: 'seeed3d',
-    kind: 'print',
-    name: 'Seeed Fusion',
-    url: 'https://www.seeedstudio.com/fusion-3d-printing.html',
-    short: 'Nylon or resin, from China',
-    how: 'PA12 nylon, or SLA resin for a smoother face.',
-    where: 'Ships worldwide from China.',
-  },
-  {
-    id: 'craftcloud',
-    kind: 'print',
-    name: 'Craftcloud',
-    url: 'https://craftcloud3d.com/',
-    short: 'Compares print shops in the US and Europe',
-    how: 'Pick PA12 nylon or PETG.',
-    where: 'Offers from shops near you in the US and Europe.',
   },
   {
     id: 'selflaser',
@@ -665,25 +607,15 @@ export const MAKERS: Maker[] = [
     kind: 'laser',
     name: 'Formulor',
     url: 'https://www.formulor.de/en/',
-    short: 'Berlin, ships in Europe',
-    how: 'Acrylic GS black, opaque, 3 mm, sheet format P2 (384 × 384 mm). No minimum order. Ask Formulor to confirm the sheet measures 2.8–3.2 mm before cutting (cast 3 mm stock can range 2.3–3.7 mm).',
+    short: 'Berlin, ships in Europe (~€18)',
+    how: 'Acrylglas Spezial → Acrylglas GS matt — schwarz, opak, einseitig matt (9H01 SC), 3 mm, Platte P2 (384 × 384 mm; P1 is too small). Ask Formulor to confirm 2.8–3.2 mm thickness before cutting.',
     where: 'Ships from Germany: €5.90 within Germany, free from €50.',
     file: 'svg',
     est: {
-      shell: 32,
+      shell: 20,
       small: 0,
-      basis: 'P2 3 mm black GS sheet + laser cut, excl. shipping',
+      basis: 'P2 3 mm black GS matte sheet + laser cut (~€18.20), excl. shipping',
     },
-  },
-  {
-    id: 'snijlab',
-    kind: 'laser',
-    name: 'Snijlab',
-    url: 'https://snijlab.nl/en',
-    short: 'Rotterdam, ships in Europe',
-    how: 'Black cast acrylic, 3 mm.',
-    where: 'Ships from the Netherlands.',
-    file: 'svg',
   },
   {
     id: 'ponoko',
@@ -691,28 +623,8 @@ export const MAKERS: Maker[] = [
     name: 'Ponoko',
     url: 'https://www.ponoko.com/laser-cutting/acrylic',
     short: 'US, ships worldwide',
-    how: 'Black acrylic, 3 mm. No minimum order.',
+    how: 'Black matte cast acrylic, 3 mm. No minimum order.',
     where: 'Ships from the US, worldwide.',
     file: 'svg',
-  },
-  {
-    id: 'sendcutsend',
-    kind: 'laser',
-    name: 'SendCutSend',
-    url: 'https://sendcutsend.com/materials/acrylic/',
-    short: 'US, takes the DXF',
-    how: 'Black acrylic, 0.118" (3 mm). Made in 2–4 days.',
-    where: 'Ships within the US.',
-    file: 'dxf',
-  },
-  {
-    id: 'elecrow',
-    kind: 'laser',
-    name: 'Elecrow',
-    url: 'https://www.elecrow.com/acrylic-cutting.html',
-    short: 'China, ships worldwide',
-    how: 'Black acrylic, 3 mm. Made in 2–4 working days.',
-    where: 'Ships worldwide from China.',
-    file: 'dxf',
   },
 ];

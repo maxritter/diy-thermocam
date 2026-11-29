@@ -33,14 +33,8 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
     </fieldset>
     <fieldset>
       <legend>Electronics from</legend>
-      <label class="opt"><input type="radio" name="dist" value="digikey" checked /><span>DigiKey<small>Sells every module in the US and Europe</small></span></label>
+      <label class="opt"><input type="radio" name="dist" value="digikey" checked /><span>DigiKey<small>Modules, tripod nut &amp; nylon washers</small></span></label>
       <label class="opt"><input type="radio" name="dist" value="mouser" /><span>Mouser<small>In Europe, no Teensy or cable for private buyers</small></span></label>
-    </fieldset>
-    <fieldset>
-      <legend>Board made by</legend>
-      <label class="opt"><input type="radio" name="fab" value="jlc" checked /><span>JLCPCB<small>Recommended. Every part in stock</small></span></label>
-      <label class="opt"><input type="radio" name="fab" value="seeed" /><span>Seeed Fusion</span></label>
-      <label class="opt"><input type="radio" name="fab" value="pcbway" /><span>PCBWay</span></label>
     </fieldset>
     <fieldset>
       <legend>Shell</legend>
@@ -58,7 +52,6 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
       {lasers.map((m, i) => (
         <label class="opt"><input type="radio" name="lmaker" value={m.id} checked={i === 0} /><span>{m.name}<small>{m.short}</small></span></label>
       ))}
-      <p class="fnote">Seeed's laser sheets are too small for this case.</p>
     </fieldset>
     <fieldset data-kind="laser" hidden>
       <legend>Small parts printed by</legend>

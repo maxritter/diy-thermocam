@@ -8,36 +8,35 @@ Turn the assembled board, four modules and a printed shell into a working camera
 
 | Part | Where |
 | --- | --- |
-| V4 main board, assembled *Gerbers, BOM and placement files in hardware/pcb/fab* | JLCPCB, Seeed Fusion or PCBWay |
-| Shell, 8 printed parts *Or a laser-cut 3 mm acrylic case plus 7 small printed parts* | Your printer, JLC3DP, PCBWay, Seeed Fusion or Craftcloud; acrylic from Formulor, Snijlab, Ponoko, SendCutSend or Elecrow |
-| Battery floor and lid *2 bare FR4 boards, 0.6 and 0.4 mm; Gerbers in hardware/enclosure/exports/fr4* | JLCPCB or any PCB maker |
+| V4 main board, assembled *Gerbers, BOM and placement files in hardware/pcb/fab/jlcpcb* | JLCPCB |
+| Shell, 8 printed parts *MJF PA12 dyed black (or a laser-cut 3 mm black matte acrylic case plus 7 small printed parts)* | Your printer or JLC3DP; acrylic from Formulor (EU) or Ponoko (worldwide) |
+| Battery floor and lid *2 bare FR4 boards, 0.6 and 0.4 mm; Gerbers in hardware/enclosure/exports/fr4* | JLCPCB |
 | Teensy 4.1 with headers | DigiKey |
 | FLIR Lepton 3.5 *500-0771-01, radiometric, 57°. Or the 3.1R for 95°* | DigiKey or Mouser |
 | FLIR Lepton Breakout Board V2.0 + right-angle 2×10 female header *Teledyne FLIR 250-0577-00 (Rev R200) and Sullins PPPC102LJBN-RC (3.15 mm tails)* | DigiKey (or Mouser for the breakout) |
 | 3.2" touch display *ER-TFTM032-3: 4-wire SPI, 5 V, resistive touch, pin header* | BuyDisplay |
 | LiPo battery *Max 5.0 × 50.5 × 62 mm (5.45 mm swollen), 3.7 V, built-in PCM, ≥ 500 mA charge, JST-PH 2.0 mm plug, ≥ 50 mm lead. Reference: Adafruit 258 / PKCELL LP503562 (1200 mAh); or EREMIT 503450 (1000 mAh); or ampul.eu 505060 (2000 mAh, bare wires — add JST-PH plug)* | Adafruit, Eckstein, Gotron, EREMIT or ampul.eu |
-| Standoffs, screws and washers *M2.5 standoffs/screws/washers, M2 × 12 brass standoffs (`005.01.123`), M2 × 5 screws (`001.14.112`), M2 nylon washers (`003.03.010`)* | ettinger.de |
-| 1/4"-20 hex nut, USB-C cable, microSD card *Stainless 1/4"-20 nut (`HNSS 025 20`) from DigiKey; any 16–32 GB Class 10 card* | DigiKey, any shop |
-| Tools *PH1 Phillips screwdriver, 2 mm flat screwdriver, 5 mm nut driver no more than 7.5 mm across, fine tweezers (no threadlocker needed)* | Any hardware store |
+| Standoffs & screws *M2.5×20 (`EJLD-U3-M2.5-L20`), M2.5×11 (`EJLJ-U-M2.5-L11-4`), M2×12 (`EJLD-U3-M2-L12`), M2×5 (`EDLV-M2-L5`), M2.5 screws (`EDLW` / `EDLU`)* | JLCMC (same JLC cart) |
+| Nylon washers, 1/4"-20 hex nut, USB-C cable, microSD card *Essentra `MFW020A` + `MFW010A` nylon washers & `HNSS 025 20` tripod nut at DigiKey; any 16–32 GB Class 10 microSDHC card* | DigiKey, any shop |
+| Tools *PH1 Phillips screwdriver, 5 mm nut driver no more than 7.5 mm across, fine tweezers (no threadlocker needed)* | Any hardware store |
 
 [Open the parts list](https://www.diy-thermocam.net/docs/partlist/) for prices, links and the files each fab needs.
 
 ## 1. Lepton standoffs
 
-- From the display side, fasten the four M2 × 12 brass standoffs (`005.01.123`) with four M2 × 5 screws (`001.14.112`).
-- Put one 0.3 mm nylon M2 washer (`003.03.010`) under each screw head and one between the board back and each standoff.
-- Keep a flat of the two right-hand standoffs parallel to the Teensy edge.
+- From the display side, fasten the four M2 × 12 brass standoffs (`EJLD-U3-M2-L12`) with four M2 × 5 Phillips screws (`EDLV-M2-L5`).
+- Put one 0.3 mm nylon M2 washer (`MFW010A`) under each screw head and one between the board back and each standoff.
 
 ![Line drawing: four M2 × 5 screws with nylon washers in orange, fastening the Lepton standoffs from the display side](../website/public/images/v4/steps/shell-01.jpg)
 
 ## 2. Lepton
 
-- Turn the board over. Place two 0.3 mm nylon M2 washers (`003.03.010`) on top of each M2 × 12 standoff (= 12.9 mm total spacing, so the right-angle header clears `J2` across tolerances).
+- Turn the board over. Place two 0.3 mm nylon M2 washers (`MFW010A`) on top of each M2 × 12 standoff (= 12.9 mm total spacing, so the right-angle header clears `J2` across tolerances).
 - Check the FLIR Breakout Board V2.0 label: it should be **Rev R200** (older Rev R120 boards had D1 reversed and cannot power up from `J2` pin 2).
 - Snap the Lepton into the FLIR Breakout Board V2.0.
 - Push the right-angle 2 × 10 female header (`PPPC102LJBN-RC`) firmly onto the breakout's header, legs pointing toward the main board (same side as the jumpers).
 - Lower the breakout onto the standoffs, guiding the adapter's legs into `J2`. Press beside the header, never on the Lepton.
-- Fasten the breakout with the remaining four M2 × 5 screws (`001.14.112`) until snug — no threadlocker needed.
+- Fasten the breakout with the remaining four M2 × 5 screws (`EDLV-M2-L5`) until snug — no threadlocker needed.
 - Fit the breakout before the Teensy so you have easy access to the two right-hand screws.
 
 ![Line drawing: the sleeves, the Lepton on its Breakout Board V2.0 with right-angle header and four M2 nuts in orange](../website/public/images/v4/steps/shell-02.jpg)
