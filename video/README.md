@@ -1,6 +1,6 @@
 # DIY-Thermocam V4 launch film
 
-Remotion project for the launch film on the website and in the README: composition `DiyThermocamFilm`, 1920×1080, 30 fps, about 2:15, H.264 + AAC. Source in `src/film/`.
+Remotion project for the launch film on the website and in the README: composition `DiyThermocamFilm`, 1920×1080, 30 fps, about 3:17, H.264 + AAC. Source in `src/film/`.
 
 ## Where the pictures and sounds come from
 
@@ -32,7 +32,7 @@ Git keeps the sources only. Generated and paid media (`public/sim/`, `public/vo/
 
 ## Facts on screen
 
-Specifications come from `README.md`: FLIR Lepton 3.5 with 160 × 120 pixels, −10 to +450 °C, Teensy 4.1, 3.2-inch touchscreen, 19 palettes, three themes, up to 96 measuring spots, a 1200 mAh LiPo (up to 6 hours with the optional 2000 mAh cell), and about $293 in parts with the sensor ($121 without). V4 hardware has not been built yet: the film shows renders and the simulator, not footage.
+Specifications come from `README.md`: FLIR Lepton 3.5, 3.1R (95° wide) or 2.5 up to 160 × 120 pixels, −10 to +450 °C, Teensy 4.1, 3.2-inch touchscreen, 19 palettes, three themes, hot/cold color highlighting, up to 96 measuring spots, USB MTP file transfer, and a 1200 mAh LiPo (up to 6 hours with the optional 2000 mAh cell). Exact prices stay on the live parts list rather than in the film. V4 hardware has not been built yet: the film shows renders and the simulator, not footage.
 
 ## License
 

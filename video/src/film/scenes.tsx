@@ -129,12 +129,25 @@ export function Sensor() {
   const cy = lerp(63.5, 59.5, pull)
   const oy = lerp(540, 470, pull)
   const range = word('sensor-2', 'minus')
+  const core1 = word('sensor-1', 'choose')
+  const core2 = word('sensor-1', 'wide-angle')
+  const core3 = word('sensor-1', 'even')
+  const coresEnd = lineAt('sensor-2') - 0.15
   return (
     <>
       {gridIn < 1 ? (
         <Shot name="sensor" ts={shotT} style={{ scale: String(lerp(1, 4.2, through)), transformOrigin: '50% 50%', filter: through > 0.02 ? `blur(${through * 6}px)` : undefined }} />
       ) : null}
-      <Title t={t} at={word('sensor-1', 'FLIR') - 0.2} until={lineAt('sensor-2') - 0.1} title="FLIR Lepton" sub="LONG-WAVE INFRARED · RADIOMETRIC" />
+      <Title t={t} at={word('sensor-1', 'FLIR') - 0.2} until={coresEnd} title="FLIR Lepton" sub="LONG-WAVE INFRARED · RADIOMETRIC" />
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 72, display: 'flex', justifyContent: 'center', gap: 18 }}>
+        {[
+          ['Lepton 3.5 · 57°', core1, C.amber],
+          ['Lepton 3.1R · 95° wide', core2, C.cold],
+          ['Lepton 2.5 · 80×60', core3, C.inkSoft],
+        ].map(([label, at, tone]) => (
+          <Chip key={label as string} t={t} at={at as number} until={coresEnd} text={label as string} tone={tone as string} />
+        ))}
+      </div>
       {gridIn > 0 ? (
         <div style={{ position: 'absolute', inset: 0, opacity: gridIn }}>
           <div style={{ position: 'absolute', inset: 0, background: C.dark }} />
@@ -221,7 +234,7 @@ export function assembleKnots(): [number, number][] {
     [w('Teensy') - 0.15, 8.0],
     [w('battery') - 0.15, 9.7],
     [w('touchscreen') - 0.15, 10.7],
-    [w('Eight') - 0.1, 12.5],
+    [w('close') - 0.1, 12.5],
     [close, 14.0],
     [close + 2.6, 16.6],
   ]
@@ -232,11 +245,11 @@ export function Assemble() {
   const stack = lineAt('stack-1')
   const ts = warp(t, assembleKnots())
   const items: [string, string, 'l' | 'r', number][] = [
-    ['lepton_module', 'FLIR Lepton 3.5', 'l', word('stack-1', 'Lepton')],
+    ['lepton_module', 'Lepton + Breakout V2.0', 'l', word('stack-1', 'Lepton')],
     ['teensy', 'Teensy 4.1', 'r', word('stack-1', 'Teensy')],
     ['lipo', 'LiPo battery', 'l', word('stack-1', 'battery')],
     ['display', '3.2″ touchscreen', 'r', word('stack-1', 'touchscreen')],
-    ['shell', 'Four screws each side', 'l', word('stack-1', 'shell', 0, 'e') + 0.2],
+    ['shell', 'Screwdriver & nut driver', 'l', word('stack-1', 'shell', 0, 'e') + 0.15],
   ]
   return (
     <>
@@ -244,11 +257,11 @@ export function Assemble() {
         <Shot name="assemble" ts={ts} />
       </div>
       <BoardCard t={t} out={stack - 0.6} />
-      <Title t={t} at={word('board-1', 'board') - 0.3} until={stack - 0.4} title="Factory-assembled board" sub="NO SOLDERING" y={60} />
+      <Title t={t} at={word('board-1', 'board') - 0.3} until={stack - 0.4} title="Pre-soldered. Zero soldering." sub="PLUG & STACK — LIKE LEGO FOR ADULTS" y={54} />
       {items.map(([part, text, side, at], i) => {
-        const close = word('stack-1', 'Eight') + 0.1
-        const until = i < items.length - 1 ? Math.max(close, at + 1.6) : at + 2.6
-        const o = window_(t, at + 0.35, until, 0.4, 0.3)
+        const close = word('stack-1', 'close') + 0.1
+        const until = i < items.length - 1 ? Math.max(close, at + 1.6) : at + 2.8
+        const o = window_(t, at + 0.3, until, 0.4, 0.3)
         return <PartLabel key={part} pts={assemblePts as unknown as Pts} ts={ts} part={part} text={text} side={side} o={o} />
       })}
     </>
@@ -266,8 +279,8 @@ function BoardCard({ t, out }: { t: number; out: number }) {
   const k = W / IW
   const tilt = ramp(t, 0, out, (x) => x)
   const tags: [number, number, string, number, 'l' | 'r'][] = [
-    [930, 850, 'USB-C', word('board-1', 'fully') - 0.1, 'l'],
-    [1062, 200, '5 V boost', word('board-1', 'assembled'), 'r'],
+    [930, 850, 'USB-C', word('board-1', 'module') - 0.1, 'l'],
+    [1062, 200, '5 V boost', word('board-1', 'pre-soldered'), 'r'],
     [327, 500, 'Teensy socket', word('board-1', 'No') - 0.1, 'r'],
     [653, 440, 'Lepton socket', word('board-1', 'soldering'), 'r'],
   ]
@@ -307,11 +320,11 @@ export function Cases() {
   const t = useT()
   const L = len('cases')
   const laser = word('case-1', 'cut')
-  const both = word('case-1', 'Both')
+  const order = word('case-1', 'order')
   const slide = ramp(t, laser - 0.5, laser + 0.6, INOUT)
   const half = (name: string, x: number, o: number, title: string, sub: string) => (
     <div style={{ position: 'absolute', left: x, top: 0, width: 960, height: 1080, opacity: o }}>
-      <Shot name={name} ts={t} soft style={{ width: 960, height: 1080, scale: '0.86', transformOrigin: '50% 36%' }} />
+      <Shot name={name} ts={t * (7.5 / L)} soft style={{ width: 960, height: 1080, scale: '0.86', transformOrigin: '50% 36%' }} />
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 92, textAlign: 'center', translate: `0 ${lerp(16, 0, o)}px` }}>
         <div style={{ fontFamily: SANS, fontSize: 42, fontWeight: 400, color: C.ink }}>{title}</div>
         <Caps style={{ marginTop: 12 }}>{sub}</Caps>
@@ -320,9 +333,83 @@ export function Cases() {
   )
   return (
     <>
-      {half('case-shell', lerp(480, 0, slide), ramp(t, 0, 0.5), '3D-printed shell', 'PA12 OR PETG')}
-      {half('case-laser', lerp(1200, 960, slide), ramp(t, laser - 0.3, laser + 0.5), 'Laser-cut acrylic', '3 MM CAST ACRYLIC')}
-      <Title t={t} at={both - 0.1} until={L + 1} title="One design, two shells" sub="THE SAME FILES, PRINTED OR CUT" y={70} />
+      {half('case-shell', lerp(480, 0, slide), ramp(t, 0, 0.5), '3D-printed shell', 'YOUR PRINTER OR JLC3DP')}
+      {half('case-laser', lerp(1200, 960, slide), ramp(t, laser - 0.3, laser + 0.5), 'Laser-cut acrylic', 'YOUR LASER OR FORMULOR')}
+      <Title t={t} at={order - 0.15} until={L + 1} title="Make it yourself or order online" sub="3MF · STEP · SVG READY TO UPLOAD" y={68} />
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Order: interactive parts configurator, 1-click DigiKey CSV, and reusing older V1–V3 parts
+// ---------------------------------------------------------------------------------------------
+
+const PW = 2720
+const PH = 2240
+
+export function orderTimes() {
+  return {
+    links: word('order-1', 'links'),
+    csv: word('order-1', 'DigiKey'),
+    reuse: lineAt('order-2'),
+    check: word('order-2', 'Check'),
+    v4: word('order-2', 'V4'),
+  }
+}
+
+export function Order() {
+  const t = useT()
+  const L = len('order')
+  const m = orderTimes()
+  const enter = ramp(t, 0, 0.7)
+  const focus = focusAt(
+    t,
+    [
+      [1360, 1120, 1.0],
+      [1460, 1260, 1.12],
+      [1040, 1110, 1.2],
+      [1260, 1080, 1.06],
+    ],
+    [0, m.links - 0.3, m.check - 0.35, m.v4 - 0.2],
+  )
+  const win = { left: 190, top: 162, width: 1540, height: 848 }
+  const scale = (win.width / PW) * focus[2]
+  const tx = win.width / 2 - focus[0] * scale
+  const ty = win.height / 2 - focus[1] * scale
+  const swapped = ramp(t, m.check + 0.2, m.check + 0.85, INOUT)
+  return (
+    <>
+      <Title t={t} at={0.15} until={m.reuse - 0.3} title="One checklist per shop" sub="PRE-FILLED LINKS · ONE-CLICK DIGIKEY CSV" y={42} size={50} />
+      <Title t={t} at={m.reuse - 0.15} until={L + 1} title="Upgrade from an older Thermocam" sub="REUSE YOUR TEENSY · LEPTON · BREAKOUT · DISPLAY" y={42} size={50} />
+      <div
+        style={{
+          position: 'absolute',
+          ...win,
+          borderRadius: 16,
+          overflow: 'hidden',
+          background: '#121110',
+          boxShadow: '0 50px 100px -40px rgba(20,22,26,0.55), 0 0 0 1px rgba(20,22,26,0.14)',
+          opacity: enter,
+          translate: `0 ${lerp(18, 0, enter)}px`,
+        }}
+      >
+        <Img
+          src={staticFile('film/partlist-screen.png')}
+          style={{ position: 'absolute', left: 0, top: 0, width: PW, height: PH, transformOrigin: '0 0', translate: `${tx}px ${ty}px`, scale: String(scale) }}
+        />
+        {swapped > 0 ? (
+          <Img
+            src={staticFile('film/partlist-reuse.png')}
+            style={{ position: 'absolute', left: 0, top: 0, width: PW, height: PH, transformOrigin: '0 0', translate: `${tx}px ${ty}px`, scale: String(scale), opacity: swapped }}
+          />
+        ) : null}
+        <Tap t={t} at={m.check + 0.1} x={tx + 200 * scale} y={ty + 620 * scale} />
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 38, display: 'flex', justifyContent: 'center', gap: 16 }}>
+        <Chip t={t} at={m.links - 0.1} until={m.reuse - 0.2} text="Pre-filled JLCPCB links" />
+        <Chip t={t} at={m.csv - 0.1} until={m.reuse - 0.2} text="1-click DigiKey CSV" tone="#3DDC84" />
+        <Chip t={t} at={m.check + 0.35} until={L + 1} text="Reuse V1–V3 parts in V4" tone="#3DDC84" />
+      </div>
     </>
   )
 }
@@ -476,10 +563,14 @@ export function menuTimes() {
   return {
     range: word('menu-1', 'range'),
     spots: word('menu-1', 'measuring'),
-    photos: word('menu-1', 'photos'),
-    video: word('menu-1', 'video'),
-    look: word('menu-1', 'look'),
-    gallery: word('menu-1', 'gallery'),
+    highlight: word('menu-1', 'highlight'),
+    hot: word('menu-1', 'hot'),
+    cold: word('menu-1', 'cold'),
+    photos: word('menu-2', 'photos'),
+    video: word('menu-2', 'video'),
+    gallery: word('menu-2', 'gallery'),
+    usb: word('menu-2', 'switch'),
+    drive: word('menu-2', 'transfer'),
   }
 }
 
@@ -487,21 +578,27 @@ export function Menu() {
   const t = useT()
   const L = len('menu')
   const m = menuTimes()
+  const coldAt = Math.max(m.cold, m.hot + 1.5)
   const screens: { seq: string; at: number; play?: boolean }[] = [
     { seq: 'menu-dark', at: 0 },
-    { seq: 'range', at: m.range + 0.1 },
-    { seq: 'points', at: m.spots + 0.1 },
-    { seq: 'video-mode', at: m.photos - 0.35 },
-    { seq: 'rec', at: m.video + 0.15, play: true },
-    { seq: 'gallery', at: m.look - 0.1 },
-    { seq: 'gallery-viewer', at: m.gallery + 0.25 },
+    { seq: 'range', at: m.range - 0.15 },
+    { seq: 'points', at: m.spots - 0.15 },
+    { seq: 'hotcold-menu', at: m.highlight - 0.25 },
+    { seq: 'hot-highlight', at: m.hot - 0.15, play: true },
+    { seq: 'cold-highlight', at: coldAt, play: true },
+    { seq: 'video-mode', at: m.photos - 0.25 },
+    { seq: 'rec', at: m.video + 0.05, play: true },
+    { seq: 'gallery-viewer', at: m.gallery - 0.2 },
+    { seq: 'menu-page2', at: m.usb - 0.15 },
+    { seq: 'usb-mtp', at: m.drive + 0.05 },
   ]
   let pos = 0
-  for (let i = 1; i < screens.length; i++) pos += ramp(t, screens[i].at, screens[i].at + 0.5, INOUT)
+  for (let i = 1; i < screens.length; i++) pos += ramp(t, screens[i].at, screens[i].at + 0.45, INOUT)
   const s = MENU_W / 320
   const tile = (x: number, y: number): [number, number] => [MENU.left + x * s, MENU.top + y * s]
   const [rx, ry] = tile(160, 70)
   const [px, py] = tile(58, 107)
+  const [ux, uy] = tile(62, 146)
   const enter = ramp(t, 0, 0.6)
   return (
     <>
@@ -520,13 +617,17 @@ export function Menu() {
           </div>
         </Device>
       </div>
-      <Tap t={t} at={m.range - 0.15} x={rx} y={ry} />
-      <Tap t={t} at={m.spots + 0.75} x={px} y={py} />
+      <Tap t={t} at={m.range - 0.3} x={rx} y={ry} />
+      <Tap t={t} at={m.spots + 0.55} x={px} y={py} />
+      <Tap t={t} at={m.drive - 0.1} x={ux} y={uy} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: MENU.top + MENU_W * 0.75 + 74, display: 'flex', justifyContent: 'center' }}>
-        <MenuLabel t={t} at={m.range} until={m.spots - 0.2} text="Fixed or automatic range" />
-        <MenuLabel t={t} at={m.spots - 0.1} until={m.photos - 0.2} text="Up to 96 measuring spots" />
-        <MenuLabel t={t} at={m.photos} until={m.look - 0.2} text="Photos and video to microSD" />
-        <MenuLabel t={t} at={m.look} until={L + 1} text="Gallery on the camera" />
+        <MenuLabel t={t} at={m.range - 0.2} until={m.spots - 0.2} text="Fixed or automatic range" />
+        <MenuLabel t={t} at={m.spots - 0.15} until={m.highlight - 0.2} text="Up to 96 measuring spots" />
+        <MenuLabel t={t} at={m.highlight - 0.15} until={coldAt - 0.05} text="Hot-zone highlight above threshold" />
+        <MenuLabel t={t} at={coldAt} until={m.photos - 0.25} text="Cold-zone highlight below threshold" />
+        <MenuLabel t={t} at={m.photos - 0.2} until={m.gallery - 0.25} text="Radiometric photos & video to microSD" />
+        <MenuLabel t={t} at={m.gallery - 0.2} until={m.usb - 0.2} text="On-device gallery & playback" />
+        <MenuLabel t={t} at={m.usb - 0.15} until={L + 1} text="USB MTP drive — browse captures over USB-C" />
       </div>
     </>
   )
@@ -684,11 +785,16 @@ export function studioTimes() {
     cable: word('studio-1', 'cable'),
     studio: word('studio-1', 'Studio'),
     same: word('studio-1', 'same'),
-    draw: lineAt('studio-2'),
-    regions: word('studio-2', 'regions'),
+    tune: lineAt('studio-2'),
+    palettes: word('studio-2', 'palettes'),
+    highlights: word('studio-2', 'highlights'),
+    boxes: word('studio-2', 'boxes'),
     alarms: word('studio-2', 'alarms'),
-    exp: word('studio-2', 'export'),
-    mac: word('studio-2', 'Mac'),
+    reopen: lineAt('studio-3'),
+    browse: word('studio-3', 'browse'),
+    exp: word('studio-3', 'export'),
+    fw: word('studio-3', 'firmware'),
+    mac: word('studio-3', 'Mac'),
   }
 }
 
@@ -696,7 +802,7 @@ export function Studio() {
   const t = useT()
   const L = len('studio')
   const m = studioTimes()
-  const grow = ramp(t, m.draw - 0.7, m.draw + 0.3, INOUT)
+  const grow = ramp(t, m.tune - 0.7, m.tune + 0.3, INOUT)
   // Phase A: camera on the left, cable, Studio on the right showing the same image
   const devW = 440
   const dev = { left: lerp(150, -500, grow), top: 400 }
@@ -708,8 +814,11 @@ export function Studio() {
     width: lerp(winA.width, winB.width, grow),
     height: lerp(winA.height, winB.height, grow),
   }
-  const showLive = t < m.draw + 0.3
-  const showMeasure = t >= m.draw - 0.2
+  const showLive = t < m.tune + 0.35
+  const showPalettes = t >= m.tune - 0.25 && t < m.boxes + 0.35
+  const showMeasure = t >= m.boxes - 0.25 && t < m.reopen + 0.35
+  const showEditor = t >= m.reopen - 0.25 && t < m.browse + 0.35
+  const showSd = t >= m.browse - 0.25
   const plug = ramp(t, m.cable - 0.5, m.cable + 0.05, INOUT)
   const live = ramp(t, m.same - 0.4, m.same + 0.2)
   // Cable from the camera's right edge to the window's left edge
@@ -720,12 +829,13 @@ export function Studio() {
   const pulse = (t - m.cable) % 1.1
   const BOX = { x: 1127, y: 622, w: 198, h: 229 } // Box 1 in studio-measure.png
   const CHART = { x0: 160, x1: 1235, y60: 1998 } // the 60 ° line of "Over time"
-  const EXPORT = { x: 1921, y: 146 } // the Export button
-  const measureF = focusAt(t, [[1300, 1050, 1.0], [1226, 760, 1.75], [760, 1960, 1.55], [1700, 620, 1.12], [1376, 1050, 1.0]],
-    [0, m.regions - 0.4, m.alarms - 0.45, m.exp - 0.5, m.mac])
+  const palF = focusAt(t, [[1376, 1122, 1.0], [2180, 960, 1.48]], [m.tune - 0.2, m.highlights - 0.4])
+  const measureF = focusAt(t, [[1300, 1050, 1.0], [1226, 760, 1.72], [760, 1960, 1.55]], [m.boxes - 0.3, m.boxes + 0.05, m.alarms - 0.45])
+  const editorF = focusAt(t, [[1376, 1122, 1.0], [1860, 860, 1.35]], [m.reopen - 0.2, m.reopen + 0.9])
+  const sdF = focusAt(t, [[1376, 1080, 1.0], [1160, 760, 1.12], [1376, 1080, 1.0]], [m.browse - 0.2, m.exp - 0.3, m.mac - 0.2])
   return (
     <>
-      <Title t={t} at={m.studio - 0.5} until={m.draw - 0.6} title="DIY-Thermocam Studio" sub="MACOS · WINDOWS · LINUX" y={60} size={54} />
+      <Title t={t} at={m.studio - 0.5} until={m.tune - 0.6} title="DIY-Thermocam Studio" sub="MACOS · WINDOWS · LINUX" y={60} size={54} />
       {grow < 1 ? (
         <>
           <svg style={{ position: 'absolute', inset: 0, overflow: 'visible', opacity: (1 - grow) * ramp(t, m.cable - 0.6, m.cable - 0.3) }} width="100%" height="100%">
@@ -755,52 +865,78 @@ export function Studio() {
             }}
           />
         ) : null}
+        {showPalettes ? (
+          <StudioWin
+            src="studio-palettes.png"
+            f={palF}
+            {...win}
+            o={ramp(t, m.tune - 0.2, m.tune + 0.25)}
+          />
+        ) : null}
         {showMeasure ? (
           <StudioWin
             src="studio-measure.png"
             f={measureF}
             {...win}
-            o={ramp(t, m.draw - 0.2, m.draw + 0.2)}
+            o={ramp(t, m.boxes - 0.2, m.boxes + 0.2)}
             over={(map, scale) => {
-              const draw = ramp(t, m.regions, m.regions + 0.7, INOUT)
+              const draw = ramp(t, m.boxes, m.boxes + 0.7, INOUT)
               const [bx0, by0] = map(BOX.x, BOX.y)
-              const alarm = ramp(t, m.alarms + 0.1, m.alarms + 0.8, INOUT)
+              const alarm = ramp(t, m.alarms - 0.1, m.alarms + 0.65, INOUT)
               const [lx0, ly] = map(CHART.x0, CHART.y60)
               const [lx1] = map(CHART.x1, CHART.y60)
-              const [ex, ey] = map(EXPORT.x, EXPORT.y)
-              const file = ramp(t, m.exp + 0.35, m.exp + 0.85, POP)
               return (
                 <>
                   <svg style={{ position: 'absolute', inset: 0, overflow: 'visible' }} width="100%" height="100%">
-                    {t > m.regions - 0.1 ? (
-                      <rect x={bx0} y={by0} width={BOX.w * scale * draw} height={BOX.h * scale * draw} fill="rgba(243,109,33,0.08)" stroke={C.amber} strokeWidth={4} opacity={window_(t, m.regions, m.alarms + 0.2, 0.2, 0.3)} />
+                    {t > m.boxes - 0.1 ? (
+                      <rect x={bx0} y={by0} width={BOX.w * scale * draw} height={BOX.h * scale * draw} fill="rgba(243,109,33,0.08)" stroke={C.amber} strokeWidth={4} opacity={window_(t, m.boxes, m.alarms + 0.2, 0.2, 0.3)} />
                     ) : null}
-                    {t > m.alarms ? (
-                      <line x1={lx0} y1={ly} x2={lerp(lx0, lx1, alarm)} y2={ly} stroke={C.amber} strokeWidth={4} strokeDasharray="14 10" opacity={window_(t, m.alarms, m.exp - 0.1, 0.2, 0.3)} />
+                    {t > m.alarms - 0.1 ? (
+                      <line x1={lx0} y1={ly} x2={lerp(lx0, lx1, alarm)} y2={ly} stroke={C.amber} strokeWidth={4} strokeDasharray="14 10" opacity={window_(t, m.alarms - 0.1, m.reopen + 0.1, 0.2, 0.3)} />
                     ) : null}
                   </svg>
-                  {t > m.regions + 0.5 && t < m.alarms + 0.2 ? (
-                    <div style={{ position: 'absolute', left: bx0 + BOX.w * scale + 18, top: by0 - 4, opacity: window_(t, m.regions + 0.5, m.alarms + 0.2, 0.3, 0.3) }}>
+                  {t > m.boxes + 0.45 && t < m.alarms + 0.15 ? (
+                    <div style={{ position: 'absolute', left: bx0 + BOX.w * scale + 18, top: by0 - 4, opacity: window_(t, m.boxes + 0.45, m.alarms + 0.15, 0.3, 0.3) }}>
                       <Pill dark>
-                        max <Count t={t} at={m.regions + 0.5} from={41} to={76.3} dur={0.9} decimals={1} /> °C
+                        max <Count t={t} at={m.boxes + 0.45} from={41} to={76.3} dur={0.85} decimals={1} /> °C
                       </Pill>
                     </div>
                   ) : null}
-                  {t > m.alarms + 0.5 && t < m.exp ? (
-                    <div style={{ position: 'absolute', left: lerp(lx0, lx1, 0.62), top: ly - 78, opacity: window_(t, m.alarms + 0.5, m.exp - 0.1, 0.3, 0.3) }}>
+                  {t > m.alarms + 0.35 && t < m.reopen + 0.1 ? (
+                    <div style={{ position: 'absolute', left: lerp(lx0, lx1, 0.58), top: ly - 78, opacity: window_(t, m.alarms + 0.35, m.reopen + 0.1, 0.3, 0.3) }}>
                       <Pill dark tone={C.amber}>Alarm above 60 °C</Pill>
                     </div>
                   ) : null}
-                  {t > m.exp - 0.3 && t < m.mac + 0.6 ? (
-                    <>
-                      <div style={{ position: 'absolute', left: 0, top: 0 }}>
-                        <Tap t={t} at={m.exp + 0.05} x={ex} y={ey} />
-                      </div>
-                      <div style={{ position: 'absolute', left: ex - 470, top: ey + 70 + lerp(-20, 0, file), opacity: file * (1 - ramp(t, m.mac, m.mac + 0.6)), display: 'flex', gap: 14 }}>
-                        <Pill dark tone="#3DDC84">capture-14-32.mp4</Pill>
-                        <Pill dark tone={C.cold}>.tiff</Pill>
-                      </div>
-                    </>
+                </>
+              )
+            }}
+          />
+        ) : null}
+        {showEditor ? (
+          <StudioWin
+            src="studio-editor.png"
+            f={editorF}
+            {...win}
+            o={ramp(t, m.reopen - 0.2, m.reopen + 0.2)}
+          />
+        ) : null}
+        {showSd ? (
+          <StudioWin
+            src="studio-sd-browser.png"
+            f={sdF}
+            {...win}
+            o={ramp(t, m.browse - 0.2, m.browse + 0.2)}
+            over={() => {
+              const file = ramp(t, m.exp + 0.15, m.exp + 0.65, POP)
+              const fw = ramp(t, m.fw + 0.1, m.fw + 0.6, POP)
+              return (
+                <>
+                  {t > m.exp && t < m.mac + 0.4 ? (
+                    <div style={{ position: 'absolute', right: 44, bottom: 44, opacity: file * (1 - ramp(t, m.mac, m.mac + 0.4)), display: 'flex', gap: 14 }}>
+                      <Pill dark tone="#3DDC84">capture-14-32.mp4</Pill>
+                      <Pill dark tone={C.cold}>16-bit .tiff</Pill>
+                      {t > m.fw ? <Pill dark tone={C.amber} style={{ opacity: fw }}>USB-C firmware update</Pill> : null}
+                    </div>
                   ) : null}
                 </>
               )
@@ -808,13 +944,16 @@ export function Studio() {
           />
         ) : null}
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 58, display: 'flex', justifyContent: 'center', gap: 16 }}>
-        {[['Regions', m.regions], ['Alarms', m.alarms], ['Export', m.exp]].map(([s, a]) => (
-          <Chip key={s as string} t={t} at={a as number} until={m.mac - 0.2} text={s as string} />
-        ))}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 54, display: 'flex', justifyContent: 'center', gap: 14 }}>
+        <Chip t={t} at={m.palettes - 0.1} until={m.boxes - 0.15} text="24+ palettes & sharpening" />
+        <Chip t={t} at={m.highlights - 0.1} until={m.boxes - 0.15} text="Color highlights" tone={C.cold} />
+        <Chip t={t} at={m.boxes - 0.1} until={m.reopen - 0.15} text="Boxes, lines & polygons" />
+        <Chip t={t} at={m.alarms - 0.15} until={m.reopen - 0.15} text="Charts & alarms" tone={C.amber} />
+        <Chip t={t} at={m.reopen - 0.1} until={m.browse - 0.15} text="Re-edit range & emissivity" tone={C.cold} />
+        <Chip t={t} at={m.browse - 0.1} until={m.mac - 0.2} text="Browse SD · MP4 & TIFF · USB updates" tone="#3DDC84" />
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 58, display: 'flex', justifyContent: 'center', gap: 16 }}>
-        {[['macOS', m.mac], ['Windows', word('studio-2', 'Windows')], ['Linux', word('studio-2', 'Linux')]].map(([s, a]) => (
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 54, display: 'flex', justifyContent: 'center', gap: 16 }}>
+        {[['macOS', m.mac], ['Windows', word('studio-3', 'Windows')], ['Linux', word('studio-3', 'Linux')]].map(([s, a]) => (
           <Chip key={s as string} t={t} at={a as number} until={L + 1} text={s as string} tone={C.ink} />
         ))}
       </div>
@@ -850,17 +989,18 @@ function Chip({ t, at, until, text, tone }: { t: number; at: number; until: numb
 }
 
 // ---------------------------------------------------------------------------------------------
-// Price
+// Price / Kit: off-the-shelf parts, live prices & shops online (no hardcoded dollar amounts)
 // ---------------------------------------------------------------------------------------------
 
 export function priceLands() {
-  return word('price-1', 'dollars', 0, 'e')
+  return word('price-1', 'online', 0, 'e')
 }
 
 export function Price() {
   const t = useT()
   const k = ramp(t, 0, 1.2)
-  const all = word('price-1', 'All')
+  const every = word('price-1', 'Every')
+  const live = word('price-1', 'live')
   const land = priceLands()
   return (
     <>
@@ -877,13 +1017,20 @@ export function Price() {
           WebkitMaskImage: 'radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%)',
         }}
       />
-      <div style={{ position: 'absolute', left: 1180, top: 360 }}>
-        <Caps style={{ opacity: ramp(t, all, all + 0.5) }}>ALL PARTS, INCLUDING THE SENSOR</Caps>
-        <div style={{ marginTop: 14, fontFamily: SANS, fontWeight: 300, fontSize: 168, letterSpacing: '-0.03em', color: C.ink, opacity: ramp(t, all + 0.4, all + 0.8) }}>
-          $<Count t={t} at={all + 0.5} to={293} dur={land - all - 0.5} />
+      <div style={{ position: 'absolute', left: 1160, top: 310, width: 700 }}>
+        <Caps style={{ opacity: ramp(t, every, every + 0.5) }}>EVERY PART OFF THE SHELF</Caps>
+        <div style={{ marginTop: 18, fontFamily: SANS, fontWeight: 300, fontSize: 82, lineHeight: 1.08, letterSpacing: '-0.025em', color: C.ink, opacity: ramp(t, live - 0.15, live + 0.45) }}>
+          Live prices
+          <br />
+          &amp; shops
         </div>
-        <div style={{ marginTop: 4, fontFamily: SANS, fontSize: 34, color: C.inkSoft, opacity: ramp(t, land + 0.4, land + 0.9) }}>
-          About $121 without the sensor
+        <div style={{ marginTop: 18, fontFamily: SANS, fontSize: 32, color: C.inkSoft, opacity: ramp(t, live + 0.35, live + 0.9) }}>
+          Interactive parts list for US &amp; Europe
+        </div>
+        <div style={{ marginTop: 34, display: 'flex', flexWrap: 'wrap', gap: 14, opacity: ramp(t, land - 0.3, land + 0.35) }}>
+          <Pill>JLCPCB · JLC3DP</Pill>
+          <Pill tone="#3DDC84">DigiKey · Mouser</Pill>
+          <Pill tone={C.cold}>Formulor · Ponoko</Pill>
         </div>
       </div>
     </>

@@ -5,13 +5,13 @@ import type { ReactNode } from 'react'
 import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion'
 import { Brand, INOUT, ramp, Stage } from './kit'
 import {
-  Assemble, Battery, Boot, Cases, End, endLands, Hook, Live, Menu, menuTimes, Open, paletteTimes, Palettes, Price,
+  Assemble, Battery, Boot, Cases, End, endLands, Hook, Live, Menu, menuTimes, Open, Order, orderTimes, paletteTimes, Palettes, Price,
   priceLands, Sensor, Studio, studioTimes, Uses, useTimes,
 } from './scenes'
 import { FPS, scene, SCENES, TOTAL, word } from './time'
 
 const VIEWS: Record<string, () => ReactNode> = {
-  hook: Hook, open: Open, sensor: Sensor, assemble: Assemble, cases: Cases, boot: Boot, live: Live, palettes: Palettes,
+  hook: Hook, open: Open, sensor: Sensor, assemble: Assemble, cases: Cases, order: Order, boot: Boot, live: Live, palettes: Palettes,
   menu: Menu, uses: Uses, battery: Battery, studio: Studio, price: Price, end: End,
 }
 
@@ -55,14 +55,30 @@ function cues(): Cue[] {
   for (const w of ['Lepton', 'Teensy', 'battery', 'touchscreen'] as const) c.push(['assemble', word('stack-1', w) + 0.45, 'seat', 0.5])
   const screws = word('stack-1', 'shell', 0, 'e') + 0.35
   for (let i = 0; i < 4; i++) c.push(['assemble', screws + i * 0.22, 'screw', 0.32, 0.94 + (i % 2) * 0.08])
+  const o = orderTimes()
+  c.push(['order', o.check + 0.1, 'tick', 0.3], ['order', o.csv, 'tick', 0.22])
   c.push(['boot', 0.75, 'switch', 0.55], ['boot', 0.95, 'hum', 0.3])
   const pal = paletteTimes()
   pal.at.forEach((a, k) => c.push(['palettes', a, 'tick', 0.07, 0.85 + k * 0.03]))
   const m = menuTimes()
-  c.push(['menu', m.range, 'tick', 0.3], ['menu', m.spots - 0.1, 'tick', 0.3], ['menu', m.photos - 0.35, 'tick', 0.22], ['menu', m.video + 0.15, 'shutter', 0.16])
+  c.push(
+    ['menu', m.range - 0.15, 'tick', 0.28],
+    ['menu', m.spots - 0.15, 'tick', 0.28],
+    ['menu', m.highlight - 0.15, 'tick', 0.28],
+    ['menu', m.hot - 0.05, 'tick', 0.24, 1.08],
+    ['menu', m.cold - 0.05, 'tick', 0.24, 0.92],
+    ['menu', m.video + 0.05, 'shutter', 0.18],
+    ['menu', m.drive, 'cable', 0.42],
+  )
   for (const a of useTimes()) c.push(['uses', a + 0.35, 'tick', 0.25, 0.8])
   const st = studioTimes()
-  c.push(['studio', st.cable + 0.05, 'cable', 0.55], ['studio', st.regions + 0.7, 'tick', 0.25], ['studio', st.alarms + 0.8, 'tick', 0.25], ['studio', st.exp + 0.05, 'shutter', 0.3])
+  c.push(
+    ['studio', st.cable + 0.05, 'cable', 0.55],
+    ['studio', st.palettes, 'tick', 0.24],
+    ['studio', st.boxes + 0.5, 'tick', 0.25],
+    ['studio', st.alarms + 0.4, 'tick', 0.25],
+    ['studio', st.exp + 0.1, 'shutter', 0.28],
+  )
   c.push(['price', priceLands(), 'tick', 0.2, 0.8])
   c.push(['end', 0.9, 'seat', 0.25])
   return c

@@ -3,20 +3,73 @@
   "chunks": [
     { "id": "hook-1", "scene": "hook", "text": "Everything warm glows. You just can't see it." },
     { "id": "open-1", "scene": "open", "text": "This is DIY-Thermocam V4. A thermal camera you build yourself." },
-    { "id": "sensor-1", "scene": "sensor", "text": "At its heart sits a FLIR Lepton.", "say": "At its heart sits a Fleer Lepton." },
+    {
+      "id": "sensor-1",
+      "scene": "sensor",
+      "text": "At its heart sits a FLIR Lepton — choose the 3.5, the wide-angle 3.1R, or even a 2.5.",
+      "say": "At its heart sits a Fleer Lepton — choose the three point five, the wide-angle three point one R, or even a two point five."
+    },
     { "id": "sensor-2", "scene": "sensor", "text": "It has nineteen thousand two hundred pixels, and every one of them measures a temperature, from minus ten to four hundred fifty degrees." },
-    { "id": "board-1", "scene": "assemble", "text": "The new V4 board comes fully assembled. No soldering." },
-    { "id": "stack-1", "scene": "assemble", "text": "Plug in the Lepton, the Teensy, the battery and the touchscreen. Eight screws close the shell." },
-    { "id": "case-1", "scene": "cases", "text": "Print the shell yourself, or have it cut from acrylic. Both come from the same design files." },
+    {
+      "id": "board-1",
+      "scene": "assemble",
+      "text": "Every board and module arrives pre-soldered. No soldering iron needed — it stacks together like Lego for adults."
+    },
+    {
+      "id": "stack-1",
+      "scene": "assemble",
+      "text": "Snap in the Lepton on its Breakout Board, the Teensy, the battery and the touchscreen, then close the shell with a screwdriver and nut driver."
+    },
+    {
+      "id": "case-1",
+      "scene": "cases",
+      "text": "Print the shell on your own 3D printer, cut the acrylic case on your own laser, or order either from our ready-to-upload files."
+    },
+    {
+      "id": "order-1",
+      "scene": "order",
+      "text": "Our online parts list builds one checklist per shop, with pre-filled fab links and a one-click DigiKey CSV.",
+      "say": "Our online parts list builds one checklist per shop, with pre-filled fab links and a one-click DigiKey C-S-V."
+    },
+    {
+      "id": "order-2",
+      "scene": "order",
+      "text": "Already own an older DIY-Thermocam? Check off your Teensy, Lepton, breakout board and display to reuse them in V4."
+    },
     { "id": "boot-1", "scene": "boot", "text": "Switch it on, and Firmware 4.0 opens straight into the live image." },
     { "id": "live-1", "scene": "live", "text": "The hottest spot, the coldest spot and the center, measured almost nine times a second." },
     { "id": "palette-1", "scene": "palettes", "text": "Nineteen color palettes. Three themes." },
-    { "id": "menu-1", "scene": "menu", "text": "Everything else is one tap away: set the range, place your own measuring spots, record photos and video, and look back in the gallery." },
+    {
+      "id": "menu-1",
+      "scene": "menu",
+      "text": "Tap the screen to lock the temperature range, place up to ninety-six measuring spots, or highlight only hot or cold zones in color."
+    },
+    {
+      "id": "menu-2",
+      "scene": "menu",
+      "text": "Capture radiometric photos and video straight to microSD, review them in the gallery, or switch to USB file transfer mode to browse captures like a drive.",
+      "say": "Capture radiometric photos and video straight to micro S-D, review them in the gallery, or switch to U-S-B file transfer mode to browse captures like a drive."
+    },
     { "id": "use-1", "scene": "uses", "text": "Find the overloaded breaker. The drafty window. The one part that runs too hot." },
     { "id": "battery-1", "scene": "battery", "text": "With the larger battery, it runs for up to six hours, and it charges over USB-C." },
     { "id": "studio-1", "scene": "studio", "text": "Plug in one cable, and DIY-Thermocam Studio shows the same image live on your computer." },
-    { "id": "studio-2", "scene": "studio", "text": "Draw regions, set alarms, and export your recordings, on Mac, Windows and Linux." },
-    { "id": "price-1", "scene": "price", "text": "All parts, including the sensor, come to just under three hundred dollars." },
+    {
+      "id": "studio-2",
+      "scene": "studio",
+      "text": "Tune palettes, edge sharpening and color highlights, or draw boxes, lines and polygons with live temperature charts and alarms."
+    },
+    {
+      "id": "studio-3",
+      "scene": "studio",
+      "text": "Re-open any saved capture to change its range and emissivity later, browse the camera's SD card, export MP4 or TIFF, and update firmware over USB, on Mac, Windows and Linux.",
+      "say": "Re-open any saved capture to change its range and emissivity later, browse the camera's S-D card, export M-P-4 or TIFF, and update firmware over U-S-B, on Mac, Windows and Linux."
+    },
+    {
+      "id": "price-1",
+      "scene": "price",
+      "text": "Every part is off the shelf — check live prices for your region and build your shopping list online at diy-thermocam.net.",
+      "say": "Every part is off the shelf — check live prices for your region and build your shopping list online at D-I-Y thermocam dot net."
+    },
     { "id": "end-1", "scene": "end", "text": "The board, the shell, the firmware and Studio: every file is yours to read and change." },
     { "id": "end-2", "scene": "end", "text": "Build your own at diy-thermocam.net." }
   ]

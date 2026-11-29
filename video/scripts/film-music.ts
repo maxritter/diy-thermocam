@@ -21,7 +21,7 @@ const ACTS: { name: string; scenes: string[]; pos: string[]; neg?: string[] }[] 
   { name: 'Reveal', scenes: ['open'], pos: ['warm soft analog pad', 'a simple felt piano motif enters', 'intimate and curious', 'no percussion'] },
   {
     name: 'Build',
-    scenes: ['sensor', 'assemble', 'cases'],
+    scenes: ['sensor', 'assemble', 'cases', 'order'],
     pos: ['felt piano motif continues', 'a soft muted pulse joins', 'tiny clicky percussion, very quiet', 'precise and tactile', 'leaves space for the voice'],
   },
   { name: 'Power on', scenes: ['boot'], pos: ['short gentle lift', 'one shimmering chord', 'a held breath'] },

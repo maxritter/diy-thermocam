@@ -320,7 +320,9 @@ static const Palette& pal(byte id) {
 static int g_frame = 0;
 
 // Sample the scene with a slow handheld drift and sensor grain, then run the firmware pipeline.
-static void render_scene(const Scene& scene, float t, const Palette& p, float drift = 1.0f) {
+static void render_scene(const Scene& scene, float t, const Palette& p, float drift = 1.0f,
+                         uint8_t hc_mode = hotColdMode_disabled, float hc_temp_c = 0.0f,
+                         uint16_t hc_rgb = 0) {
 	float ox = drift * (1.6f * std::sin(t * 0.7f) + 0.5f * std::sin(t * 2.3f));
 	float oy = drift * (1.1f * std::sin(t * 0.53f + 1.0f) + 0.4f * std::sin(t * 1.9f));
 	++g_frame;
@@ -342,12 +344,13 @@ static void render_scene(const Scene& scene, float t, const Palette& p, float dr
 	colorScheme = p.id;
 	colorMap = p.map;
 	colorElements = p.n;
-	hotColdMode = hotColdMode_disabled;
+	hotColdMode = hc_mode;
+	uint16_t hc_raw = hc_mode ? static_cast<uint16_t>(std::lround((hc_temp_c + 273.15f) * 100.0f)) : 0;
 	tc_core::build_rgb565_lut(colorMap, static_cast<uint16_t>(colorElements), colorLut);
 	tc_core::filter_gaussian_3x3(smallBuffer, tc_core::SMALL_W, tc_core::SMALL_H);
 	tc_core::upscale_sharp_2x(smallBuffer, bigBuffer);
 	tc_core::convert_colors_u16(bigBuffer, tc_core::BIG_PIXELS, minValue, maxValue, colorLut,
-		static_cast<uint16_t>(colorElements), hotColdMode, 0, 0);
+		static_cast<uint16_t>(colorElements), hotColdMode, hc_raw, hc_rgb);
 	displayInfos();
 }
 
@@ -530,6 +533,53 @@ int main(int argc, char** argv) {
 			ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
 			s.emit();
 		}
+		{
+			Seq s("hotcold-menu");
+			ui_beginScreen("HOT / COLD", "HOT");
+			ui_drawCard(12, 46, 92, 122, "Hot", "Above", true);
+			ui_drawCard(114, 46, 92, 122, "Cold", "Below", false);
+			ui_drawCard(216, 46, 92, 122, "Disabled", "Off", false);
+			ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
+			s.emit();
+		}
+		{
+			Seq s("usb-mtp");
+			ui_beginScreen("USB FILE TRANSFER", "MTP");
+			ui_drawCard(12, 52, 296, 114, "USB MTP Drive", "Browse SD over USB-C", true);
+			ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
+			ui_drawPill(166, 192, 142, 34, "Connect", uiPill_primary);
+			s.emit();
+		}
+	}
+
+	{   // Animated Hot-Highlight (breaker > 50 C in vivid red over grayscale) and Cold-Highlight (window < 13 C in cyan/blue)
+		hud_on();
+		ui_setThemeMode(uiTheme_dark);
+		{
+			Seq s("hot-highlight");
+			hotColdColor = hotColdColor_red;
+			hotColdLevel = 50;
+			for (int i = 0; i < 36; ++i) {
+				float t = i / kSensorFps;
+				g_film_clock_s = 14 * 3600 + 32 * 60 + 20 + static_cast<long>(t);
+				render_scene(breaker, t, pal(colorScheme_grayscale), 0.7f, hotColdMode_hot, 50.0f, 0xF800);
+				display_writeScreen(bigBuffer);
+				s.emit();
+			}
+		}
+		{
+			Seq s("cold-highlight");
+			hotColdColor = hotColdColor_blue;
+			hotColdLevel = 13;
+			for (int i = 0; i < 36; ++i) {
+				float t = i / kSensorFps;
+				g_film_clock_s = 14 * 3600 + 32 * 60 + 26 + static_cast<long>(t);
+				render_scene(window_, t, pal(colorScheme_grayscale), 0.7f, hotColdMode_cold, 13.0f, 0x05BF);
+				display_writeScreen(bigBuffer);
+				s.emit();
+			}
+		}
+		hotColdMode = hotColdMode_disabled;
 	}
 
 	write_palettes();
