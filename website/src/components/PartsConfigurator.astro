@@ -82,7 +82,7 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
     <div id="orders">
       <ul class="ssr">
         <li>V4 main board, assembled by JLCPCB ({FAB.jlc.note})</li>
-        <li>Battery floor (0.6 mm) and lid (0.4 mm): bare FR4 boards from JLCPCB</li>
+        <li>Battery floor and lid (both 0.6 mm): bare FR4 boards from JLCPCB</li>
         {PARTS.map((p) => (
           <li>{p.need ? `${p.need}× ` : ''}{p.name}: {p.d}</li>
         ))}

@@ -10,7 +10,7 @@ No soldering iron needed: every board and module arrives pre-soldered. Plug the 
 | --- | --- |
 | V4 main board, assembled *Gerbers, BOM and placement files in hardware/pcb/fab/jlcpcb* | JLCPCB |
 | Shell, 8 printed parts *MJF PA12 dyed black (or a laser-cut 3 mm black matte acrylic case plus 7 small printed parts)* | Your printer or JLC3DP; acrylic from Formulor (EU) or Ponoko (worldwide) |
-| Battery floor and lid *2 bare FR4 boards, 0.6 and 0.4 mm; Gerbers in hardware/enclosure/exports/fr4* | JLCPCB |
+| Battery floor and lid *2 bare FR4 boards, both 0.6 mm; Gerbers in hardware/enclosure/exports/fr4* | JLCPCB |
 | Teensy 4.1 with headers | DigiKey |
 | FLIR Lepton 3.5 *500-0771-01, radiometric, 57°. Or the 3.1R for 95°* | DigiKey or Mouser |
 | FLIR Lepton Breakout Board V2.0 + right-angle 2×10 female header *Teledyne FLIR 250-0577-00 (Rev R200) and Sullins PPPC102LJBN-RC (3.15 mm tails)* | DigiKey (or Mouser for the breakout) |
@@ -100,7 +100,7 @@ No soldering iron needed: every board and module arrives pre-soldered. Plug the 
 - Put a spacer against each long cradle wall.
 - Press the LiPo in between, wires at the corner nearest the gap, then out through it.
 - Fold the spare lead flat beside the cradle.
-- Lay the 0.4 mm FR4 lid on top, rounded tabs against the standoffs.
+- Lay the 0.6 mm FR4 lid on top, rounded tabs against the standoffs.
 - A 50 × 60 mm cell needs no spacers.
 
 ![Line drawing: the two battery spacers, the LiPo and the FR4 lid in orange above the cradle](../website/public/images/v4/steps/shell-10.jpg)

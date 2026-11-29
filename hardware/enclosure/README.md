@@ -56,12 +56,12 @@ It also needs the FR4 battery floor and lid below.
 
 ## Order the battery floor and lid
 
-Both builds hold the LiPo between two thin FR4 boards: a 0.6 mm floor that rests in the printed cradle and a 0.4 mm lid on top. At that thickness a printed plate would be thinner than a print service accepts. Order them from a PCB maker as bare boards with no copper, black solder mask and the thickness below. The boards have no holes, so the Gerber zips have no drill file. If the maker offers no HASL finish at 0.4 mm, pick ENIG; with no copper on the board the finish makes no difference. The usual minimum order of five covers five cameras.
+Both builds hold the LiPo between two thin 0.6 mm FR4 boards: a floor that rests in the printed cradle and a lid on top. At that thickness a printed plate would be thinner than a print service accepts, and 0.6 mm avoids JLCPCB's thin-board engineering fee on 0.4 mm. Order them from a PCB maker as bare boards with no copper, black solder mask and 0.6 mm thickness. The boards have no holes, so the Gerber zips have no drill file. The usual minimum order of five covers five cameras.
 
 | Board | Upload | Thickness |
 | --- | --- | :-: |
 | Floor | [`diy-thermocam-v4.0-battery_floor-gerbers.zip`](exports/fr4/diy-thermocam-v4.0-battery_floor-gerbers.zip) | 0.6 mm |
-| Lid | [`diy-thermocam-v4.0-battery_lid-gerbers.zip`](exports/fr4/diy-thermocam-v4.0-battery_lid-gerbers.zip) | 0.4 mm |
+| Lid | [`diy-thermocam-v4.0-battery_lid-gerbers.zip`](exports/fr4/diy-thermocam-v4.0-battery_lid-gerbers.zip) | 0.6 mm |
 
 [`exports/fr4/`](exports/fr4/) also has a DXF and a STEP of each board, for shops that cut FR4 sheet.
 
@@ -100,7 +100,7 @@ The board and battery steps are the same for the acrylic case. Orange marks the 
 | ![Step 7](renders/assembly-3d-07-capture-button.png) | ![Step 8](renders/assembly-3d-08-mid-standoffs.png) |
 | **7. Capture button.** Drop the capture button into its slot in the top wall, flange inside, so the flange slides down past the board edge. Press it: you should feel the switch click. | **8. Middle standoffs.** Screw the four 11 mm standoffs through the board into the standoffs below with the 5 mm nut driver. |
 | ![Step 9](renders/assembly-3d-09-cradle.png) | ![Step 10](renders/assembly-3d-10-battery.png) |
-| **9. Cradle and floor.** Lower the cradle over the four 11 mm standoffs until its feet stand on the board, with the wire gap in its right wall. Drop the 0.6 mm FR4 floor into the cradle; it rests on the ledge at the bottom. | **10. Battery.** Lay a battery spacer against each long wall of the cradle. Press the LiPo down between them so its wires come out at the corner nearest the gap in the right wall, and lead them straight out through the gap. Fold the spare lead flat on the board beside the cradle. Lay the 0.4 mm FR4 lid on the cradle so its four rounded tabs sit against the standoffs. A 50 × 60 mm cell goes in without the spacers. |
+| **9. Cradle and floor.** Lower the cradle over the four 11 mm standoffs until its feet stand on the board, with the wire gap in its right wall. Drop the 0.6 mm FR4 floor into the cradle; it rests on the ledge at the bottom. | **10. Battery.** Lay a battery spacer against each long wall of the cradle. Press the LiPo down between them so its wires come out at the corner nearest the gap in the right wall, and lead them straight out through the gap. Fold the spare lead flat on the board beside the cradle. Lay the 0.6 mm FR4 lid on the cradle so its four rounded tabs sit against the standoffs. A 50 × 60 mm cell goes in without the spacers. |
 | ![Step 11](renders/assembly-3d-11-display.png) | ![Step 12](renders/assembly-3d-12-front-shell.png) |
 | **11. Display.** Press the display onto its 2 × 20 header. It rests on the 11 mm standoffs. | **12. Front shell.** Fit the front shell. Its four bosses press the display onto the standoffs; tighten the M2.5 × 12 countersunk screws (`EDLW-S1-M2.5-L12`) until snug. |
 | ![Step 13](renders/assembly-3d-13-lens-cap.png) | |

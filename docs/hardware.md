@@ -115,6 +115,6 @@ The case also needs 7 small printed parts: the battery cradle, **2** battery spa
 Both builds need two bare FR4 boards from JLCPCB (add both to the same cart as the main board):
 
 - `diy-thermocam-v4.0-battery_floor-gerbers.zip` — set **PCB Thickness = 0.6 mm**, black solder mask, no assembly.
-- `diy-thermocam-v4.0-battery_lid-gerbers.zip` — set **PCB Thickness = 0.4 mm**, black solder mask, no assembly.
+- `diy-thermocam-v4.0-battery_lid-gerbers.zip` — set **PCB Thickness = 0.6 mm**, black solder mask, no assembly.
 
 The shell takes ergonomic ideas from the community [3.0b enclosure](https://github.com/helmarw/DIY-Thermocam/tree/master/Enclosure/3.0b) by helmarw.

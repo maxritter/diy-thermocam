@@ -194,7 +194,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>${esc(boardTitle)}</b><span class="d">${esc(boardDesc)}</span><span class="links"><a class="act-link" href="${boardUrl}">${budget ? 'Open JLCPCB (Economic Bottom)' : 'Open JLCPCB (pre-filled)'} ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
     });
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (0.6 mm floor + 0.4 mm lid, black mask, no assembly). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (both 0.6 mm, black mask, no assembly — avoids JLCPCB's €30 thin-board fee on 0.4 mm). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
     });
     const boardFiles = (prefix: string) =>
       budget
@@ -256,7 +256,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       ) +
       fileRow(
         `${FR4}${F}battery_lid-gerbers.zip`,
-        'Set PCB Thickness = 0.4 mm · Black mask · No assembly',
+        'Set PCB Thickness = 0.6 mm · Black mask · No assembly',
       ) +
       `</div>` +
       `</div>`;
