@@ -182,6 +182,7 @@ export const PARTS: Part[] = [
   },
   {
     id: 'adapter',
+    own: 'adapter',
     name: 'Right-angle 2×10 female header (plug-in adapter)',
     d: 'No soldering — Sullins PPPC102LJBN-RC (3.15 mm tails). Pushes onto the Breakout V2.0 male pins, and its legs plug straight into pre-soldered socket J2.',
     icon: 'header',

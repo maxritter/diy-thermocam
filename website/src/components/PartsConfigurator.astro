@@ -19,10 +19,11 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
   <form class="cfg" id="cfg" aria-label="Your build">
     <fieldset>
       <legend>I already have</legend>
-      <label class="opt opt-preset"><input type="checkbox" id="v3-preset" /><span>Upgrading from V3<small>Reuses Teensy, Lepton, Breakout, display, SD card &amp; M2.5 standoffs</small></span></label>
+      <label class="opt opt-preset"><input type="checkbox" id="v3-preset" /><span>Upgrading from V3<small>Reuses Teensy, Lepton, Breakout, RA header, display, SD &amp; M2.5 standoffs</small></span></label>
       <label class="opt"><input type="checkbox" name="own" value="teensy" /><span>Teensy 4.1</span></label>
       <label class="opt"><input type="checkbox" name="own" value="lepton" /><span>FLIR Lepton</span></label>
       <label class="opt"><input type="checkbox" name="own" value="breakout" /><span>FLIR Lepton Breakout V2.0</span></label>
+      <label class="opt"><input type="checkbox" name="own" value="adapter" /><span>Right-angle 2×10 header</span></label>
       <label class="opt"><input type="checkbox" name="own" value="display" /><span>3.2" display ER-TFTM032-3</span></label>
       <label class="opt"><input type="checkbox" name="own" value="m25standoffs" /><span>M2.5 standoffs (20 &amp; 11 mm)</span></label>
       <label class="opt"><input type="checkbox" name="own" value="lipo" /><span>3.7 V LiPo (≤ 5×50×62 mm, JST-PH)</span></label>

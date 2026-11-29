@@ -507,7 +507,11 @@ if (form && orders && totalEl && plusEl && statusEl) {
         };
         action = `<button type="button" class="mini-btn" data-csv="DigiKey">${UI_ICON.download}<span>Download CSV</span></button>`;
         const dkHost = region === 'eu' ? 'digikey.de' : 'digikey.com';
-        tip = `<div class="shop-tip">Upload this CSV in your ${dkHost} Cart (<b>Upload a File</b>) or <b>myLists</b> to add all ${g.csv.length} parts at once — no login needed.</div>`;
+        const smallOrderNote =
+          sub > 0 && sub < 25
+            ? ' <b>Small order?</b> These are standard hardware parts (2×20 2.54 mm / 8.5 mm header, DIN 125 nylon washers M2 × 0.3 mm &amp; M2.5 × 0.5 mm, 1/4"-20 hex nut) — you can also grab them locally (Reichelt, BerryBase, eBay or Amazon) to skip DigiKey shipping.'
+            : '';
+        tip = `<div class="shop-tip">Upload this CSV in your ${dkHost} Cart (<b>Upload a File</b>) or <b>myLists</b> to add all ${g.csv.length} parts at once — no login needed.${smallOrderNote}</div>`;
       } else if (name === 'Mouser' && g.csv.length > 0) {
         const lines = [
           'Manufacturer Part Number,Quantity,Customer Part Number',
@@ -592,7 +596,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
     }
   }
 
-  const V3_PARTS = ['teensy', 'lepton', 'breakout', 'display', 'm25standoffs', 'sd'];
+  const V3_PARTS = ['teensy', 'lepton', 'breakout', 'adapter', 'display', 'm25standoffs', 'sd'];
   const v3Preset = document.getElementById('v3-preset') as HTMLInputElement | null;
   const syncV3Preset = () => {
     if (!v3Preset) return;
