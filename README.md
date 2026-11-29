@@ -5,7 +5,7 @@
 <h1>DIY-Thermocam<br><sub>Build your own thermal camera</sub></h1>
 
 **A thermal camera that knows the temperature of every pixel. Every file to build it is public.**<br>
-The main board arrives pre-soldered except for one display header, or optionally solder-free. Plug in the modules, stack the shell with a screwdriver and nut driver, and flash firmware over USB-C.
+The main board arrives pre-soldered except for one 40-pin display header. Plug in the modules, stack the shell with a screwdriver and nut driver, and flash firmware over USB-C.
 
 <a href="https://github.com/maxritter/diy-thermocam/releases"><img src="https://img.shields.io/github/v/release/maxritter/diy-thermocam?sort=semver&amp;style=for-the-badge&amp;label=latest&amp;color=e8661a&amp;labelColor=30363d" alt="Latest release"></a>
 <a href="https://github.com/maxritter/diy-thermocam/releases"><img src="https://img.shields.io/github/downloads/maxritter/diy-thermocam/total?style=for-the-badge&amp;color=e8661a&amp;labelColor=30363d" alt="Downloads"></a>
@@ -28,7 +28,7 @@ The main board arrives pre-soldered except for one display header, or optionally
   </picture>
 </p>
 
-<a href="https://www.diy-thermocam.net/film/diy-thermocam-v4.mp4"><img src="website/public/images/brand/watch-the-film.svg" alt="Watch the film, 2:48" width="252" height="44"></a>
+<a href="https://www.diy-thermocam.net/film/diy-thermocam-v4.mp4"><img src="website/public/images/brand/watch-the-film.svg" alt="Watch the film, 2:49" width="252" height="44"></a>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="website/public/images/brand/readme-hero-dark.webp">

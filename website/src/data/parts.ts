@@ -35,7 +35,6 @@ export interface Part {
   own?: string;
   sensor?: '35' | '31';
   shell?: Shell[];
-  asm?: 'both' | 'bottom';
   pack?: boolean;
   need?: number;
   needLaser?: number;
@@ -183,8 +182,8 @@ export const PARTS: Part[] = [
   },
   {
     id: 'adapter',
-    name: 'Right-angle 2×10 female header',
-    d: 'Sullins PPPC102LJBN-RC (3.15 mm tails). Pushes onto Breakout V2.0; its legs plug into J2. Do not substitute shorter-tail headers.',
+    name: 'Right-angle 2×10 female header (plug-in adapter)',
+    d: 'No soldering — Sullins PPPC102LJBN-RC (3.15 mm tails). Pushes onto the Breakout V2.0 male pins, and its legs plug straight into pre-soldered socket J2.',
     icon: 'header',
     shops: [
       {
@@ -200,9 +199,8 @@ export const PARTS: Part[] = [
   },
   {
     id: 'j1header',
-    asm: 'bottom',
     name: '2×20 female display header (J1)',
-    d: 'Sullins PPTC202LFBN-RC (2.54 mm, straight, 8.5 mm height). Solder onto top side J1 for the default Economic bottom-side PCB assembly.',
+    d: 'Sullins PPTC202LFBN-RC (2.54 mm, straight, 8.5 mm height). The only part you solder — onto top side J1.',
     icon: 'header',
     shops: [
       {
@@ -336,8 +334,9 @@ export const PARTS: Part[] = [
     id: 'cable',
     own: 'cable',
     name: 'USB-C cable, 1 m',
-    d: 'Adafruit 4474, USB-A to USB-C (data + power, ≥ 1.5 A)',
+    d: 'Any USB-A or USB-C to USB-C data + power cable (≥ 1.5 A; e.g. Adafruit 4474).',
     img: '/images/parts/s-cable.jpg',
+    anyIn: ['us', 'eu'],
     shops: [
       {
         s: 'DigiKey',
@@ -561,21 +560,23 @@ export interface Fab {
   up: [string, string, string];
   /** Estimated cost for the minimum assembled board order and for the two bare FR4 boards. */
   estBoard: { usd: number; eu?: number; label: string };
-  estBoardBudget?: { usd: number; eu?: number; label: string };
   estFr4: { usd: number; eu?: number; label: string };
 }
 
 export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
   jlc: {
     name: 'JLCPCB',
-    url: 'https://cart.jlcpcb.com/quote?pcbColor=Black&typeNum=4&pcbAType=0&patchLocation=TB',
+    url: 'https://cart.jlcpcb.com/quote?pcbColor=Black&typeNum=4&pcbAType=1&patchLocation=B',
     dir: 'hardware/pcb/fab/jlcpcb/',
-    gerbers: 'panel-gerbers.zip',
+    gerbers: 'gerbers.zip',
     min: 'Assembly starts at 2 boards.',
-    note: 'Standard (two-sided) assembly. Every part comes from JLCPCB stock.',
-    up: ['Gerber step', 'Assembly: BOM', 'Assembly: CPL'],
-    estBoard: { usd: 162, eu: 150, label: '2 boards' },
-    estBoardBudget: { usd: 95, eu: 88, label: '2 boards' },
+    note: 'Economic (bottom-side) assembly: all 56 bottom parts pre-soldered; you only solder the 2×20 display header J1 (included in DigiKey below).',
+    up: [
+      'Gerber step (Single PCB)',
+      'Assembly: BOM (33 lines, J1 omitted)',
+      'Assembly: CPL (56 bottom parts)',
+    ],
+    estBoard: { usd: 95, eu: 88, label: '2 boards' },
     estFr4: { usd: 4.5, eu: 4, label: '2 × 5 boards' },
   },
   seeed: {
@@ -653,23 +654,13 @@ export interface Maker {
 
 export const MAKERS: Maker[] = [
   {
-    id: 'self',
-    kind: 'print',
-    own: true,
-    name: 'My 3D printer',
-    url: '',
-    short: 'PETG, under 100 g of filament',
-    how: 'PETG, 0.4 mm nozzle, 0.2 mm layers, 3–4 walls. The back shell needs supports from the plate.',
-    where: '',
-  },
-  {
     id: 'jlc3dp',
     kind: 'print',
     name: 'JLC3DP',
     url: 'https://jlc3dp.com/3d-printing-quote',
     short: 'MJF PA12 nylon, combined JLC cart',
     how: 'MJF PA12-HP nylon, dyed black.',
-    where: 'Combines shipping in the same JLC cart as JLCPCB.',
+    where: 'Combines shipping in the same JLC cart as JLCPCB and JLCMC.',
     order: [
       'Technology: MJF (Nylon). Material: PA12-HP Nylon (or PA12S).',
       'Surface Finish: Yes → Dyeing → Dyed Black (skip Sanding).',
@@ -681,6 +672,16 @@ export const MAKERS: Maker[] = [
       small: 7,
       basis: '$0.275 per gram, at least $1 per part, before dyeing and shipping',
     },
+  },
+  {
+    id: 'self',
+    kind: 'print',
+    own: true,
+    name: 'My 3D printer',
+    url: '',
+    short: 'PETG, under 100 g of filament',
+    how: 'PETG, 0.4 mm nozzle, 0.2 mm layers, 3–4 walls. The back shell needs supports from the plate.',
+    where: '',
   },
   {
     id: 'selflaser',

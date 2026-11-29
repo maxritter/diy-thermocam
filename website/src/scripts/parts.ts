@@ -17,8 +17,6 @@ const GH = 'https://github.com/maxritter/diy-thermocam/raw/master/';
 const TREE = 'https://github.com/maxritter/diy-thermocam/tree/master/';
 const F = 'diy-thermocam-v4.0-';
 const JLCPCB_FR4_URL = 'https://cart.jlcpcb.com/quote?pcbColor=Black';
-const JLCPCB_BUDGET_URL =
-  'https://cart.jlcpcb.com/quote?pcbColor=Black&typeNum=4&pcbAType=1&patchLocation=B';
 
 const ICON: Record<string, string> = {
   header:
@@ -92,7 +90,6 @@ if (form && orders && totalEl && plusEl && statusEl) {
     return {
       own: fd.getAll('own') as string[],
       sensor: String(fd.get('sensor')),
-      asm: (fd.get('asm') === 'both' ? 'both' : 'bottom') as 'both' | 'bottom',
       fab: 'jlc' as keyof typeof FAB,
       shell: String(fd.get('shell')) as Shell,
       pmaker: String(fd.get('pmaker')),
@@ -112,7 +109,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       ? `${path.replace(/\/$/, '').split('/').pop()}/`
       : (path.split('/').pop() ?? path);
     const href = folder ? TREE + path : GH + path;
-    return `<div class="file"><span><code>${esc(name)}</code><small>${esc(label)}: ${esc(where)}</small></span><a href="${href}">${folder ? 'Open folder' : 'Download'}</a></div>`;
+    return `<div class="file"><span><code>${esc(name)}</code><small>${esc(label)}: ${esc(where)}</small></span><a href="${href}" target="_blank" rel="noopener noreferrer">${folder ? 'Open folder' : 'Download'}</a></div>`;
   }
 
   interface CsvItem {
@@ -175,82 +172,48 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (csvItem) groups[shop].csv.push(csvItem);
     };
 
-    /* Board fab: assembled main board and bare FR4 battery boards, included in the JLCPCB subtotal
-       and overall total so the displayed build price is realistic for both assembly options. */
+    /* Board fab: Economic bottom-side assembled main board + bare 0.6 mm FR4 battery boards,
+       included in the JLCPCB subtotal and overall total. */
     const fabPrice = (item: { usd: number; eu?: number }) =>
       region === 'eu' ? (item.eu ?? Math.round(item.usd / USD_PER_EUR)) : item.usd;
-    const budget = st.asm === 'bottom';
-    const boardSpec = budget && fab.estBoardBudget ? fab.estBoardBudget : fab.estBoard;
-    const boardPrice = fabPrice(boardSpec);
+    const boardPrice = fabPrice(fab.estBoard);
     const fr4Price = fabPrice(fab.estFr4);
     total += boardPrice + fr4Price;
-    const boardEst = `<span class="p">${money(boardPrice)}<small>${esc(boardSpec.label)}</small></span>`;
+    const boardEst = `<span class="p">${money(boardPrice)}<small>${esc(fab.estBoard.label)}</small></span>`;
     const fr4Est = `<span class="p">${money(fr4Price)}<small>${esc(fab.estFr4.label)}</small></span>`;
-    const boardUrl = budget ? JLCPCB_BUDGET_URL : fab.url;
-    const boardTitle = budget
-      ? 'V4 main board, bottom-side assembled'
-      : 'V4 main board, fully assembled (solder-free)';
-    const boardDesc = budget
-      ? 'Economic (bottom-side) assembly: all 56 bottom parts pre-soldered; you only hand-solder the 2×20 display header J1 (included in DigiKey below). Assembly starts at 2 boards.'
-      : `${fab.note} ${fab.min}`;
     add(fab.name, {
       price: boardPrice,
-      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>${esc(boardTitle)}</b><span class="d">${esc(boardDesc)}</span><span class="links"><a class="act-link" href="${boardUrl}">${budget ? 'Open JLCPCB (Economic Bottom)' : 'Open JLCPCB (Standard Both Sides)'} ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>V4 main board, bottom-side assembled</b><span class="d">${esc(fab.note)} ${esc(fab.min)}</span><span class="links"><a class="act-link" href="${fab.url}" target="_blank" rel="noopener noreferrer">Open JLCPCB (pre-filled) ${UI_ICON.ext}</a></span></span><span></span>${boardEst}</div>`,
     });
     add(fab.name, {
       price: fr4Price,
-      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (both 0.6 mm, black mask, no assembly — avoids JLCPCB's €30 thin-board fee on 0.4 mm). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">Two separate bare-PCB orders (both 0.6 mm, black mask, no assembly). Required for both cases.</span><span class="links"><a class="act-link" href="${JLCPCB_FR4_URL}" target="_blank" rel="noopener noreferrer">Open JLCPCB (Black mask) ${UI_ICON.ext}</a></span></span><span></span>${fr4Est}</div>`,
     });
     const boardFiles = (prefix: string) =>
-      budget
-        ? fileRow(`${fab.dir}${prefix}gerbers.zip`, 'Gerber step (Single PCB)') +
-          fileRow(`${fab.dir}${prefix}bom-bottom.csv`, 'Assembly: BOM (33 lines, J1 omitted)') +
-          fileRow(`${fab.dir}${prefix}cpl-bottom.csv`, 'Assembly: CPL (56 bottom parts)')
-        : fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
-          fileRow(`${fab.dir}${prefix}bom.csv`, fab.up[1]) +
-          fileRow(`${fab.dir}${prefix}cpl.csv`, fab.up[2]);
+      fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
+      fileRow(`${fab.dir}${prefix}bom-bottom.csv`, fab.up[1]) +
+      fileRow(`${fab.dir}${prefix}cpl-bottom.csv`, fab.up[2]);
     const FR4 = 'hardware/enclosure/exports/fr4/';
-    const SEAT_REMARK = budget
-      ? 'Seat J2, J5 and J6 flush and square before soldering.'
-      : 'Seat J1, J2, J5 and J6 flush and square before soldering.';
-    const boardPriceHint = budget
-      ? region === 'eu'
-        ? '€80–95'
-        : '$88–102'
-      : region === 'eu'
-        ? '€145–160'
-        : '$155–170';
+    const SEAT_REMARK = 'Seat J2, J5 and J6 flush and square before soldering.';
+    const boardPriceHint = region === 'eu' ? '€80–95' : '$88–102';
     const emptyFeeHint = region === 'eu' ? '€8' : '$8';
-    const boardSpecs = budget
-      ? [
-          { k: 'Delivery Format', v: 'Single PCB', tag: 'No panel needed' },
-          { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
-          { k: 'PCB Assembly', v: 'Economic · Bottom Side · Qty 2', tag: 'Default' },
-          { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
-          { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
-          { k: 'You solder', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
-        ]
-      : [
-          { k: 'Delivery Format', v: 'Panel by Customer · 1 × 1', tag: 'Reset on upload' },
-          { k: 'Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
-          { k: 'PCB Assembly', v: 'Standard · Both Sides · Qty 2', tag: 'Not Top only' },
-          { k: 'Edge Rails / Fiducials', v: 'Added by Customer' },
-          { k: 'Confirm files', v: 'Production file + Parts placement: Yes' },
-          { k: 'Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
-        ];
-    const lineCount = budget ? '33 lines / 56 parts' : '34 lines / 57 parts';
-    const snapHint = budget
-      ? ''
-      : ', and bend the frame to snap the board free while keeping the board flat';
+    const boardSpecs = [
+      { k: '1 · Delivery Format', v: 'Single PCB' },
+      { k: '2 · Surface Finish', v: 'LeadFree HASL or ENIG', tag: 'Not OSP' },
+      { k: '3 · PCB Assembly', v: 'Economic · Bottom Side · Qty 2' },
+      { k: '4 · Confirm Files', v: 'Production file + Parts placement: Yes' },
+      { k: '5 · Product Description', v: 'Research\\Education\\DIY\\Entertainment' },
+      { k: '6 · You Solder at Home', v: '1× 2×20 socket J1 on top side', tag: 'In DigiKey list' },
+    ];
     groups[fab.name].extra =
       `<div class="files">` +
-      `<b class="h">1. Main board — upload Gerber first, then check every setting below</b>` +
+      `<b class="h">1. Main board — upload Gerber first, then set these options on JLCPCB</b>` +
       boardFiles(F) +
       specGrid(boardSpecs) +
-      `<div class="remark-bar"><span><b>Assembly remark:</b> <code>${esc(SEAT_REMARK)}</code></span><button type="button" class="mini-btn" data-copy-text="${esc(SEAT_REMARK)}">${UI_ICON.copy}<span>Copy</span></button></div>` +
+      `<div class="remark-bar"><span><b>PCB Assembly → Advanced Options → Assembly Remark (Yes):</b> <code>${esc(SEAT_REMARK)}</code></span><button type="button" class="mini-btn" data-copy-text="${esc(SEAT_REMARK)}">${UI_ICON.copy}<span>Copy</span></button></div>` +
       warnBox(
-        'Check before adding to cart:',
-        `Click <b>NEXT</b> twice to reach <b>Bill of Materials</b>, upload BOM + CPL, and click <b>Process BOM &amp; CPL</b>. Confirm <b>${lineCount}</b> match (${esc(boardPriceHint)} for 2 boards). If the cart shows ${esc(emptyFeeHint)}, zero parts are assembled. In Parts Placement, check pin 1 on <b>D1</b> (USBLC6) first against the <a href="${GH}hardware/pcb/fab/${F}assembly-bottom.pdf">bottom assembly PDF</a>${snapHint}.`,
+        'Before adding to cart:',
+        `Click <b>NEXT</b> twice to open <b>Bill of Materials</b>, upload the BOM + CPL files, and click <b>Process BOM &amp; CPL</b>. Confirm <b>33 lines / 56 parts</b> match (${esc(boardPriceHint)} for 2 boards — if the cart shows ${esc(emptyFeeHint)}, assembly is not enabled). In the 3D preview, check that the USB-C port, switches, and sockets sit straight on their pads.`,
       ) +
       `<div class="fr4-box">` +
       `<b class="h sub-flush">${UI_ICON.layers}<span>2. Add both bare FR4 battery boards to the same JLCPCB cart</span></b>` +
@@ -290,7 +253,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       add(m.name, {
         own: m.own,
         price: priceNum,
-        html: `<div class="prow">${thumb({ img })}<span><b>${esc(what)}</b><span class="d">${esc(m.how)}${m.where ? ` ${esc(m.where)}` : ''}${esc(basis)}</span>${m.url ? `<span class="links"><a class="act-link" href="${esc(m.url)}">Open ${esc(m.name)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">${price}</span></div>`,
+        html: `<div class="prow">${thumb({ img })}<span><b>${esc(what)}</b><span class="d">${esc(m.how)}${m.where ? ` ${esc(m.where)}` : ''}${esc(basis)}</span>${m.url ? `<span class="links"><a class="act-link" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(m.name)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">${price}</span></div>`,
       });
       groups[m.name].extra += f;
     };
@@ -302,7 +265,10 @@ if (form && orders && totalEl && plusEl && statusEl) {
         .map((pp) => {
           const base = `hardware/enclosure/exports/${pp.dir}/${F}${pp.file}`;
           const links = ['step', 'stl', '3mf']
-            .map((x) => `<a href="${GH}${base}.${x}">${x.toUpperCase()}</a>`)
+            .map(
+              (x) =>
+                `<a href="${GH}${base}.${x}" target="_blank" rel="noopener noreferrer">${x.toUpperCase()}</a>`,
+            )
             .join('');
           const qClass = pp.qty > 1 ? 'q multi' : 'q';
           const qText = pp.qty > 1 ? `SET QTY × ${pp.qty}` : `× ${pp.qty}`;
@@ -425,12 +391,11 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (p.own && st.own.includes(p.own)) continue;
       if (p.sensor && p.sensor !== st.sensor) continue;
       if (p.shell && !p.shell.includes(st.shell as never)) continue;
-      if (p.asm && p.asm !== st.asm) continue;
       if (p.anyIn?.includes(region)) {
         const ex = p.shops.find((s) => s[region] != null);
         add(SEPARATE_GROUP, {
           own: true,
-          html: `<div class="prow">${thumb(p)}<span><b>${esc(p.name)}</b><span class="d">${esc(p.anyD || p.d)}</span>${ex ? `<span class="links"><a href="${esc(ex.u[region])}">Example at ${esc(ex.s)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">Any shop</span></div>`,
+          html: `<div class="prow">${thumb(p)}<span><b>${esc(p.name)}</b><span class="d">${esc(p.anyD || p.d)}</span>${ex ? `<span class="links"><a href="${esc(ex.u[region])}" target="_blank" rel="noopener noreferrer">Example at ${esc(ex.s)} ${UI_ICON.ext}</a></span>` : ''}</span><span></span><span class="p">Any shop</span></div>`,
         });
         continue;
       }
@@ -450,10 +415,13 @@ if (form && orders && totalEl && plusEl && statusEl) {
           ? `<select aria-label="Shop for ${esc(p.name)}" data-part="${p.id}">${p.shops.map((s, k) => `<option value="${k}"${k === i ? ' selected' : ''}${usable(s) ? '' : ' disabled'}>${esc(s.alt || s.s)}${usable(s) ? '' : ' (not in Europe)'}</option>`).join('')}</select>`
           : '<span></span>';
       const linkLabel = o.s === 'JLCMC' ? `Open SKU ${o.mpn ?? ''}` : `Open at ${o.s}`;
-      const link = `<a href="${esc(o.u[region])}">${esc(linkLabel)} ${UI_ICON.ext}</a>`;
+      const link = `<a href="${esc(o.u[region])}" target="_blank" rel="noopener noreferrer">${esc(linkLabel)} ${UI_ICON.ext}</a>`;
       const alt = p.shops
         .filter((s, k) => k !== i && s.s !== o.s && usable(s))
-        .map((s) => `<a href="${esc(s.u[region])}">or ${esc(s.s)}</a>`)
+        .map(
+          (s) =>
+            `<a href="${esc(s.u[region])}" target="_blank" rel="noopener noreferrer">or ${esc(s.s)}</a>`,
+        )
         .join('');
       let notes = '';
       if (region === 'eu' && p.euNote) notes += `<span class="warn">${esc(p.euNote)}</span>`;
@@ -506,16 +474,28 @@ if (form && orders && totalEl && plusEl && statusEl) {
 
     let html = '';
     let shops = 0;
+    const isJlc = (n: string) => n === 'JLCPCB' || n === 'JLC3DP' || n === 'JLCMC';
     const isSeparate = (n: string) => n === 'Separate local shops' || n === 'Any local shop';
-    order.sort((a, b) => Number(isSeparate(a)) - Number(isSeparate(b)));
-    for (const name of order) {
+    const shopRank = (n: string) => {
+      if (n === 'JLCPCB') return 0;
+      if (n === 'JLC3DP') return 1;
+      if (n === 'JLCMC') return 2;
+      if (n === 'My 3D printer' || n === 'My laser cutter' || n === 'Formulor' || n === 'Ponoko')
+        return 3;
+      if (n === 'DigiKey' || n === 'Mouser') return 4;
+      if (n === 'BuyDisplay') return 5;
+      if (isSeparate(n)) return 7;
+      return 6;
+    };
+    order.sort((a, b) => shopRank(a) - shopRank(b));
+
+    const renderShop = (name: string, inBundle: boolean) => {
       const g = groups[name];
-      if (!g.rows.every((r) => r.own || r.pending)) shops++;
       const sub = g.rows.reduce((a, r) => a + (r.price || 0), 0);
       let badge = '';
       let tip = '';
       let action = '';
-      if (name === 'JLCPCB' || name === 'JLC3DP' || name === 'JLCMC') {
+      if (!inBundle && isJlc(name)) {
         badge = `<span class="badge-cart">${UI_ICON.cart}<span>Combined JLC cart</span></span>`;
       }
       if (name === 'JLCMC') {
@@ -544,20 +524,39 @@ if (form && orders && totalEl && plusEl && statusEl) {
         };
         action = `<button type="button" class="mini-btn" data-csv="Mouser">${UI_ICON.download}<span>Download CSV</span></button>`;
         const mUrl = region === 'eu' ? 'https://www.mouser.de/Bom/' : 'https://www.mouser.com/Bom/';
-        tip = `<div class="shop-tip">Upload this CSV in <a href="${mUrl}">Mouser BOM Tool</a> (free My Mouser login required).</div>`;
+        tip = `<div class="shop-tip">Upload this CSV in <a href="${mUrl}" target="_blank" rel="noopener noreferrer">Mouser BOM Tool</a> (free My Mouser login required).</div>`;
       } else if (name === 'Separate local shops') {
         tip =
-          '<div class="shop-tip">Air-freight rules block DigiKey and Mouser from shipping standalone LiPo cells to Europe, so grab the battery and microSD card locally.</div>';
+          '<div class="shop-tip">Air-freight rules block DigiKey and Mouser from shipping standalone LiPo cells to Europe, so grab the battery, microSD card and USB-C cable locally.</div>';
       } else if (name === 'Any local shop') {
         badge = '<span class="n">Not in the total</span>';
       }
-      html += `<section class="shop" aria-label="${esc(name)}"><div class="shop-h"><h3>${esc(name)}</h3><span class="n">${g.rows.length}${g.rows.length === 1 ? ' item' : ' items'}</span>${badge}<span class="shop-r">${action}${sub ? `<span class="st">${money(sub)}</span>` : ''}</span></div>${tip}${g.rows.map((r) => r.html).join('')}${g.extra || ''}</section>`;
+      return `<section class="shop" aria-label="${esc(name)}"><div class="shop-h"><h3>${esc(name)}</h3><span class="n">${g.rows.length}${g.rows.length === 1 ? ' item' : ' items'}</span>${badge}<span class="shop-r">${action}${sub ? `<span class="st">${money(sub)}</span>` : ''}</span></div>${tip}${g.rows.map((r) => r.html).join('')}${g.extra || ''}</section>`;
+    };
+
+    const jlcShops = order.filter(isJlc);
+    const otherShops = order.filter((n) => !isJlc(n));
+    if (jlcShops.length > 1) {
+      shops++;
+      const jlcSub = jlcShops.reduce(
+        (sum, n) => sum + groups[n].rows.reduce((a, r) => a + (r.price || 0), 0),
+        0,
+      );
+      html += `<div class="jlc-bundle" role="region" aria-label="JLC Combined Cart"><div class="jlc-bundle-h"><span class="jlc-bundle-t">${UI_ICON.cart}<span>JLC Combined Cart</span></span><span class="badge-cart"><span>1 checkout · 1 shipping</span></span><span class="jlc-bundle-sub">${esc(jlcShops.join(' + '))}</span><span class="st">${money(jlcSub)}</span></div>${jlcShops.map((n) => renderShop(n, true)).join('')}</div>`;
+    } else if (jlcShops.length === 1) {
+      if (!groups[jlcShops[0]].rows.every((r) => r.own || r.pending)) shops++;
+      html += renderShop(jlcShops[0], false);
+    }
+    for (const name of otherShops) {
+      const g = groups[name];
+      if (!g.rows.every((r) => r.own || r.pending)) shops++;
+      html += renderShop(name, false);
     }
     (orders as HTMLElement).innerHTML =
       html || '<div class="empty">Nothing to buy. You have every part.</div>';
     (totalEl as HTMLElement).textContent = money(total);
     (plusEl as HTMLElement).textContent =
-      `${shops} orders · includes 2-board JLCPCB minimum${unquotedShell ? ' · plus shell quote on upload' : ''}${converted ? ` · converted at €1 = $${USD_PER_EUR.toFixed(2)}` : ''}`;
+      `${shops} ${shops === 1 ? 'checkout' : 'checkouts'}${jlcShops.length > 1 ? ' (JLC combined)' : ''} · includes 2-board JLCPCB minimum${unquotedShell ? ' · plus shell quote on upload' : ''}${converted ? ` · converted at €1 = $${USD_PER_EUR.toFixed(2)}` : ''}`;
     for (const s of (orders as HTMLElement).querySelectorAll<HTMLSelectElement>(
       'select[data-part]',
     )) {

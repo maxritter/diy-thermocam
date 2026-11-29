@@ -20,9 +20,9 @@ Choose a manufacturer and upload the three files from that manufacturer's folder
 
 **Board options:** 2 layers, 89.4 × 68.4 mm, 1.6 mm FR-4, 1 oz copper, lead-free HASL or ENIG, any solder mask colour.
 
-**Assembly (two options at JLCPCB):**
-- **Default — solder 1 header (€88 / $95 for 2 boards):** Order **Economic PCBA, Bottom Side** with `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no break-off panel needed), `diy-thermocam-v4.0-bom-bottom.csv` and `diy-thermocam-v4.0-cpl-bottom.csv` (33 lines / 56 bottom parts). Then hand-solder only one 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side.
-- **Solder-free alternative (€150 / $162 for 2 boards):** Order **Standard PCBA, Both Sides** with `diy-thermocam-v4.0-panel-gerbers.zip`, `diy-thermocam-v4.0-bom.csv` and `diy-thermocam-v4.0-cpl.csv` (34 lines / 57 parts — all SMD parts + `J2`/`J5`/`J6` on the bottom, plus `J1` 2×20 display socket on top).
+**Assembly at JLCPCB (€88 / $95 for 2 boards):**
+- Order **Economic PCBA, Bottom Side** with `diy-thermocam-v4.0-gerbers.zip` (*Single PCB*, no break-off panel needed), `diy-thermocam-v4.0-bom-bottom.csv` and `diy-thermocam-v4.0-cpl-bottom.csv` (33 lines / 56 bottom parts).
+- Then hand-solder only one 2×20 display socket `J1` (`Sullins PPTC202LFBN-RC`, DigiKey `S6104-ND`) on the top side. Two-sided Standard PCBA files (`panel-gerbers.zip`, `bom.csv`, `cpl.csv`) remain in `fab/jlcpcb/` if you need full two-sided assembly for production runs.
 
 **Panel at JLCPCB.** Double-sided assembly needs a board of at least 70 × 70 mm. The JLCPCB Gerber already holds the board in a 107.4 × 86.4 mm routed frame with small break-off tabs, three tooling holes and six fiducials. The tabs stay clear of the USB-C connector, both switches and the tripod fin. **Upload `diy-thermocam-v4.0-panel-gerbers.zip` first**, because JLCPCB resets finish and panel mode when parsing a 2-layer Gerber, then set:
 

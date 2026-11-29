@@ -8,7 +8,7 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 ---
 
 <div class="parts-top not-content">
-  <p class="dlead">The main board arrives pre-soldered except for one display header — or optionally solder-free. Pick what you own and your shell to get one checklist per shop.</p>
+  <p class="dlead">The main board arrives pre-soldered except for one 40-pin display header. Pick what you own and your shell to get one checklist per shop.</p>
   <a class="btn btn-ghost btn-sm parts-guide" href="/building-instructions/">
     <Icon name="screwdriver" /><span>Build guide</span><Icon name="chevron" />
   </a>
@@ -32,16 +32,6 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
       <label class="opt"><input type="radio" name="sensor" value="31" /><span>Lepton 3.1R<small>95° wide angle</small></span></label>
     </fieldset>
     <fieldset>
-      <legend>Main board assembly</legend>
-      <label class="opt"><input type="radio" name="asm" value="bottom" checked /><span>Solder 1 header (Default)<small>JLCPCB Economic, bottom side (€88 / $95 for 2); solder J1</small></span></label>
-      <label class="opt"><input type="radio" name="asm" value="both" /><span>Solder-free (Optional)<small>JLCPCB Standard, both sides (€150 / $162 for 2); all 57 parts</small></span></label>
-    </fieldset>
-    <fieldset>
-      <legend>Electronics from</legend>
-      <label class="opt"><input type="radio" name="dist" value="digikey" checked /><span>DigiKey<small>Modules, tripod nut &amp; nylon washers</small></span></label>
-      <label class="opt"><input type="radio" name="dist" value="mouser" /><span>Mouser<small>In Europe, no Teensy or cable for private buyers</small></span></label>
-    </fieldset>
-    <fieldset>
       <legend>Shell</legend>
       <label class="opt"><input type="radio" name="shell" value="print" checked /><span>3D-printed shell<small>Sliding lens cap, captive tripod nut</small></span></label>
       <label class="opt"><input type="radio" name="shell" value="laser" /><span>Laser-cut acrylic case<small>One 3 mm sheet, plus 7 small printed pieces</small></span></label>
@@ -63,6 +53,11 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
       {printers.map((m, i) => (
         <label class="opt"><input type="radio" name="smaker" value={m.id} checked={i === 0} /><span>{m.name}<small>{m.short}</small></span></label>
       ))}
+    </fieldset>
+    <fieldset>
+      <legend>Electronics from</legend>
+      <label class="opt"><input type="radio" name="dist" value="digikey" checked /><span>DigiKey<small>Modules, tripod nut &amp; nylon washers</small></span></label>
+      <label class="opt"><input type="radio" name="dist" value="mouser" /><span>Mouser<small>In Europe, no Teensy for private buyers</small></span></label>
     </fieldset>
   </form>
 
@@ -132,6 +127,14 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
   .cur input:checked + span { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong); }
   .cur input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+  .jlc-bundle { margin-top: 18px; border: 1.5px solid var(--accent); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+  .jlc-bundle-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border-strong); }
+  .jlc-bundle-t { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: var(--text); }
+  .jlc-bundle-t svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+  .jlc-bundle-sub { font-size: 13px; color: var(--muted); }
+  .jlc-bundle-h .st { margin-left: auto; font-weight: 700; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .jlc-bundle .shop { margin-top: 0; border: 0; border-radius: 0; }
+  .jlc-bundle .shop + .shop { border-top: 1px solid var(--border-strong); }
   .shop { margin-top: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
   .shop-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 13px 16px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
   .shop-h h3 { margin: 0; font-size: 16px; color: var(--text); }
