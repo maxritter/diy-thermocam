@@ -15,31 +15,30 @@ Turn the assembled board, four modules and a printed shell into a working camera
 | FLIR Lepton 3.5 *500-0771-01, radiometric, 57°. Or the 3.1R for 95°* | DigiKey or Mouser |
 | FLIR Lepton Breakout Board V2.0 + right-angle 2×10 female header *Teledyne FLIR 250-0577-00 (Rev R200) and Sullins PPPC102LJBN-RC (3.15 mm tails)* | DigiKey (or Mouser for the breakout) |
 | 3.2" touch display *ER-TFTM032-3: 4-wire SPI, 5 V, resistive touch, pin header* | BuyDisplay |
-| LiPo, Adafruit 258 *1200 mAh, protected, 5 × 34 × 62 mm, JST-PH 2.0 mm plug. Or a 505060 2000 mAh cell (Amazon / ampul.eu): max 62 × 50.5 mm, ≤ 5.0 mm thick, built-in protection, ≥ 500 mA charge rating, JST-PH 2.0 mm plug, ≥ 50 mm lead, check `+` on J4 pin 1* | Adafruit, ampul.eu or Amazon |
-| Standoffs, screws and nuts *8 metal M2.5 standoffs, 8 countersunk M2.5 screws, nylon washers, the Lepton mount* | ettinger.de |
-| 1/4"-20 hex nut, USB-C cable, microSD card *Stainless 1/4"-20 nut (HNSS 025 20) from DigiKey; any 16–32 GB Class 10 card* | DigiKey, any shop |
-| Tools and threadlocker *PH1 Phillips screwdriver, 2 mm flat screwdriver, 4 mm nut driver, 5 mm nut driver no more than 7.5 mm across, fine tweezers; medium-strength removable threadlocker such as Loctite 243* | Any hardware store |
+| LiPo battery *Max 5.0 × 50.5 × 62 mm (5.45 mm swollen), 3.7 V, built-in PCM, ≥ 500 mA charge, JST-PH 2.0 mm plug, ≥ 50 mm lead. Reference: Adafruit 258 / PKCELL LP503562 (1200 mAh); or EREMIT 503450 (1000 mAh); or ampul.eu 505060 (2000 mAh, bare wires — add JST-PH plug)* | Adafruit, Eckstein, Gotron, EREMIT or ampul.eu |
+| Standoffs, screws and washers *M2.5 standoffs/screws/washers, M2 × 12 brass standoffs (`005.01.123`), M2 × 5 screws (`001.14.112`), M2 nylon washers (`003.03.010`)* | ettinger.de |
+| 1/4"-20 hex nut, USB-C cable, microSD card *Stainless 1/4"-20 nut (`HNSS 025 20`) from DigiKey; any 16–32 GB Class 10 card* | DigiKey, any shop |
+| Tools *PH1 Phillips screwdriver, 2 mm flat screwdriver, 5 mm nut driver no more than 7.5 mm across, fine tweezers (no threadlocker needed)* | Any hardware store |
 
 [Open the parts list](https://www.diy-thermocam.net/docs/partlist/) for prices, links and the files each fab needs.
 
-## 1. Lepton screws
+## 1. Lepton standoffs
 
-- From the display side, push four M2 × 18 screws through the Lepton holes.
-- Nylon M2 washer under each head.
-- Tape over the heads to hold them.
+- From the display side, fasten the four M2 × 12 brass standoffs (`005.01.123`) with four M2 × 5 screws (`001.14.112`).
+- Put one 0.3 mm nylon M2 washer (`003.03.010`) under each screw head and one between the board back and each standoff.
+- Keep a flat of the two right-hand standoffs parallel to the Teensy edge.
 
-![Line drawing: four M2 × 18 screws with nylon washers in orange, pushed through the board from the display side](../website/public/images/v4/steps/shell-01.jpg)
+![Line drawing: four M2 × 5 screws with nylon washers in orange, fastening the Lepton standoffs from the display side](../website/public/images/v4/steps/shell-01.jpg)
 
 ## 2. Lepton
 
-- Turn the board over. Slide three 0.3 mm nylon M2 washers (`003.03.010`) and one 12 mm sleeve onto each screw (= 12.9 mm spacing, so the right-angle header clears `J2` across tolerances).
+- Turn the board over. Place two 0.3 mm nylon M2 washers (`003.03.010`) on top of each M2 × 12 standoff (= 12.9 mm total spacing, so the right-angle header clears `J2` across tolerances).
 - Check the FLIR Breakout Board V2.0 label: it should be **Rev R200** (older Rev R120 boards had D1 reversed and cannot power up from `J2` pin 2).
 - Snap the Lepton into the FLIR Breakout Board V2.0.
 - Push the right-angle 2 × 10 female header (`PPPC102LJBN-RC`) firmly onto the breakout's header, legs pointing toward the main board (same side as the jumpers).
-- Lower the breakout onto the screws, guiding the adapter's legs into `J2`. Press beside the header, never on the Lepton.
-- Threadlocker on each screw tip, kept off the Lepton.
-- Tighten the four 1.2 mm M2 thin nuts (`002.09.012`) with the 4 mm nut driver until snug.
-- Fit the breakout before the Teensy: the nut driver needs that space.
+- Lower the breakout onto the standoffs, guiding the adapter's legs into `J2`. Press beside the header, never on the Lepton.
+- Fasten the breakout with the remaining four M2 × 5 screws (`001.14.112`) until snug — no threadlocker needed.
+- Fit the breakout before the Teensy so you have easy access to the two right-hand screws.
 
 ![Line drawing: the sleeves, the Lepton on its Breakout Board V2.0 with right-angle header and four M2 nuts in orange](../website/public/images/v4/steps/shell-02.jpg)
 

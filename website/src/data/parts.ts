@@ -81,6 +81,11 @@ export const PARTS: Part[] = [
         euNo: "Mouser doesn't sell it in Europe",
         u: mouser('DEV-16996'),
       },
+      {
+        s: 'PJRC',
+        us: 31.5,
+        u: same('https://www.pjrc.com/store/teensy41.html'),
+      },
     ],
   },
   {
@@ -172,43 +177,62 @@ export const PARTS: Part[] = [
   },
   {
     id: 'lipo',
-    name: 'LiPo, Adafruit 258, 1200 mAh',
-    d: 'Protected, 5 × 34 × 62 mm, JST-PH plug. 2.5–3.5 hours.',
+    name: '3.7 V LiPo battery (1000–2000 mAh)',
+    d: 'Reference: Adafruit 258 / LP503562 (1200 mAh). Max 5.0 × 50.5 × 62 mm (5.45 mm swollen) · PCM · JST-PH 2.0 mm · ≥ 50 mm lead · ≥ 500 mA charge. Always check + matches J4.',
     img: '/images/parts/s-lipo.jpg',
     shops: [
       {
         s: 'Adafruit',
+        alt: 'Adafruit 258 · 1200 mAh (US)',
+        n: 'LiPo, Adafruit 258, 1200 mAh',
+        d: '5 × 34 × 62 mm · JST-PH 2.0 mm (100 mm lead) · PCM · 2.5–3.5 h. Sits between both spacer bars. Max cell: 5.0 × 50.5 × 62 mm.',
         us: 9.95,
         u: same('https://www.adafruit.com/product/258'),
       },
       {
         s: 'DigiKey',
         dist: 'digikey',
+        alt: 'DigiKey · Adafruit 258, 1200 mAh (US)',
+        n: 'LiPo, Adafruit 258, 1200 mAh',
+        d: '5 × 34 × 62 mm · JST-PH 2.0 mm (100 mm lead) · PCM · 2.5–3.5 h. Sits between both spacer bars.',
         us: 9.95,
         euNo: "DigiKey doesn't ship LiPo cells in Europe",
         u: digikey('adafruit-industries-llc/258/5054544'),
       },
       {
-        s: 'ampul.eu',
-        alt: 'More runtime: 505060, 2000 mAh',
-        n: 'LiPo 505060, 2000 mAh',
-        d: 'Protected, 5.0 × 50 × 60 mm, at most 5.0 mm thick. About 4–6 hours of use. Fits the cradle without the battery spacers.',
-        warn: 'Confirm a JST-PH 2.0 mm plug, ≥ 500 mA charge rating, 50 mm lead and polarity before you order.',
-        eu: 7.29,
-        u: same('https://ampul.eu/en/li-po-batteries/4394-li-pol-battery-2000mah-37v-505060'),
+        s: 'Eckstein',
+        alt: 'Eckstein · LP503562, 1200 mAh (DE/EU)',
+        n: 'LiPo PKCELL LP503562, 1200 mAh',
+        d: '5 × 35 × 62 mm · JST-PH 2.0 mm · PCM · 2.5–3.5 h. Same cell as Adafruit 258; sits between both spacer bars. Check + at J4. Max cell: 5.0 × 50.5 × 62 mm.',
+        eu: 5.86,
+        u: same(
+          'https://eckstein-shop.de/LiPo-Akku-Lithium-Ion-Polymer-Batterie-37V-1200mAh-mit-JST-PHR-2-Stecker-LP503562',
+        ),
       },
       {
-        s: 'Amazon',
-        alt: 'Amazon: AKZYTUE 503759, 1200 mAh',
-        n: 'AKZYTUE 503759, 1200 mAh',
-        d: 'Protected, 4.7 × 37 × 60 mm, 600 mA max charge, 50 mm lead, JST-PH 2.0 mm. Omit the 34 mm spacer bars and hold snug with thin tape.',
-        warn: 'Check that the red (+) wire matches the + mark at J4 before plugging in.',
-        us: 12.99,
-        eu: 15.91,
-        u: {
-          us: 'https://www.amazon.com/AKZYTUE-1200mAh-Battery-Rechargeable-Connector/dp/B08R61MX85',
-          eu: 'https://www.amazon.de/dp/B08R61MX85',
-        },
+        s: 'Gotron',
+        alt: 'Gotron · Adafruit 258, 1200 mAh (EU)',
+        n: 'LiPo, Adafruit 258, 1200 mAh',
+        d: '5 × 34 × 62 mm · JST-PH 2.0 mm (100 mm lead) · PCM · 2.5–3.5 h. Genuine Adafruit 258; sits between both spacer bars.',
+        eu: 9.84,
+        u: same('https://www.gotron.be/lithium-ion-polymer-battery-3-7v-1200mah.html'),
+      },
+      {
+        s: 'EREMIT',
+        alt: 'EREMIT · 503450, 1000 mAh (DE/EU)',
+        n: 'LiPo EREMIT 503450, 1000 mAh',
+        d: '5 × 34 × 50 mm · JST-PH 2.0 mm · PCM · UN38.3 · 2–3 h. Sits between both spacer bars. Check + at J4.',
+        eu: 4.83,
+        u: same('https://www.eremit.de/p/eremit-3-7v-1000mah-lipo-akku-503450'),
+      },
+      {
+        s: 'ampul.eu',
+        alt: 'ampul.eu · 505060, 2000 mAh (bare wires)',
+        n: 'LiPo 505060, 2000 mAh',
+        d: '5.0 × 50 × 60 mm · PCM · 4–6 h. Omit the spacer bars. Max cell: 5.0 × 50.5 × 62 mm.',
+        warn: 'Ships with bare wires (no JST-PH plug) — crimp or solder a JST-PH 2.0 mm plug and verify + at J4.',
+        eu: 7.29,
+        u: same('https://ampul.eu/en/li-po-batteries/4394-li-pol-battery-2000mah-37v-505060'),
       },
     ],
   },
@@ -317,17 +341,38 @@ export const PARTS: Part[] = [
     ],
   },
   {
-    id: 'm2x18',
+    id: 'm2so12',
     pack: true,
     need: 4,
-    name: 'Screw M2 × 18, cheese head, slotted',
-    d: 'Holds the Lepton Breakout V2.0 · 001.14.177',
+    name: 'Hex standoff M2 × 12, female/female',
+    d: 'Brass, nickel-plated, SW 4 · mounts Breakout V2.0 (no threadlocker) · 005.01.123',
+    img: '/images/parts/s-so11.jpg',
+    shops: [
+      {
+        s: 'ettinger.de',
+        eu: 18.2,
+        u: ettinger(
+          'abstandsbolzen-messing-vernickelt-i-i-sw4x12-gewinde-m2-durchgehend',
+          '005.01.123',
+        ),
+      },
+    ],
+  },
+  {
+    id: 'm2x5',
+    pack: true,
+    need: 8,
+    name: 'Screw M2 × 5, cheese head, slotted',
+    d: 'Stainless A2, ISO 1207 · 4 display side + 4 Breakout side · 001.14.112',
     img: '/images/parts/s-m2x18.jpg',
     shops: [
       {
         s: 'ettinger.de',
-        eu: 5.15,
-        u: ettinger('zylinderkopfschraube-iso1207-m2x18-stahl-4.8-verzinkt-schlitz', '001.14.177'),
+        eu: 1.75,
+        u: ettinger(
+          'zylinderkopfschraube-iso1207-m2x5-stahl-rostfrei-a2-blank-schlitz',
+          '001.14.112',
+        ),
       },
     ],
   },
@@ -336,43 +381,13 @@ export const PARTS: Part[] = [
     pack: true,
     need: 16,
     name: 'Washer M2, nylon',
-    d: 'Black, 0.3 mm: 1 under each M2 screw head + 3 on each 12 mm sleeve · 003.03.010',
+    d: 'Ø2.2/5.0 × 0.3 mm · 1 under display head, 1 on PCB back, 2 on Breakout · 003.03.010',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
         s: 'ettinger.de',
         eu: 8.4,
         u: ettinger('unterlegscheibe-oe2-2-5-0-x-0-3-pa6.0-schwarz', '003.03.010'),
-      },
-    ],
-  },
-  {
-    id: 'sleeve',
-    pack: true,
-    need: 4,
-    name: 'Spacer sleeve 2.2 × 4.0 × 12',
-    d: 'Nylon, black · 005.81.120',
-    img: '/images/parts/s-sleeve.jpg',
-    shops: [
-      {
-        s: 'ettinger.de',
-        eu: 4.55,
-        u: ettinger('distanzhuelse-oe2-2-4-0-x-12-0-pa6.0-gv25-schwarz', '005.81.120'),
-      },
-    ],
-  },
-  {
-    id: 'm2nut',
-    pack: true,
-    need: 4,
-    name: 'Hex nut M2, thin (1.2 mm)',
-    d: 'Stainless A2, ISO 4035 · 002.09.012',
-    img: '/images/parts/s-m2nut.jpg',
-    shops: [
-      {
-        s: 'ettinger.de',
-        eu: 6.1,
-        u: ettinger('sechskantmutter-iso4035-m2-stahl-rostfrei-a2-blank', '002.09.012'),
       },
     ],
   },
@@ -453,18 +468,9 @@ export const PARTS: Part[] = [
     ],
   },
   {
-    id: 'threadlocker',
-    name: 'Threadlocker, medium strength',
-    d: 'Removable, such as Loctite 243. A drop per Lepton screw.',
-    icon: 'screw',
-    anyIn: ['us', 'eu'],
-    anyD: 'Medium, removable, such as Loctite 243 (hardware store or Amazon; DigiKey/Mouser Europe do not stock single bottles). A drop per Lepton screw.',
-    shops: [],
-  },
-  {
     id: 'nut1420',
     name: 'Hex nut 1/4"-20 UNC',
-    d: 'Stainless steel, 7/16" (11.1 mm) across flats, 5.56 mm tall · BFirst HNSS 025 20 (min. order 10)',
+    d: 'Stainless, 7/16" (11.1 mm) AF × 7/32" (5.56 mm) tall, ASME B18.2.2 · BFirst HNSS 025 20 (min. 10)',
     icon: 'nut',
     shops: [
       {
@@ -473,6 +479,12 @@ export const PARTS: Part[] = [
         us: 1.16,
         eu: 1.03,
         u: digikey('bfirst-industrial/HNSS-025-20/2619052'),
+      },
+      {
+        s: 'McMaster-Carr',
+        us: 5.5,
+        euNo: 'Ships mainly within North America',
+        u: same('https://www.mcmaster.com/products/hex-nuts/thread-size~1-4-20/'),
       },
     ],
   },
@@ -488,6 +500,9 @@ export interface Fab {
   gerbers: string;
   drawings?: boolean;
   up: [string, string, string];
+  /** Estimated USD cost for the minimum assembled board order and for the two bare FR4 boards. */
+  estBoard: { usd: number; label: string };
+  estFr4: { usd: number; label: string };
 }
 
 export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
@@ -499,6 +514,8 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     min: 'Assembly starts at 2 boards.',
     note: 'Standard (two-sided) assembly. Every part comes from JLCPCB stock.',
     up: ['Gerber step', 'Assembly: BOM', 'Assembly: CPL'],
+    estBoard: { usd: 100, label: 'est. for 2 boards' },
+    estFr4: { usd: 4, label: 'est. (5 of each)' },
   },
   seeed: {
     name: 'Seeed Fusion',
@@ -509,6 +526,8 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     note: 'Seeed buys the parts. Also upload both assembly drawings.',
     drawings: true,
     up: ['PCB files', 'Assembly: BOM', 'Assembly: placement'],
+    estBoard: { usd: 110, label: 'est. for 2 boards' },
+    estFr4: { usd: 10, label: 'est. (5 of each)' },
   },
   pcbway: {
     name: 'PCBWay',
@@ -518,6 +537,8 @@ export const FAB: Record<'jlc' | 'seeed' | 'pcbway', Fab> = {
     min: '',
     note: 'PCBWay buys the parts. Answer "no" to substitutes.',
     up: ['Gerber file', 'Assembly: BOM', 'Assembly: placement'],
+    estBoard: { usd: 115, label: 'est. for 2 boards' },
+    estFr4: { usd: 10, label: 'est. (5 of each)' },
   },
 };
 
@@ -648,6 +669,11 @@ export const MAKERS: Maker[] = [
     how: 'Acrylic GS black, opaque, 3 mm, sheet format P2 (384 × 384 mm). No minimum order. Ask Formulor to confirm the sheet measures 2.8–3.2 mm before cutting (cast 3 mm stock can range 2.3–3.7 mm).',
     where: 'Ships from Germany: €5.90 within Germany, free from €50.',
     file: 'svg',
+    est: {
+      shell: 32,
+      small: 0,
+      basis: 'P2 3 mm black GS sheet + laser cut, excl. shipping',
+    },
   },
   {
     id: 'snijlab',

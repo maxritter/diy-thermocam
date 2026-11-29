@@ -118,13 +118,17 @@ if (form && orders && totalEl && plusEl && statusEl) {
       groups[shop].rows.push(entry);
     };
 
-    /* Board fab: assembled main board and the bare FR4 battery boards, each with its files and upload step. */
-    const quote = '<span class="p">Quote<small>at checkout</small></span>';
+    /* Board fab: assembled main board and the bare FR4 battery boards, each with realistic estimates
+       shown beside the row (not added to the off-the-shelf shop parts total). */
+    const estMoney = (usd: number) =>
+      `~${money(region === 'eu' ? Math.round(usd / USD_PER_EUR) : usd)}`;
+    const boardEst = `<span class="p">${estMoney(fab.estBoard.usd)}<small>${esc(fab.estBoard.label)}</small></span>`;
+    const fr4Est = `<span class="p">${estMoney(fab.estFr4.usd)}<small>${esc(fab.estFr4.label)}</small></span>`;
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>V4 main board, assembled</b><span class="d">${esc(fab.note)} ${esc(fab.min)}</span><span class="links"><a href="${fab.url}">${esc(fab.name)}</a></span></span><span></span>${quote}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/pcb-modules.png', fit: true })}<span><b>V4 main board, assembled</b><span class="d">${esc(fab.note)} ${esc(fab.min)}</span><span class="links"><a href="${fab.url}">${esc(fab.name)}</a></span></span><span></span>${boardEst}</div>`,
     });
     add(fab.name, {
-      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">A 0.6 mm floor and a 0.4 mm lid that hold the battery, for both cases. Any PCB maker; at JLCPCB five of each cost about $2.</span></span><span></span>${quote}</div>`,
+      html: `<div class="prow">${thumb({ img: '/images/v4/fr4-battery.png', fit: true })}<span><b>Battery floor and lid, bare FR4</b><span class="d">0.6 mm floor + 0.4 mm lid, no copper, black mask. Same for both cases.</span></span><span></span>${fr4Est}</div>`,
     });
     const boardFiles = (prefix: string, drawings: string) =>
       fileRow(`${fab.dir}${prefix}${fab.gerbers}`, fab.up[0]) +
@@ -140,9 +144,11 @@ if (form && orders && totalEl && plusEl && statusEl) {
     /* JLCPCB's Gerber holds the board in a break-off frame (two-sided assembly needs 70 × 70 mm). */
     const panel = jlc
       ? [
-          'Panel by Customer, 1 × 1, no edge rails',
-          'Tooling holes: Added by Customer',
-          'Confirm production file: on',
+          'Delivery Format: Panel by Customer, 1 × 1',
+          'Edge Rails/Fiducials: Added by Customer',
+          'Confirm Production file + Confirm Parts Placement: Yes',
+          'Click NEXT twice to reach Bill of Materials, upload BOM + CPL, then click Process BOM & CPL',
+          'Product Description: Research\\Education\\DIY\\Entertainment (for customs)',
         ]
       : [];
     const SEAT_REMARK = 'Seat J1, J2, J5 and J6 flush and square before soldering.';
@@ -246,7 +252,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
         m,
         'Acrylic case, one 3 mm sheet',
         '/images/v4/laser-sheet.jpg',
-        undefined,
+        m.est?.shell,
         filesBox(
           m.own ? 'File to cut' : 'File to upload',
           fileRow(
@@ -287,8 +293,9 @@ if (form && orders && totalEl && plusEl && statusEl) {
         });
         continue;
       }
-      /* Default: the chosen distributor if it sells this part here, else the first shop that does. */
+      /* Default: the chosen distributor if it sells this part here, else the first regional shop, else any usable shop. */
       let def = p.shops.findIndex((o) => o.dist === st.dist && usable(o));
+      if (def < 0) def = p.shops.findIndex((o) => o[region] != null && usable(o));
       if (def < 0) def = p.shops.findIndex(usable);
       if (def < 0) def = 0;
       const need = st.shell === 'laser' && p.needLaser ? p.needLaser : p.need;
@@ -342,7 +349,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       const sub = g.rows.reduce((a, r) => a + (r.price || 0), 0);
       const note =
         name === 'ettinger.de'
-          ? `<span class="n">Packs of 100, net prices${region === 'us' ? ', ships from Germany' : ''}. Sign in to order.</span>`
+          ? `<span class="n">Packs of 100, net prices${region === 'us' ? ', ships from Germany' : ''}. Standard ISO/DIN parts — small quantities also fit from any fastener shop.</span>`
           : name === 'Any shop'
             ? '<span class="n">Not in the total</span>'
             : '';

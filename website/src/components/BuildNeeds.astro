@@ -34,16 +34,16 @@ const needs: Need[] = [
     ] },
   { name: '3.2" touch display', detail: 'ER-TFTM032-3, 4-wire SPI, 5 V', img: '/images/parts/s-display.jpg',
     from: [shop('display')].filter(Boolean) as Need['from'] },
-  { name: 'LiPo, Adafruit 258, 1200 mAh', detail: 'Protected, 5 × 34 × 62 mm, JST-PH', img: '/images/parts/s-lipo.jpg',
-    from: [shop('lipo'), shop('lipo', 2)].filter(Boolean) as Need['from'] },
-  { name: 'Standoffs, screws and nuts', detail: 'M2.5 standoffs and screws, M2 screws for Breakout V2.0', img: '/images/parts/s-csk.jpg',
+  { name: 'LiPo battery (1000–2000 mAh)', detail: 'Max 5.0 × 50.5 × 62 mm, PCM, JST-PH 2.0 mm, ≥ 50 mm lead', img: '/images/parts/s-lipo.jpg',
+    from: [shop('lipo'), shop('lipo', 2), shop('lipo', 5)].filter(Boolean) as Need['from'] },
+  { name: 'Standoffs, screws and washers', detail: 'M2.5 standoffs and screws, M2 × 12 brass standoffs & M2 × 5 screws for Breakout V2.0', img: '/images/parts/s-csk.jpg',
     from: [{ name: 'ettinger.de', href: 'https://www.ettinger.de/' }] },
   { name: '1/4"-20 nut, microSD and USB-C', detail: 'Stainless tripod nut at DigiKey; 16–32 GB card; data cable', img: '/images/parts/s-microsd.jpg',
     from: [shop('nut1420'), shop('cable')].filter(Boolean) as Need['from'] },
 ];
 
 const tools = [
-  { icon: 'screwdriver' as const, name: 'PH1 and 2 mm flat screwdrivers, 4 and 5 mm nut drivers (the 5 mm one at most 7.5 mm across), fine tweezers, medium-strength threadlocker' },
+  { icon: 'screwdriver' as const, name: 'PH1 and 2 mm flat screwdrivers, 5 mm nut driver (at most 7.5 mm across), fine tweezers — no threadlocker needed' },
   { icon: 'usb' as const, name: 'USB-C cable and a computer' },
 ];
 ---
