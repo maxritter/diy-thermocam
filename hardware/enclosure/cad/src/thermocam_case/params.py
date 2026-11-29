@@ -176,11 +176,12 @@ class EnclosureParams:
     # the travel (accessories.SW2_PUSHER_PCB_GAP).
     button_x: float = 84.00
     button_z: float = 18.20
-    button_plunger_bore_d: float = 6.80
+    button_plunger_bore_d: float = 7.00
     button_plunger_cap_d: float = 6.20
-    # Rest gap to the plunger tip: more than the ~0.3 mm board, plunger and print stack plus the 0.1
-    # mm a 3.2 mm acrylic top plate moves the key in, so SW2 never sits pressed
+    # Rest gap to the plunger tip: acrylic key keeps 0.45 mm; 3D shell button uses 0.85 mm so even
+    # worst-case JLC3DP +-0.30 mm PA12 + Omron +-0.20 mm cannot hold SW2 depressed
     button_rest_gap: float = 0.45
+    shell_button_rest_gap: float = 0.85
 
     # D2 charge LED (0603 on B.Cu) seen through a hole in the back wall
     back_face_led_holes: tuple[tuple[float, float], ...] = ((5.75, 66.40),)
@@ -230,7 +231,7 @@ class EnclosureParams:
     # (MJF minimum wall 1.0 mm), so they are bare FR4 boards from the PCB maker. The printed cradle
     # frame carries the floor on 1.0 mm lips and stands on its own feet around the standoffs.
     battery_floor_t: float = 0.60
-    battery_lid_gap: float = 0.05
+    battery_lid_gap: float = 0.02
     battery_lid_t: float = 0.40
     cradle_lip_t: float = 1.00
     cradle_lip_w: float = 2.00
@@ -260,8 +261,8 @@ class EnclosureParams:
             width=10.40,
             height=4.60,
             corner_radius=1.60,
-            overmold_width=14.20,
-            overmold_height=8.00,
+            overmold_width=15.00,
+            overmold_height=9.00,
             overmold_depth=2.80,
             laser_width=14.20,   # Clears a 13.8 x 7.8 USB-C plug boot right up to the J3 mouth
             laser_height=8.00,
@@ -278,7 +279,7 @@ class EnclosureParams:
             thickness_z=5.45,
             center_x=41.70,
             center_y=34.50,
-            z_start=24.00,
+            z_start=24.05,
         )
     )
 

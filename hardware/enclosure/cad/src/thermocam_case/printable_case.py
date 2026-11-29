@@ -79,7 +79,7 @@ BRAND_RINGS = ((4.5, 3.5), (2.5, 1.5), (0.5, 0.0))
 # Front-shell seam tabs: a tongue hangs into the back shell beside its wall (1.0 mm: MJF minimum
 # wall; 0.3 mm gaps: MJF +-0.3). The left tongues sit in 0.3 mm recesses in the back shell's wall,
 # which keeps them 0.6 mm off the PCB edge and J1 and locates them along Y too.
-SEAM_TAB_T, SEAM_TAB_GAP, SEAM_FOOT_H, SEAM_TONGUE_H = 1.00, 0.30, 2.00, 1.40
+SEAM_TAB_T, SEAM_TAB_GAP, SEAM_FOOT_H, SEAM_TONGUE_H = 1.00, 0.30, 2.00, 1.90
 LEFT_TAB_YS, LEFT_TAB_LEN, LEFT_TAB_RECESS = (20.0, 50.0), 12.0, 0.30
 
 # Bare FR4 boards from the PCB maker (too thin to print), shared by both enclosures
@@ -109,7 +109,7 @@ def _shell_envelope(p: EnclosureParams) -> dict[str, float]:
     oy0, oy1 = iy0 - w, iy1 + w
     z_back_outer = -p.shell_back_face_t
     z_back_seam = p.shell_split_z
-    z_front_seam = z_back_seam + 0.30  # MJF +-0.3 mm: the halves never meet before the bosses seat
+    z_front_seam = z_back_seam + 0.80  # 2x MJF +-0.30 mm + 0.20 mm margin: rims never collide before bosses seat
 
     return {
         "w": w,
@@ -266,12 +266,12 @@ def _build_back_shell(p: EnclosureParams, e: dict[str, float]) -> Solid:
         # SW2. The block ends 0.5 mm above the PCB edge; the pocket reaches 0.3 mm into the wall,
         # where the flange's back sits.
         guide_bot = PCB_TOP_EDGE_Y + 0.50
-        pocket_x, pocket_z = BUTTON_FLANGE_X + 0.50, BUTTON_FLANGE_Z + 0.50
+        pocket_x, pocket_z = BUTTON_FLANGE_X + 0.60, BUTTON_FLANGE_Z + 0.60
         pocket_back = e["iy1"] + BUTTON_FLANGE_INTO_WALL + 0.10
         z_block0 = p.button_z - pocket_z / 2.0 - 1.2
         with BuildSketch(_xz_plane(e["iy1"] + 0.40)):
             with Locations((p.button_x, 0.5 * (z_block0 + z_seam))):
-                # 1.2 mm side walls keep the block 0.9 mm off the rounded top-right inner corner
+                # 1.2 mm side walls keep walls >= 1.0 mm and >= 0.80 mm off the rounded corner
                 RectangleRounded(pocket_x + 2.4, z_seam - z_block0, 1.0)
         extrude(amount=(e["iy1"] + 0.40) - guide_bot)
         with BuildSketch(_xz_plane(pocket_back)):
@@ -463,7 +463,7 @@ def _build_front_shell(p: EnclosureParams, e: dict[str, float]) -> Solid:
         # side toward the PCB and of the pocket's recess in the wall (their back is the wall's inner
         # face), and above the seam they reach 0.1 mm into the front shell's wall.
         finger_in = p.button_plunger_cap_d / 2.0 + 0.30
-        finger_out = (BUTTON_FLANGE_X + 0.50) / 2.0 - 0.30
+        finger_out = (BUTTON_FLANGE_X + 0.60) / 2.0 - 0.30
         stop_y0 = PCB_TOP_EDGE_Y + 0.50 + 0.30
         stop_z0 = p.pcb_z_back - SW2_PUSHER_PCB_GAP + BUTTON_LIFT
         for side in (-1.0, 1.0):

@@ -4,7 +4,7 @@
 
 > **V4 is experimental and not yet tested.** No camera has been built in these enclosures yet.
 
-Two enclosures for the V4.0 board share one parametric CAD model: a **3D-printed shell** and a **laser-cut acrylic case**. Both hold the same board stack and use the same fasteners. You need a PH1 Phillips screwdriver, a 2 mm flat screwdriver, fine tweezers, and a 5 mm nut driver up to 7.5 mm wide. No threadlocker is needed.
+Two enclosures for the V4.0 board share one parametric CAD model: a **3D-printed shell** and a **laser-cut acrylic case**. Both hold the same board stack and use the same fasteners. You need a PH1 Phillips screwdriver, a 2 mm flat screwdriver, fine tweezers, and a 3/16" (4.76 mm) or 5 mm nut driver at most 7.5 mm across. No threadlocker is needed.
 
 | 3D-printed shell | Laser-cut acrylic |
 | --- | --- |
@@ -67,20 +67,20 @@ Both builds hold the LiPo between two thin FR4 boards: a 0.6 mm floor that rests
 
 ## Buy the hardware
 
-All metal standoffs and screws come in exact small quantities (~$0.60 total) via direct SKU links at **[JLCMC](https://jlcmc.com/)** (separate checkout from JLCPCB and JLC3DP). The insulating nylon washers and 1/4"-20 tripod nut come in your **[DigiKey](https://www.digikey.com/)** electronics order. No 100-packs and no threadlocker needed.
+All metal standoffs and screws come in exact small quantities (~$0.60 total) via direct SKU links at **[JLCMC](https://jlcmc.com/)** in the same JLC cart as JLCPCB and JLC3DP. The insulating nylon washers and 1/4"-20 tripod nut come in your **[DigiKey](https://www.digikey.com/)** electronics order. No 100-packs and no threadlocker needed.
 
 | Qty | Part | Standard | Order SKU | Used in |
 | :-: | --- | --- | --- | --- |
 | 4 | Hex standoff M2.5 × 20, F-F, brass, SW 4.6 | – | [JLCMC `EJLD-U3-M2.5-L20`](https://jlcmc.com/productdetail/E09/EJLD-U3-M2.5-L20) | both |
 | 4 | Hex standoff M2.5 × 11, M-F, brass, SW 4.7 (4 mm stud) | – | [JLCMC `EJLJ-U-M2.5-L11-4`](https://jlcmc.com/productdetail/E09/EJLJ-U-M2.5-L11-4) | both |
 | 4 | Countersunk screw M2.5 × 6, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L6`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L6) | shell, back |
-| 4 | Countersunk screw M2.5 × 14, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L14`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L14) | shell, front |
+| 4 | Countersunk screw M2.5 × 12, Phillips, SUS304 | ISO 7046 / GB/T 819 | [JLCMC `EDLW-S1-M2.5-L12`](https://jlcmc.com/productdetail/E01/EDLW-S1-M2.5-L12) | shell, front |
 | 4 | Pan head screw M2.5 × 8, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L8`](https://jlcmc.com/productdetail/E01/EDLU-S1-M-M2.5-L8) | acrylic, back |
 | 4 | Pan head screw M2.5 × 14, Phillips, SUS304 | GB/T 818 | [JLCMC `EDLU-S1-M-M2.5-L14`](https://jlcmc.com/productdetail/E01/EDLU-S1-M-M2.5-L14) | acrylic, front |
 | 4 | Hex standoff M2 × 12, F-F, brass, SW 3.0 | – | [JLCMC `EJLD-U3-M2-L12`](https://jlcmc.com/productdetail/E09/EJLD-U3-M2-L12) | both (Lepton) |
-| 8 | Truss head screw M2 × 5, Phillips, SUS304 (`K = 1.3 mm`) | JIS B 1111 | [JLCMC `EDLV-M2-L5`](https://jlcmc.com/productdetail/E01/EDLV-M2-L5) | both (Lepton) |
-| 4 (+8) | Washer M2.5, nylon, 2.7/6.0 × 0.5 mm | DIN 125 | [DigiKey `MFW020A`](https://www.digikey.com/en/products/detail/essentra-components/MFW020A/4105388) | both (+8 under acrylic screws) |
-| 16 | Washer M2, nylon, 2.2/5.0 × 0.3 mm | DIN 125 | [DigiKey `MFW010A`](https://www.digikey.com/en/products/detail/essentra-components/MFW010A/4105387) | both (Lepton: 4 display + 4 PCB back + 8 breakout) |
+| 8 | Small pan screw M2 × 5, Phillips, SUS304 (`D = 3.5 mm`, `K = 1.4 mm`) | GB/T 823 | [JLCMC `EDLU-S1-S-M2-L5`](https://jlcmc.com/productdetail/E01/EDLU-S1-S-M2-L5) | both (Lepton) |
+| 4 (+12) | Washer M2.5, nylon, 2.7/6.0 × 0.5 mm | DIN 125 | [DigiKey `MFW020A`](https://www.digikey.com/en/products/detail/essentra-components/MFW020A/4105388) | both (+12 for acrylic incl. thin-sheet spares) |
+| 20 | Washer M2, nylon, 2.2/5.0 × 0.3 mm | DIN 125 | [DigiKey `MFW010A`](https://www.digikey.com/en/products/detail/essentra-components/MFW010A/4105387) | both (16 used + 4 spares; snip 0.6 mm flat on 6 Breakout washers) |
 | 1 | Hex nut 1/4"-20 UNC, 7/16" (11.1 mm) AF × 5.56 mm, stainless | ASME B18.2.2 | [DigiKey `HNSS 025 20`](https://www.digikey.com/en/products/detail/bfirst-industrial/HNSS-025-20/2619052) | both (tripod) |
 
 The M2.5 nylon washers keep the rear standoffs off the button pads on the board back. The M2 nylon washers insulate the M2 hardware on both PCB sides and set the 12.9 mm spacing for the Breakout V2.0 (`250-0577-00`) and its header (`PPPC102LJBN-RC`). No threadlocker is needed. See the [main parts list](../bom/README.md) for electronics.
@@ -92,7 +92,7 @@ The board and battery steps are the same for the acrylic case. Orange marks the 
 | | |
 | --- | --- |
 | ![Step 1](renders/assembly-3d-01-lepton-screws.png) | ![Step 2](renders/assembly-3d-02-lepton.png) |
-| **1. Lepton standoffs.** From the display side, fasten the four M2 × 12 brass standoffs (`EJLD-U3-M2-L12`) with M2 × 5 screws (`EDLV-M2-L5`). Put one 0.3 mm M2 nylon washer (`MFW010A`) under each screw head and one on the board back. | **2. Lepton.** Turn the board over and place two 0.3 mm M2 nylon washers (`MFW010A`) on each M2 × 12 standoff (12.9 mm spacing). Confirm the Breakout V2.0 label says Rev R200, snap in the Lepton, and push on the right-angle header (`PPPC102LJBN-RC`). Lower its legs into `J2` and fasten with the four M2 × 5 screws (`EDLV-M2-L5`). Fit the breakout before the Teensy for screw clearance. |
+| **1. Lepton standoffs.** From the display side, fasten the four M2 × 12 brass standoffs (`EJLD-U3-M2-L12`) with M2 × 5 small pan screws (`EDLU-S1-S-M2-L5`). Put one 0.3 mm M2 nylon washer (`MFW010A`) under each screw head and one on the board back. | **2. Lepton.** Turn the board over and place two 0.3 mm M2 nylon washers (`MFW010A`) on each M2 × 12 standoff (12.9 mm spacing; snip a 0.6 mm flat off the 6 washers facing Teensy, J5 and J7 so they seat flat). Confirm Breakout V2.0 says Rev R200, snap in the Lepton, push on `PPPC102LJBN-RC`, lower into `J2`, and fasten with the four `EDLU-S1-S-M2-L5` screws before fitting Teensy. |
 | ![Step 3](renders/assembly-3d-03-teensy.png) | ![Step 4](renders/assembly-3d-04-rear-standoffs.png) |
 | **3. Teensy.** Push the Teensy 4.1 into its two back-side sockets beside the breakout, USB end toward the bottom edge. | **4. Rear standoffs.** Seat the four 20 mm standoffs in the back shell and fasten from outside with M2.5 × 6 countersunk screws. Hold each with the 5 mm nut driver (max 7.5 mm socket width). |
 | ![Step 5](renders/assembly-3d-05-back-shell-parts.png) | ![Step 6](renders/assembly-3d-06-board.png) |
@@ -102,7 +102,7 @@ The board and battery steps are the same for the acrylic case. Orange marks the 
 | ![Step 9](renders/assembly-3d-09-cradle.png) | ![Step 10](renders/assembly-3d-10-battery.png) |
 | **9. Cradle and floor.** Lower the cradle over the four 11 mm standoffs until its feet stand on the board, with the wire gap in its right wall. Drop the 0.6 mm FR4 floor into the cradle; it rests on the ledge at the bottom. | **10. Battery.** Lay a battery spacer against each long wall of the cradle. Press the LiPo down between them so its wires come out at the corner nearest the gap in the right wall, and lead them straight out through the gap. Fold the spare lead flat on the board beside the cradle. Lay the 0.4 mm FR4 lid on the cradle so its four rounded tabs sit against the standoffs. A 50 × 60 mm cell goes in without the spacers. |
 | ![Step 11](renders/assembly-3d-11-display.png) | ![Step 12](renders/assembly-3d-12-front-shell.png) |
-| **11. Display.** Press the display onto its 2 × 20 header. It rests on the 11 mm standoffs. | **12. Front shell.** Fit the front shell. Its four bosses press the display onto the standoffs; tighten the M2.5 × 14 countersunk screws until snug. |
+| **11. Display.** Press the display onto its 2 × 20 header. It rests on the 11 mm standoffs. | **12. Front shell.** Fit the front shell. Its four bosses press the display onto the standoffs; tighten the M2.5 × 12 countersunk screws (`EDLW-S1-M2.5-L12`) until snug. |
 | ![Step 13](renders/assembly-3d-13-lens-cap.png) | |
 | **13. Lens cap.** Slide the cap into its track from the top. It clicks at the open and closed positions. | |
 

@@ -46,9 +46,9 @@ from build123d import (
 
 from .accessories import (
     SW2_TIP_Y,
+    TRIPOD_HOLE_X,
+    TRIPOD_HOLE_Z,
     TRIPOD_PLUG_DZ,
-    TRIPOD_PLUG_X,
-    TRIPOD_PLUG_Z,
     build_laser_display_spacer,
     build_laser_sd_chute,
     build_laser_tripod_mount,
@@ -205,7 +205,7 @@ def _build_top_or_bottom_2d(p: EnclosureParams, b: dict[str, float], is_top: boo
             with Locations((p.usb.center_x, p.usb.center_z - z0)):
                 RectangleRounded(p.usb.laser_width, p.usb.laser_height, 1.00, mode=Mode.SUBTRACT)
             with Locations((p.laser_tripod_x, p.laser_tripod_z + TRIPOD_PLUG_DZ - z0)):
-                RectangleRounded(TRIPOD_PLUG_X + 0.2, TRIPOD_PLUG_Z + 0.2, 1.6, mode=Mode.SUBTRACT)
+                RectangleRounded(TRIPOD_HOLE_X, TRIPOD_HOLE_Z, 1.6, mode=Mode.SUBTRACT)
 
     return sk.sketch.faces()[0]
 

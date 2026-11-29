@@ -748,7 +748,8 @@ def test_capture_button_pushes_sw2_and_never_the_board(enc, laser, k, which) -> 
     else:
         button, guides = laser.plates_3d["capture_key"], [laser.plates_3d["top"]]
     rest_gap = button.bounding_box().min.Y - SW2_TIP_Y
-    assert rest_gap == pytest.approx(P.button_rest_gap, abs=1e-3)
+    expected_gap = P.shell_button_rest_gap if which == "shell" else P.button_rest_gap
+    assert rest_gap == pytest.approx(expected_gap, abs=1e-3)
     body_front = k.real["SW2_body"].bounding_box().max.Y
     full = rest_gap + (SW2_TIP_Y - body_front)  # Plunger pushed flush with the switch body
     # Everything that passes the board edge within the full stroke stays under the PCB
@@ -821,7 +822,7 @@ def test_slider_and_button_stay_engaged_when_lifted(enc, k) -> None:
     button = _move(enc.capture_button, 0, 0, button_lift)
     flange = button & _box(70.0, 100.0, SW2_TIP_Y, _shell_envelope(P)["iy1"] + 0.15, 0.0, 30.0)
     assert flange.bounding_box().max.Z <= P.pcb_z_back - 0.15
-    full = P.button_rest_gap + (SW2_TIP_Y - k.real["SW2_body"].bounding_box().max.Y)
+    full = P.shell_button_rest_gap + (SW2_TIP_Y - k.real["SW2_body"].bounding_box().max.Y)
     for i in range(int(full / 0.05) + 1):
         _assert_clear([("lifted, pressed x pcb", _move(button, 0, -0.05 * i, 0), k.pcb)])
     # The front shell's stop fingers keep MJF's 0.3 mm from the back shell's button guide
@@ -864,7 +865,7 @@ def test_battery_stack_heights(enc, k) -> None:
     lid_top = enc.battery_lid.bounding_box().max.Z
     assert lid_top == pytest.approx(z["lid_top"])
     assert lid_top <= P.display_pcb_z_back - P.display_pcb_smd_keepout_h - 0.15
-    head_top = P.pcb_z_back + P.pcb_t + 0.3 + 1.3
+    head_top = P.pcb_z_back + P.pcb_t + 0.3 + 1.4
     floor_bot = enc.battery_floor.bounding_box().min.Z
     assert floor_bot >= head_top + 0.15 and floor_bot >= P.pcb_z_back + P.pcb_t + 1.6 + 0.15
     assert enc.battery_floor.bounding_box().max.Z == pytest.approx(P.battery.z_start)

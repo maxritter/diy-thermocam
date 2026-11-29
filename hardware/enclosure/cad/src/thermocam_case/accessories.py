@@ -131,7 +131,7 @@ def build_lens_cap(p: EnclosureParams, e: dict[str, float], y_center: float) -> 
 # BUTTON_FLANGE_INTO_WALL into a recess in the top wall (the 0.45 mm rest gap leaves no room inside).
 # 10 mm wide, so the front shell's stop fingers (1.55 mm, MJF_MIN_WALL+) fit over its corners beside the Ø6.2 shaft
 BUTTON_FLANGE_X, BUTTON_FLANGE_Z = 10.00, 6.40
-BUTTON_FLANGE_T, BUTTON_FLANGE_INTO_WALL = 1.20, 0.20
+BUTTON_FLANGE_T, BUTTON_FLANGE_INTO_WALL = 1.20, 0.60
 # The pushers stop this far under the PCB's back face, so neither can land on the board edge: the
 # switch alone ends the travel (B3U-3000P: 30 N max operating force), and SW2 always fires whatever
 # its plunger, placement and board-edge tolerances (they add up to about +-0.3 mm). The front shell's
@@ -146,7 +146,7 @@ def build_capture_button_plunger(p: EnclosureParams, e: dict[str, float]) -> Sol
     Rest: flange face button_rest_gap above the SW2 tip. The flange ends SW2_PUSHER_PCB_GAP under
     the PCB, so pressed it passes under the board edge and pushes the plunger until SW2 itself stops it.
     """
-    y_flange_bot = SW2_TIP_Y + p.button_rest_gap
+    y_flange_bot = SW2_TIP_Y + p.shell_button_rest_gap
     y_flange_top = y_flange_bot + BUTTON_FLANGE_T
     assert abs(y_flange_top - (e["iy1"] + BUTTON_FLANGE_INTO_WALL)) < 1e-6, "flange back must sit in the wall recess"
     z_flange_bot = p.button_z - BUTTON_FLANGE_Z / 2.0
@@ -182,7 +182,7 @@ def build_capture_button_plunger(p: EnclosureParams, e: dict[str, float]) -> Sol
 # --- Slide-switch cap (shell) ---------------------------------------------------------------------
 
 SLIDE_FORK_TIP_X = 89.50   # 0.5 mm clear of the SW1 body (X<=89.0); grips 1.5 mm of the actuator
-SLIDE_POCKET_W = 1.90      # 1.5 mm actuator + 0.2 mm per side
+SLIDE_POCKET_W = 2.04      # 1.50 +-0.10 mm actuator + 0.27 mm/side running clearance (drives full stroke)
 SLIDER_LIFT = 0.60         # Most the cap can rise toward the display (fork keeps ~1 mm on the actuator)
 
 
@@ -432,7 +432,7 @@ def build_battery_lid(p: EnclosureParams) -> Solid:
 # so it squeezes from its free width down to the width of its end blocks.
 SPACER_CELL_W = 34.0                    # Adafruit 258, nominal
 SPACER_CELL_W_RANGE = (33.5, 36.0)      # Datasheet max 35.5; 36.0 covers other LP503562 makers
-SPACER_LEN, SPACER_H = 62.0, 5.0        # Spans the cradle; FR4 floor to 0.5 mm under the FR4 lid
+SPACER_LEN, SPACER_H = 62.0, 4.9        # Spans the cradle; FR4 floor to 0.55 mm under the FR4 lid
 SPACER_END_L, SPACER_BEAM_T = 5.0, 1.4
 SPACER_SOLID_W = 7.3                    # Across the end blocks: both beams pressed flat
 SPACER_BUMP_H, SPACER_BUMP_L, SPACER_BUMP_RAMP = 1.15, 10.0, 4.0
@@ -510,6 +510,7 @@ TRIPOD_RIB_SQUEEZE = 0.25                     # Crush ribs reach this far into t
 # so the hole's -Z edge stops the slid-in nut's corner and the +Z side keeps >= 1.0 mm wall over the
 # pocket's corner.
 TRIPOD_PLUG_X, TRIPOD_PLUG_Z, TRIPOD_PLUG_DZ = 18.00, 14.15, 0.625
+TRIPOD_HOLE_X, TRIPOD_HOLE_Z = 18.20, 14.35   # Fixed laser-plate hole (keeps >=1.0 mm MJF roof wall)
 TRIPOD_POCKET_AF = 11.50                      # Slide-in pocket of the acrylic case's mount (matches shell)
 TRIPOD_POCKET_H_CLEAR = 0.54                  # 6.10 mm pocket (+0.24 mm even at JLC3DP -0.3 mm PA12)
 TRIPOD_FLOOR_T = 1.20

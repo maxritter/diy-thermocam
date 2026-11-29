@@ -184,6 +184,8 @@ def write_boms(fab: Path, stem: str, groups: list[tuple[Row, list[Part]]]) -> No
         pcbway.append([i, refs, len(items), row["manufacturer"], row["mpn"], f"{row['name']} ({row['value_spec']})",
                        items[0]["footprint"], items[0]["mount"], f"LCSC {lcsc}: {link}"])
     write_csv(fab / "jlcpcb" / f"{stem}-bom.csv", ["Comment", "Designator", "Footprint", "LCSC Part #"], jlc)
+    jlc_bot = [r for r in jlc if r[1] != "J1"]
+    write_csv(fab / "jlcpcb" / f"{stem}-bom-bottom.csv", ["Comment", "Designator", "Footprint", "LCSC Part #"], jlc_bot)
     write_csv(fab / "seeed" / f"{stem}-bom.csv", ["Designator", "MPN / Seeed SKU", "Quantity", "Part Link"], seeed)
     write_csv(fab / "pcbway" / f"{stem}-bom.csv",
               ["Item #", "Designator", "Qty", "Manufacturer", "Mfg Part #", "Description / Value",
@@ -211,6 +213,7 @@ def write_cpls(fab: Path, stem: str, pos_csv: Path, fps: list[Part], centres: di
         raise SystemExit(f"Position file is missing: {sorted(placed - {g[0] for g in generic})}")
     header = ["Designator", "Mid X", "Mid Y", "Layer", "Rotation"]
     write_csv(fab / "jlcpcb" / f"{stem}-cpl.csv", header, jlc)
+    write_csv(fab / "jlcpcb" / f"{stem}-cpl-bottom.csv", header, [r for r in jlc if r[3] == "Bottom"])
     for vendor in ("seeed", "pcbway"):
         write_csv(fab / vendor / f"{stem}-cpl.csv", header, generic)
 
@@ -444,7 +447,7 @@ def export_board(pcb_dir: Path, fab: Path, stem: str, bom: dict[str, Row], skip_
     with tempfile.TemporaryDirectory() as tmp:
         tmpd = Path(tmp)
         single = gerber_zip(pcb, tmpd, f"{stem}-gerbers.zip")
-        for vendor in ("seeed", "pcbway"):
+        for vendor in ("jlcpcb", "seeed", "pcbway"):
             _ = shutil.copy2(single, fab / vendor / single.name)
         panel = gerber_zip(write_panel(pcb_dir, stem, tmpd / "panel"), tmpd, f"{stem}-panel-gerbers.zip")
         _ = shutil.copy2(panel, fab / "jlcpcb" / panel.name)
