@@ -6,8 +6,8 @@ export interface FirmwareReleases {
 }
 
 export const FALLBACK_RELEASES: FirmwareReleases = {
-  latest: { version: '4.0.1', tag: 'v4.0.1', url: `${SITE.releasesUrl}/tag/v4.0.1` },
-  legacy: { version: '2.5.1', tag: '2.5.1', url: `${SITE.releasesUrl}/tag/2.5.1` },
+  latest: { version: '4.0.2', tag: 'v4.0.2', url: `${SITE.releasesUrl}/tag/v4.0.2` },
+  legacy: { version: '2.5.2', tag: '2.5.2', url: `${SITE.releasesUrl}/tag/2.5.2` },
 };
 
 interface GhRelease {

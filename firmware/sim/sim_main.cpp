@@ -409,6 +409,9 @@ int main(int argc, char** argv) {
 	settingsMenu();
 	emit("04c-settings-dark.png");
 
+	hardwareMenu();
+	emit("04g-hardware-dark.png");
+
 	ui_setThemeMode(uiTheme_light);
 	drawThemeMenu();
 	emit("04d-theme-light.png");

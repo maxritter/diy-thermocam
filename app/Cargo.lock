@@ -913,7 +913,7 @@ dependencies = [
 
 [[package]]
 name = "diy-thermocam-app"
-version = "4.0.1"
+version = "4.0.2"
 dependencies = [
  "base64 0.22.1",
  "libc",
@@ -4470,7 +4470,7 @@ dependencies = [
 
 [[package]]
 name = "thermocam-core"
-version = "4.0.1"
+version = "4.0.2"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",

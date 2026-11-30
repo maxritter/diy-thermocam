@@ -42,6 +42,8 @@ struct SimRuntime {
 
 	// Telemetry / dynamic hooks
 	float sim_mcu_temp_c = 42.3f;
+	uint16_t sim_scene_emissivity = 7782u; // 0.95 in Q3.13
+	uint32_t bootloader_reboot_calls = 0;
 	std::function<void(uint32_t)> on_tick;
 
 	SimDisplayStats stats = {};
@@ -60,6 +62,8 @@ struct SimRuntime {
 		touch_script.clear();
 		for (auto& h : irq_handlers) h = nullptr;
 		sim_mcu_temp_c = 42.3f;
+		sim_scene_emissivity = 7782u;
+		bootloader_reboot_calls = 0;
 		on_tick = nullptr;
 		stats = {};
 		last_saved_bmp_name.clear();

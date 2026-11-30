@@ -25,6 +25,8 @@ void dateMenu(bool firstStart = false);
 void dayMenu(bool firstStart);
 void displayMenuHandler();
 void displayMenu();
+void emissivityMenu();
+void firmwareUpdateMenu();
 void formatStorage();
 void hourMenu(bool firstStart);
 void minuteMenu(bool firstStart);

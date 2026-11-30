@@ -522,6 +522,18 @@ void toggleDisplay()
 	lepton_startFrame();
 }
 
+/* Reboot into PJRC HalfKay bootloader mode for Studio / Teensy Loader flashing */
+void enterBootloaderMode()
+{
+	disableSPIIRQ = true;
+	lepton_endFrame();
+	enableScreenLight();
+	showFullMessage((char *)"Firmware Update Mode...");
+	Serial.send_now();
+	delay(50);
+	_reboot_Teensyduino_();
+}
+
 /* Check if the screen was pressed in the time period */
 bool screenOffCheck()
 {

@@ -30,6 +30,7 @@ void clearEEPROM();
 void disableScreenLight();
 void displayBuffer();
 void enableScreenLight();
+void enterBootloaderMode();
 boolean extButtonPressed();
 void floatToBytes(uint8_t* farray, float val);
 void getSpotTemp();

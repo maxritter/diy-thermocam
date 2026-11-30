@@ -26,6 +26,7 @@
 #include <temperature.h>
 #include <lepton.h>
 #include <save.h>
+#include <connection.h>
 #include <perf.h>
 #include <tc_thermal_core.h>
 #include <create.h>
@@ -117,9 +118,11 @@ void getTouchPos(uint16_t *x, uint16_t *y)
 	TS_Point point;
 	unsigned long tx = 0;
 	unsigned long ty = 0;
-	//Wait for touch press
-	while (!touch_touched())
+	//Wait for touch press while keeping USB Studio responsive
+	while (!touch_touched()) {
+		checkSerial();
 		delay(5);
+	}
 	//While touch pressed, iterate over readings (clamped strictly to 0..319, 0..239)
 	uint32_t t0 = millis();
 	while (touch_touched() == true && (millis() - t0) < 2000u)
@@ -222,11 +225,26 @@ void tempPointFunction(bool remove)
 		display_setBackColor(VGA_TRANSPARENT);
 		display_setFont(smallFont);
 		showTemperatures();
-		display_setFont(bigFont);
-		display_print((char *)"Select position", CENTER, 210);
+		//Crisp bottom-left < Cancel pill + prompt so user can always exit
+		display_setColor(UI_HUD_BG);
+		display_fillRoundRect(12, 206, 92, 228);
+		display_setColor(UI_HUD_ACCENT);
+		display_drawRoundRect(12, 206, 92, 228);
+		display_setBackColor(UI_HUD_BG);
+		display_setColor(UI_HUD_ACCENT);
+		display_setFont(smallFont);
+		display_print((char *)"< Cancel", 20, 211);
+		display_setColor(UI_HUD_BG);
+		display_fillRoundRect(104, 206, 308, 228);
+		display_setColor(UI_HUD_BORDER);
+		display_drawRoundRect(104, 206, 308, 228);
+		display_setColor(UI_HUD_TEXT);
+		display_print((char *)(remove ? "Tap point to remove" : "Tap image to add point"), 116, 211);
 
 		uint16_t xpos = 0, ypos = 0;
 		getTouchPos(&xpos, &ypos);
+		if (xpos <= 100 && ypos >= 198)
+			return;
 		xpos = (xpos / 2u > 159u) ? 159u : static_cast<uint16_t>(xpos / 2u);
 		ypos = (ypos / 2u > 119u) ? 119u : static_cast<uint16_t>(ypos / 2u);
 

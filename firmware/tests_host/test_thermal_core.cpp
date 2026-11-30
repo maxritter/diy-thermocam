@@ -35,6 +35,36 @@ static void test_temp_and_float_format() {
 	assert(std::strcmp(buf, "25.05") == 0);
 	format_float_2dp(buf, sizeof(buf), -0.999f);
 	assert(std::strcmp(buf, "-1.00") == 0);
+
+	// Integer colorbar label formatting (no "-0", safe rounding & extremes)
+	format_temp_int(buf, sizeof(buf), -0.4f);
+	assert(std::strcmp(buf, "0") == 0);
+	format_temp_int(buf, sizeof(buf), -0.6f);
+	assert(std::strcmp(buf, "-1") == 0);
+	format_temp_int(buf, sizeof(buf), 24.5f);
+	assert(std::strcmp(buf, "25") == 0);
+	format_temp_int(buf, sizeof(buf), 123.6f);
+	assert(std::strcmp(buf, "124") == 0);
+	format_temp_int(buf, sizeof(buf), -100.4f);
+	assert(std::strcmp(buf, "-100") == 0);
+	format_temp_int(buf, sizeof(buf), NAN);
+	assert(std::strcmp(buf, "---") == 0);
+
+	// Radiometric scene emissivity percent <-> Lepton Q3.13 round-trip & clamping
+	assert(emissivity_pct_to_q313(100) == 8192u);
+	assert(emissivity_pct_to_q313(95) == 7782u);
+	assert(emissivity_pct_to_q313(10) == 819u);
+	assert(emissivity_pct_to_q313(0) == emissivity_pct_to_q313(10));
+	assert(emissivity_pct_to_q313(150) == 8192u);
+	assert(q313_to_emissivity_pct(8192u) == 100u);
+	assert(q313_to_emissivity_pct(7782u) == 95u);
+	assert(q313_to_emissivity_pct(819u) == 10u);
+	assert(q313_to_emissivity_pct(82u) == 1u);
+	assert(q313_to_emissivity_pct(0u) == 100u);
+	assert(q313_to_emissivity_pct(65535u) == 100u);
+	for (uint8_t pct = 10; pct <= 100; ++pct) {
+		assert(q313_to_emissivity_pct(emissivity_pct_to_q313(pct)) == pct);
+	}
 }
 
 static void test_lut_and_convert_colors() {

@@ -33,6 +33,13 @@ uint16_t temp_to_raw(float temp, float slope, bool fahrenheit);
 // Fixed float formatting (fixes -1 < x < 0 dropped minus sign bug)
 void format_float_2dp(char* buf, size_t buf_size, float val);
 
+// Clamped integer temperature formatting for colorbar/labels (NaN-safe, zero overflow)
+void format_temp_int(char* buf, size_t buf_size, float val);
+
+// Radiometric emissivity percentage (10..100%) <-> FLIR Lepton Q3.13 fixed-point (819..8192)
+uint16_t emissivity_pct_to_q313(uint8_t pct);
+uint8_t q313_to_emissivity_pct(uint16_t q313);
+
 // RGB565 packing & 256-entry LUT
 inline uint16_t pack_rgb565(uint8_t r, uint8_t g, uint8_t b) {
 	return static_cast<uint16_t>((((r & 248u) | (g >> 5)) << 8) | (((g & 28u) << 3) | (b >> 3)));

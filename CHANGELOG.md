@@ -4,6 +4,20 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [4.0.2] - 2026-11-30
+
+### Added
+- **On-device Emissivity editor (`Settings › Hardware › Emiss.`):** Set FLIR Lepton radiometric scene emissivity on the camera with quick presets (`Matte 0.95`, `Skin 0.98`, `Paint 0.90`, `Metal 0.70`) and a `0.10–1.00` stepper, persisted to EEPROM and shown in System Status (`THERMAL / EMISS`).
+- **On-device Firmware Update menu (`Settings › Hardware › FW Upd.`):** Confirmed HalfKay bootloader entry from the touchscreen so cameras can be flashed from Studio or Teensy Loader without pressing the hardware Program button.
+- **`< Cancel` pill in Temperature Points placement:** Cancel spot placement directly from the touchscreen while continuing to service USB serial connections.
+
+### Changed
+- Upgraded `Settings › Hardware` to a 6-tile 3×2 grid (`Battery`, `Gain`, `Emiss.`, `Format`, `USB MTP`, `FW Upd.`).
+- Hardened video menu counter formatting with `snprintf`.
+
+### Fixed
+- Fixed colorbar tick label buffer sizing and right-alignment so 4-character temperatures (`-100` to `450`) render cleanly without clipping or negative-zero artifacts.
+
 ## [4.0.1] - 2026-11-30
 
 ### Added
@@ -48,8 +62,15 @@ Major release unifying firmware, desktop software, KiCad 10 hardware, parametric
 ## [3.0.0] - 2021-06-04
 - Initial DIY-Thermocam V3 (Teensy 4.1) firmware release ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/3.0.0)).
 
+## [2.5.2] - 2026-11-30 (V1 & V2 — Teensy 3.2 / 3.6)
+- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
+- Added on-device radiometric Emissivity editor (`Matte 0.95`, `Skin 0.98`, `Paint 0.90`, `Metal 0.70` presets + `0.10–1.00` stepper, EEPROM-persisted) and System Status emissivity readout.
+- Added confirmed on-device `FW Upd.` HalfKay bootloader entry in the new 6-tile 3×2 Hardware Settings menu.
+- Restored saved UI theme inside `display_init()` so the boot splash and POST match Light/Dark/High-Contrast immediately.
+- Added `< Cancel` pill during Temperature Point placement, touch-to-cancel + USB serial polling while waiting for SD card insert, bounded touch/button release waits, deduplicated date/time chooser, refactored live HUD helpers, and `snprintf`-safe calibration progress formatting.
+
 ## [2.5.1] - 2026-11-30 (V1 & V2 — Teensy 3.2 / 3.6)
-- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Can now be flashed directly from DIY-Thermocam Studio 4.0.1+.
+- Previous release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Can be flashed directly from DIY-Thermocam Studio 4.0.1+.
 - Ported the modern 2026 UI from Firmware 4.0 (Dark/Light/High-Contrast themes, vector Ironbow boot splash, crisp Monaco/Menlo fonts, 2-page vector tile Main Menu, Visual LUT Palette Picker, 1-tap 3×3 Overlays Grid, modern Gallery/Video choosers, and System Status screen), reclaiming >24 KB of flash on both V1 and V2.
 - Upgraded to Teensyduino 1.62.0 (GCC 15.2) and its bundled `ADC`, `Bounce`, `EEPROM`, `i2c_t3`, `Metro`, `SPI`, and `Time` libraries with pinned `sketch.yaml` profiles and zero firmware compiler warnings.
 - Added bulk sector-buffered SD card I/O (5×–20× faster `.DAT`/`.BMP` save and load), non-blocking touch/button ISRs with touch-release lockout, fused single-pass min/max scan, `memmove` combined-mode resize, pre-filter lossless `.DAT` video capture with drift-free `millis()` intervals, universal `checkSerial()` polling from every menu, and a native V1/V2 host UI simulator (`sim/`).

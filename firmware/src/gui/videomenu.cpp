@@ -221,9 +221,9 @@ void videoCaptureInterval(uint32_t* nextCaptureMs, uint32_t* framesCaptured, uin
 	if (remMs < 0) remMs = 0;
 	int32_t remSec = (remMs + 999) / 1000;
 	if (due)
-		sprintf(buffer, "Saved frame #%lu", static_cast<unsigned long>(*framesCaptured));
+		snprintf(buffer, 32, "Saved frame #%lu", static_cast<unsigned long>(*framesCaptured));
 	else
-		sprintf(buffer, "Next in %lds | %lu FR", static_cast<long>(remSec), static_cast<unsigned long>(*framesCaptured));
+		snprintf(buffer, 32, "Next in %lds | %lu FR", static_cast<long>(remSec), static_cast<unsigned long>(*framesCaptured));
 
 	int pw = static_cast<int>(strlen(buffer)) * 8 + 14;
 	int px = (320 - pw) / 2;

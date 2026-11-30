@@ -12,6 +12,7 @@
 #include <loadmenu.h>
 #include <videomenu.h>
 #include <perf.h>
+#include <tc_thermal_core.h>
 #include "sim_harness.h"
 
 #include <cstdio>
@@ -444,16 +445,16 @@ static void test_all_settings_submenus_and_bleed_through() {
 	g_sim.scheduleTap(6800u, 237, 106, 40u); // Enabled
 	g_sim.scheduleTap(7200u, 237, 209, 40u); // Save -> General
 	g_sim.scheduleTap(7600u, 83, 209, 40u);  // < Back to Settings
-	// 2) Hardware -> Battery Gauge (No) -> Lepton Gain (Low + Save) -> Format SD (No) -> USB MTP (No) -> <Back
+	// 2) Hardware (3x2 grid: Battery=(58,72), Gain=(160,72), Emiss=(262,72), Format=(58,146), USB MTP=(160,146), FW Upd=(262,146))
 	g_sim.scheduleTap(8000u, 237, 77, 40u);  // Hardware
-	g_sim.scheduleTap(8400u, 83, 77, 40u);   // Battery Gauge
+	g_sim.scheduleTap(8400u, 58,  72, 40u);  // Battery Gauge
 	g_sim.scheduleTap(8800u, 83, 209, 40u);  // No (unified y=192..226)
-	g_sim.scheduleTap(9200u, 237, 77, 40u);  // Lepton Gain
+	g_sim.scheduleTap(9200u, 160, 72, 40u);  // Lepton Gain
 	g_sim.scheduleTap(9600u, 237, 106, 40u); // Low gain (-10C..+450C)
 	g_sim.scheduleTap(10000u, 237, 209, 40u);// Save
-	g_sim.scheduleTap(10400u, 83, 149, 40u); // Format SD
+	g_sim.scheduleTap(10400u, 58, 146, 40u); // Format SD
 	g_sim.scheduleTap(10800u, 83, 209, 40u); // No
-	g_sim.scheduleTap(11200u, 237, 149, 40u);// USB MTP
+	g_sim.scheduleTap(11200u, 160, 146, 40u);// USB MTP
 	g_sim.scheduleTap(11600u, 83, 209, 40u); // No
 	g_sim.scheduleTap(12000u, 83, 209, 40u); // < Back to Settings
 	// 3) Display -> Temp Format (F + Save) -> Disp Rotation (Rotate 180 + Save) -> Screen Timeout (5 Min + Save) -> Theme (Light + <Back) -> <Back
@@ -633,6 +634,55 @@ static void test_settings_back_cancels_without_saving() {
 	check(tempFormat == tempFormat_celcius, "temp_format_back_cancels", "expected < Back to discard unsaved Temp Format toggle");
 }
 
+// 21. On-device Emissivity menu: preset tap + stepper + Save commits Q3.13; < Back cancels cleanly.
+static void test_emissivity_menu_presets_stepper_and_cancel() {
+	reset_ui_state();
+	g_sim.setWatchdog(10000u);
+	g_sim.sim_scene_emissivity = tc_core::emissivity_pct_to_q313(95u);
+
+	// Tap Metal preset (0.70, x=240..308, y=108..176 -> 274,142), then '+' twice (273,67) -> 0.72, then Save (237,209)
+	g_sim.scheduleTap(1200u, 274, 142, 40u); // Metal (0.70)
+	g_sim.scheduleTap(1600u, 273,  67, 40u); // + -> 0.71
+	g_sim.scheduleTap(2000u, 273,  67, 40u); // + -> 0.72
+	g_sim.scheduleTap(2400u, 237, 209, 40u); // Save
+	emissivityMenu();
+	check(tc_core::q313_to_emissivity_pct(g_sim.sim_scene_emissivity) == 72u,
+		"emissivity_save_commits_72",
+		"expected saved emissivity 72%, got " + std::to_string(tc_core::q313_to_emissivity_pct(g_sim.sim_scene_emissivity)));
+
+	// Re-open, tap Skin (0.98, x=88..156 -> 122,142), then < Back (83,209) -> must remain 72%!
+	g_sim.reset(1000u);
+	g_sim.setWatchdog(8000u);
+	g_sim.sim_scene_emissivity = tc_core::emissivity_pct_to_q313(72u);
+	g_sim.scheduleTap(1200u, 122, 142, 40u); // Skin (0.98)
+	g_sim.scheduleTap(1600u,  83, 209, 40u); // < Back (cancel)
+	emissivityMenu();
+	check(tc_core::q313_to_emissivity_pct(g_sim.sim_scene_emissivity) == 72u,
+		"emissivity_back_cancels",
+		"expected < Back to keep emissivity at 72%");
+}
+
+// 22. On-device Firmware Update confirmation: No cancels safely, Yes invokes HalfKay bootloader jump.
+static void test_firmware_update_menu_cancel_and_confirm() {
+	reset_ui_state();
+	g_sim.setWatchdog(8000u);
+	// Tap No (83, 209) -> must NOT reboot
+	g_sim.scheduleTap(1200u, 83, 209, 40u);
+	firmwareUpdateMenu();
+	check(g_sim.bootloader_reboot_calls == 0u,
+		"fw_update_no_cancels",
+		"expected No to cancel HalfKay jump");
+
+	// Tap Yes (237, 209) -> must invoke enterBootloaderMode() exactly once
+	g_sim.reset(1000u);
+	g_sim.setWatchdog(8000u);
+	g_sim.scheduleTap(1200u, 237, 209, 40u);
+	firmwareUpdateMenu();
+	check(g_sim.bootloader_reboot_calls == 1u,
+		"fw_update_yes_enters_bootloader",
+		"expected Yes to invoke enterBootloaderMode() once");
+}
+
 int main() {
 	run_test("gallery_menu_idle_and_back", test_gallery_menu_idle_and_back);
 	run_test("gallery_images_no_infinite_refresh_xpt2046", test_gallery_images_no_infinite_refresh_xpt2046);
@@ -654,6 +704,8 @@ int main() {
 	run_test("video_recording_interval_flow", test_video_recording_interval_flow);
 	run_test("gallery_convert_image_clean_bmp_no_hud_and_repeat", test_gallery_convert_image_clean_bmp_no_hud_and_repeat);
 	run_test("settings_back_cancels_without_saving", test_settings_back_cancels_without_saving);
+	run_test("emissivity_menu_presets_stepper_and_cancel", test_emissivity_menu_presets_stepper_and_cancel);
+	run_test("firmware_update_menu_cancel_and_confirm", test_firmware_update_menu_cancel_and_confirm);
 
 	std::printf("\nSimulator UI test summary: %d passed, %d failed\n", g_passed, g_failed);
 	return (g_failed == 0) ? 0 : 1;

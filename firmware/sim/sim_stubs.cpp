@@ -32,8 +32,8 @@ SimEEPROM EEPROM;
 SimTeensyClock Teensy3Clock;
 
 // Globals matching src/general/globalvariables.cpp
-char versionString[] = "4.0.1 (2026-11-30)";
-uint16_t fwVersion = 401;
+char versionString[] = "4.0.2 (2026-11-30)";
+uint16_t fwVersion = 402;
 
 static uint16_t s_bigA[320 * 240];
 static uint16_t s_bigB[320 * 240];
@@ -406,6 +406,18 @@ void lepton_setHighGain() {}
 void lepton_setLowGain() {}
 void lepton_startFrame() {}
 void lepton_endFrame() {}
+bool lepton_getRadParams(tc_v2::RadParams& out) {
+	out = tc_v2::RadParams{};
+	out.scene_emissivity = g_sim.sim_scene_emissivity;
+	return true;
+}
+bool lepton_setRadParams(const tc_v2::RadParams& in) {
+	g_sim.sim_scene_emissivity = in.scene_emissivity;
+	return true;
+}
+void enterBootloaderMode() {
+	g_sim.bootloader_reboot_calls++;
+}
 void setMassStorage() {}
 void initScreenOffTimer() {}
 bool formatCard() { return true; }
@@ -488,7 +500,7 @@ void changeColorScheme(byte* pos) {
 
 // Exact copy of thermal.cpp showColorBar() so simulator renders identical colorbar + tick labels
 void showColorBar() {
-	char buffer[8];
+	char buffer[12];
 	byte red, green, blue, fac;
 	byte count = 0;
 	byte height = 240 - ((240 - (colorElements / 2)) / 2);
@@ -522,20 +534,24 @@ void showColorBar() {
 		}
 	}
 
-	display_blendRect(264, yTop - 6, 31, barRows + 12, 0x08A5, 4);
+	// Backdrop + right-aligned labels inside x=258..294 (up to 4 chars like "-100" or "450")
+	display_blendRect(258, yTop - 6, 37, barRows + 12, 0x08A5, 4);
 	changeTextColor();
+
+	auto printTick = [&](float t, int y) {
+		tc_core::format_temp_int(buffer, sizeof(buffer), t);
+		int x = 293 - static_cast<int>(std::strlen(buffer)) * 8;
+		if (x < 259) x = 259;
+		display_print(buffer, x, y);
+	};
 
 	float minT = rawToTemp(minValue);
 	float maxT = rawToTemp(maxValue);
 	float step = (maxT - minT) / 3.0f;
 
-	std::snprintf(buffer, sizeof(buffer), "%d", (int)std::round(minT));
-	display_print(buffer, 267, height - 5);
+	printTick(minT, height - 5);
 	for (int i = 2; i >= 1; i--) {
-		float temp = minT + (i * step);
-		std::snprintf(buffer, sizeof(buffer), "%d", (int)std::round(temp));
-		display_print(buffer, 267, height - 5 - (i * (colorElements / 6)));
+		printTick(minT + (i * step), height - 5 - (i * (colorElements / 6)));
 	}
-	std::snprintf(buffer, sizeof(buffer), "%d", (int)std::round(maxT));
-	display_print(buffer, 267, height - 5 - (3 * (colorElements / 6)));
+	printTick(maxT, height - 5 - (3 * (colorElements / 6)));
 }

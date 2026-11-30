@@ -14,6 +14,7 @@
 #include <connection.h>
 #include <perf.h>
 #include <sdcard.h>
+#include <lepton.h>
 #include <tc_thermal_core.h>
 #include <gui.h>
 
@@ -520,7 +521,7 @@ void drawStatusScreen()
 	const bool prevWrite = display_writeToImage;
 	display_writeToImage = true;
 
-	ui_beginScreen("SYSTEM STATUS", "FW 4.0.1", true);
+	ui_beginScreen("SYSTEM STATUS", "FW 4.0.2", true);
 
 	auto drawMetricCard = [](int x, int y, int w, int h, const char* label, const char* val, uint16_t valColor) {
 		display_setColor(UI_SURFACE);
@@ -565,8 +566,11 @@ void drawStatusScreen()
 		static_cast<unsigned>(g_lepton_spi_hz / 1000000u));
 	drawMetricCard(12, 124, 142, 38, "SPI BUS", buf, UI_CYAN);
 
-	snprintf(buf, sizeof(buf), "MCU %.1fC", perf_mcu_temp_c());
-	drawMetricCard(166, 124, 142, 38, "THERMAL", buf, UI_TEXT);
+	tc_v2::RadParams rp{};
+	uint8_t ep = (checkDiagnostic(diag_lepton) && lepton_getRadParams(rp))
+		? tc_core::q313_to_emissivity_pct(rp.scene_emissivity) : 100u;
+	snprintf(buf, sizeof(buf), "MCU %.1fC e%u.%02u", perf_mcu_temp_c(), ep / 100u, ep % 100u);
+	drawMetricCard(166, 124, 142, 38, "THERMAL / EMISS", buf, UI_TEXT);
 
 	// Compact version / diagnostic line
 	display_setBackColor(UI_BG);

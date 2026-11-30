@@ -54,6 +54,35 @@ void format_float_2dp(char* buf, size_t buf_size, float val) {
 	}
 }
 
+void format_temp_int(char* buf, size_t buf_size, float val) {
+	if (!buf || buf_size == 0) return;
+	if (!std::isfinite(val)) {
+		std::snprintf(buf, buf_size, "---");
+		return;
+	}
+	if (val > 9999.0f) val = 9999.0f;
+	if (val < -999.0f) val = -999.0f;
+	long rounded = static_cast<long>(std::lround(static_cast<double>(val)));
+	std::snprintf(buf, buf_size, "%ld", rounded);
+}
+
+uint16_t emissivity_pct_to_q313(uint8_t pct) {
+	if (pct < 10u) pct = 10u;
+	if (pct > 100u) pct = 100u;
+	uint32_t q = (static_cast<uint32_t>(pct) * 8192u + 50u) / 100u;
+	if (q < 82u) q = 82u;
+	if (q > 8192u) q = 8192u;
+	return static_cast<uint16_t>(q);
+}
+
+uint8_t q313_to_emissivity_pct(uint16_t q313) {
+	if (q313 < 82u || q313 > 8192u) return 100u;
+	uint32_t pct = (static_cast<uint32_t>(q313) * 100u + 4096u) / 8192u;
+	if (pct < 1u) pct = 1u;
+	if (pct > 100u) pct = 100u;
+	return static_cast<uint8_t>(pct);
+}
+
 void build_rgb565_lut(const uint8_t* color_map, uint16_t color_elements, uint16_t lut[256]) {
 	if (!color_map || color_elements == 0) {
 		std::memset(lut, 0, 256 * sizeof(uint16_t));

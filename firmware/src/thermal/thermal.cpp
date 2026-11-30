@@ -172,7 +172,7 @@ void longTouchHandler()
 void showColorBar()
 {
 	//Help variables
-	char buffer[6];
+	char buffer[12];
 	byte red, green, blue, fac;
 	byte count = 0;
 
@@ -239,21 +239,18 @@ void showColorBar()
 	float step = (max - min) / 3.0f;
 	fac = 1;
 
-	//Draw min temp
-	sprintf(buffer, "%d", (int)round(min));
-	display_print(buffer, 267, (height * fac) - 5);
+	//Right-align clamped integer labels cleanly left of the colorbar
+	auto printBarLabel = [&](float val, int y) {
+		tc_core::format_temp_int(buffer, sizeof(buffer), val);
+		int x = 294 - static_cast<int>(strlen(buffer)) * 8;
+		if (x < 0) x = 0;
+		display_print(buffer, x, y);
+	};
 
-	//Draw temperatures after min before max
+	printBarLabel(min, (height * fac) - 5);
 	for (int i = 2; i >= 1; i--)
-	{
-		float temp = min + (i * step);
-		sprintf(buffer, "%d", (int)round(temp));
-		display_print(buffer, 267, (height * fac) - 5 - (i * (colorElements / 6)));
-	}
-
-	//Draw max temp
-	sprintf(buffer, "%d", (int)round(max));
-	display_print(buffer, 267, (height * fac) - 5 - (3 * (colorElements / 6)));
+		printBarLabel(min + (i * step), (height * fac) - 5 - (i * (colorElements / 6)));
+	printBarLabel(max, (height * fac) - 5 - (3 * (colorElements / 6)));
 }
 
 /* Change the display options */
