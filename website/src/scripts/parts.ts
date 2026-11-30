@@ -88,7 +88,6 @@ if (form && orders && totalEl && plusEl && statusEl) {
   function state() {
     const fd = new FormData(form as HTMLFormElement);
     return {
-      own: fd.getAll('own') as string[],
       sensor: String(fd.get('sensor')),
       fab: 'jlc' as keyof typeof FAB,
       shell: String(fd.get('shell')) as Shell,
@@ -387,7 +386,6 @@ if (form && orders && totalEl && plusEl && statusEl) {
 
     const SEPARATE_GROUP = region === 'eu' ? 'Separate local shops' : 'Any local shop';
     for (const p of PARTS as Part[]) {
-      if (p.own && st.own.includes(p.own)) continue;
       if (p.sensor && p.sensor !== st.sensor) continue;
       if (p.shell && !p.shell.includes(st.shell as never)) continue;
       if (p.anyIn?.includes(region)) {
@@ -511,11 +509,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
         };
         action = `<button type="button" class="mini-btn" data-csv="DigiKey">${UI_ICON.download}<span>Download CSV</span></button>`;
         const dkHost = region === 'eu' ? 'digikey.de' : 'digikey.com';
-        const smallOrderNote =
-          sub > 0 && sub < 25
-            ? ' <b>Small order?</b> These are standard hardware parts (2×20 2.54 mm / 8.5 mm header, DIN 125 nylon washers M2 × 0.3 mm &amp; M2.5 × 0.5 mm, 1/4"-20 hex nut) — you can also grab them locally (Reichelt, BerryBase, eBay or Amazon) to skip DigiKey shipping.'
-            : '';
-        tip = `<div class="shop-tip">Upload this CSV in your ${dkHost} Cart (<b>Upload a File</b>) or <b>myLists</b> to add all ${g.csv.length} parts at once — no login needed.${smallOrderNote}</div>`;
+        tip = `<div class="shop-tip">Upload this CSV in your ${dkHost} Cart (<b>Upload a File</b>) or <b>myLists</b> to add all ${g.csv.length} parts at once — no login needed.</div>`;
       } else if (name === 'Mouser' && g.csv.length > 0) {
         const lines = [
           'Manufacturer Part Number,Quantity,Customer Part Number',
@@ -600,26 +594,9 @@ if (form && orders && totalEl && plusEl && statusEl) {
     }
   }
 
-  const V3_PARTS = ['teensy', 'lepton', 'breakout', 'adapter', 'display', 'm25standoffs', 'sd'];
-  const v3Preset = document.getElementById('v3-preset') as HTMLInputElement | null;
-  const syncV3Preset = () => {
-    if (!v3Preset) return;
-    const checked = new Set(
-      [...form.querySelectorAll<HTMLInputElement>('input[name="own"]:checked')].map((i) => i.value),
-    );
-    v3Preset.checked = V3_PARTS.every((v) => checked.has(v));
-  };
-
   form.addEventListener('change', (e) => {
     statusEl.textContent = '';
     const target = e.target as HTMLInputElement;
-    if (target === v3Preset) {
-      for (const inp of form.querySelectorAll<HTMLInputElement>('input[name="own"]')) {
-        if (V3_PARTS.includes(inp.value)) inp.checked = v3Preset.checked;
-      }
-    } else if (target.name === 'own') {
-      syncV3Preset();
-    }
     if (target.name === 'dist') chosenShop = {};
     render();
   });

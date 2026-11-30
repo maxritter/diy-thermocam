@@ -9,6 +9,8 @@ Board, schematic, BOM and enclosure files are in [`hardware/`](https://github.co
 
 > **V4 is experimental.** Its board and shell are not yet tested on a real camera. A V3 can run the new firmware and Studio today.
 
+**Already have a V3?** V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install [Firmware 4.0](/docs/firmware/) on your V3 to use [Studio](/software/).
+
 ![Exploded render of DIY-Thermocam V4: front shell, display, board with modules, battery and back shell](/images/v4/exploded.jpg)
 
 ![KiCad render of the V4 board, module side, with the Teensy, Lepton and battery sockets](/images/v4/pcb-modules.png)

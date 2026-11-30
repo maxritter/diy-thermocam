@@ -32,7 +32,6 @@ export interface Part {
   id: string;
   name: string;
   d: string;
-  own?: string;
   sensor?: '35' | '31';
   shell?: Shell[];
   pack?: boolean;
@@ -67,7 +66,6 @@ export const USD_PER_EUR = 1.08;
 export const PARTS: Part[] = [
   {
     id: 'teensy',
-    own: 'teensy',
     name: 'Teensy 4.1 with headers',
     d: 'SparkFun DEV-16996, pins already soldered',
     img: '/images/parts/s-teensy.jpg',
@@ -99,7 +97,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'lepton35',
-    own: 'lepton',
     sensor: '35',
     name: 'FLIR Lepton 3.5',
     d: '500-0771-01 · radiometric, 57°',
@@ -126,7 +123,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'lepton31',
-    own: 'lepton',
     sensor: '31',
     name: 'FLIR Lepton 3.1R',
     d: '500-0758-03 · radiometric, 95°',
@@ -154,7 +150,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'breakout',
-    own: 'breakout',
     name: 'FLIR Lepton Breakout Board V2.0',
     d: 'Teledyne FLIR 250-0577-00 (Rev R200; check the label on arrival). Do not substitute a PureThermal USB board.',
     img: '/images/parts/s-breakout.jpg',
@@ -181,7 +176,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'adapter',
-    own: 'adapter',
     name: 'Right-angle 2×10 female header (plug-in adapter)',
     d: 'No soldering — Sullins PPPC102LJBN-RC (3.15 mm tails). Pushes onto the Breakout V2.0 male pins, and its legs plug straight into pre-soldered socket J2.',
     icon: 'header',
@@ -234,7 +228,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'display',
-    own: 'display',
     name: '3.2" touch display',
     d: 'ER-TFTM032-3 · pick 4-wire SPI, 5 V, resistive touch, pin header, no font chip',
     img: '/images/parts/s-display.jpg',
@@ -250,7 +243,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'lipo',
-    own: 'lipo',
     name: '3.7 V LiPo battery (1000–2000 mAh)',
     d: 'Reference: Adafruit 258 / LP503562 (1200 mAh). Built-in PCM · JST-PH 2.0 mm · ≥ 50 mm lead · ≥ 500 mA charge.',
     warn: 'Max cell size 5.0 × 50.5 × 62 mm (5.45 mm swollen) — thicker cells will not fit the cradle. Always check + matches J4.',
@@ -325,7 +317,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'sd',
-    own: 'sd',
     name: 'microSD card, 16–32 GB',
     d: 'Any 16–32 GB Class 10 / U1 microSDHC card (e.g. SanDisk Ultra or Kingston Canvas Select Plus, ~$10–18 / €10–18).',
     img: '/images/parts/s-microsd.jpg',
@@ -349,7 +340,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'cable',
-    own: 'cable',
     name: 'USB-C cable, 1 m',
     d: 'Any USB-A or USB-C to USB-C data + power cable (≥ 1.5 A; e.g. Adafruit 4474).',
     img: '/images/parts/s-cable.jpg',
@@ -378,7 +368,6 @@ export const PARTS: Part[] = [
   /* Fasteners: ettinger.de (100-packs, verified SKUs) + DigiKey small-quantity nylon washers & tripod nut. */
   {
     id: 'so20',
-    own: 'm25standoffs',
     pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 20, female/female',
@@ -398,7 +387,6 @@ export const PARTS: Part[] = [
   },
   {
     id: 'so11',
-    own: 'm25standoffs',
     pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 11, male/female',

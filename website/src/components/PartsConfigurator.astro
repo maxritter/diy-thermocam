@@ -8,28 +8,18 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
 ---
 
 <div class="parts-top not-content">
-  <p class="dlead">Pick your sensor, enclosure, and any parts you already own to get one shopping list per store.</p>
+  <p class="dlead">Pick your sensor, enclosure, and distributor to get one shopping list per store.</p>
   <a class="btn btn-ghost btn-sm parts-guide" href="/building-instructions/">
     <Icon name="screwdriver" /><span>Build guide</span><Icon name="chevron" />
   </a>
 </div>
 <V4Status compact />
+<aside class="v3-note not-content" aria-label="V3 compatibility">
+  <b>Already have a V3?</b> V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install <a href="/docs/firmware/">Firmware 4.0</a> on your V3 to use <a href="/software/">Studio</a>.
+</aside>
 
 <div class="cfg-grid not-content" id="configurator">
   <form class="cfg" id="cfg" aria-label="Your build">
-    <fieldset>
-      <legend>I already have</legend>
-      <label class="opt opt-preset"><input type="checkbox" id="v3-preset" /><span>Upgrading from V3<small>Reuses Teensy, Lepton, Breakout, RA header, display, SD &amp; M2.5 standoffs</small></span></label>
-      <label class="opt"><input type="checkbox" name="own" value="teensy" /><span>Teensy 4.1</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="lepton" /><span>FLIR Lepton</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="breakout" /><span>FLIR Lepton Breakout V2.0</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="adapter" /><span>Right-angle 2×10 header</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="display" /><span>3.2" display ER-TFTM032-3</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="m25standoffs" /><span>M2.5 standoffs (20 &amp; 11 mm)</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="lipo" /><span>3.7 V LiPo (≤ 5×50×62 mm, JST-PH)</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="sd" /><span>microSD card</span></label>
-      <label class="opt"><input type="checkbox" name="own" value="cable" /><span>USB-C cable</span></label>
-    </fieldset>
     <fieldset>
       <legend>Thermal sensor</legend>
       <label class="opt"><input type="radio" name="sensor" value="35" checked /><span>Lepton 3.5<small>57° view, the default</small></span></label>
@@ -105,6 +95,10 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
   .parts-guide { flex: none; }
   .parts-guide :global(.ic) { display: inline-flex; }
   .parts-guide :global(.ic svg) { width: 15px; height: 15px; display: block; }
+  .v3-note { margin: -10px 0 20px; padding: 11px 14px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--bg-2); font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+  .v3-note b { color: var(--text); font-weight: 600; }
+  .v3-note a { color: var(--accent); font-weight: 500; text-decoration: none; }
+  .v3-note a:hover { text-decoration: underline; }
   #orders { container-type: inline-size; }
   .cfg-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 4px; }
   .cfg { position: sticky; top: calc(var(--sl-nav-height) + 20px); max-height: calc(100vh - var(--sl-nav-height) - 40px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-2); padding: 18px; display: grid; gap: 22px; }
@@ -114,8 +108,6 @@ const lasers = MAKERS.filter((m) => m.kind === 'laser');
   .cfg legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; padding: 0; color: var(--text); }
   .opt { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius); cursor: pointer; font-size: 14px; min-height: 40px; color: var(--text); }
   .opt:hover { background: var(--surface-2); }
-  .opt-preset { border-color: var(--border); background: var(--surface); margin-bottom: 4px; }
-  .opt-preset:has(input:checked) { border-color: var(--accent); }
   .opt:has(input:checked) { background: var(--surface); border-color: var(--border-strong); }
   .opt input { margin: 2px 0 0; accent-color: var(--accent); width: 16px; height: 16px; }
   .opt small { display: block; color: var(--dim); font-size: 12.5px; margin-top: 1px; }

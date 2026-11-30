@@ -59,9 +59,9 @@ Assembled PCB, printable or laser-cut enclosure, Firmware 4.0, and desktop Studi
 | <img src="website/public/images/v4/kit.jpg" alt="All V4 parts laid out: the main board, the Lepton Breakout Board V2.0, the Teensy, the display, the battery, the printed shell and its screws" width="260"> | <img src="website/public/images/v4/steps/shell-11.jpg" alt="Build step 11: the display goes onto the board" width="260"> | <img src="website/public/images/studio/studio-live.png" alt="Studio's live view of the camera" width="260"> |
 | The [parts list](https://www.diy-thermocam.net/docs/partlist/) builds one checklist per shop, with a combined JLC cart and a 1-click DigiKey CSV. | Solder one display header, plug in the modules, and close the case: the [build guide](docs/building-instructions.md). | Studio also installs the firmware over USB-C: **Camera › Update firmware…** |
 
-Use your own 3D printer or laser cutter, or order the enclosure from the included files. Note that the laser-cut acrylic case still needs 7 small 3D-printed internal parts. Upgrading from V3? Use the **Upgrading from V3** toggle on the parts list to reuse your Teensy 4.1, Lepton, Breakout V2.0, right-angle header, display, SD card, and M2.5 standoffs.
+Use your own 3D printer or laser cutter, or order the enclosure from the included files. Note that the laser-cut acrylic case still needs 7 small 3D-printed internal parts.
 
-Firmware 4.0.0 runs on V3 and V4 cameras (Teensy 4.1). V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.0](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.0). On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
+**Already have a V3?** V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install [Firmware 4.0](docs/firmware.md) on your V3 to use Studio. V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.0](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.0). On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
 
 ## Reference
 
