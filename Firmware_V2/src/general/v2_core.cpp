@@ -279,4 +279,139 @@ void format_temp_int(char* out, size_t outSize, float val) {
 	snprintf(out, outSize, "%ld", static_cast<long>(rounded));
 }
 
+void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
+	uint16_t mn = 65535u;
+	uint16_t mx = 0u;
+	uint16_t mnPos = 0u;
+	uint16_t mxPos = 0u;
+	if (buf && count > 0u) {
+		for (size_t i = 0; i < count; ++i) {
+			uint16_t v = buf[i];
+			if (v < mn) {
+				mn = v;
+				mnPos = static_cast<uint16_t>(i);
+			}
+			if (v > mx) {
+				mx = v;
+				mxPos = static_cast<uint16_t>(i);
+			}
+		}
+	}
+	out.min_val = mn;
+	out.max_val = mx;
+	out.min_pos = mnPos;
+	out.max_pos = mxPos;
+}
+
+uint16_t blend_rgb565(uint16_t bg, uint16_t fg, uint8_t alpha_num_of_8) {
+	uint32_t a = (alpha_num_of_8 > 8u) ? 8u : alpha_num_of_8;
+	uint32_t inv = 8u - a;
+	uint32_t sr = (fg >> 11) & 0x1Fu;
+	uint32_t sg = (fg >> 5) & 0x3Fu;
+	uint32_t sb = fg & 0x1Fu;
+	uint32_t r = (sr * a + ((bg >> 11) & 0x1Fu) * inv) >> 3;
+	uint32_t g = (sg * a + ((bg >> 5) & 0x3Fu) * inv) >> 3;
+	uint32_t b = (sb * a + (bg & 0x1Fu) * inv) >> 3;
+	return static_cast<uint16_t>((r << 11) | (g << 5) | b);
+}
+
+void resize_and_center_u16(uint16_t* buf, int w, int h, float factor, uint16_t fill_pixel) {
+	if (!buf || w <= 0 || h <= 0) return;
+	if (!isfinite(factor) || factor <= 0.0f) return;
+	if (factor >= 1.0f) return;
+
+	int newW = static_cast<int>(lroundf(factor * static_cast<float>(w)));
+	int newH = static_cast<int>(lroundf(factor * static_cast<float>(h)));
+	if (newW <= 0 || newH <= 0 || (newW >= w && newH >= h)) return;
+	if (newW > w) newW = w;
+	if (newH > h) newH = h;
+
+	// Step 1: Nearest-neighbor downscale into top-left [0..newW) x [0..newH)
+	// Safe in-place because x2 >= j and y2 >= i always holds when newW <= w and newH <= h.
+	int x_ratio = ((w << 16) / newW) + 1;
+	int y_ratio = ((h << 16) / newH) + 1;
+	for (int i = 0; i < newH; ++i) {
+		int y2 = (i * y_ratio) >> 16;
+		if (y2 >= h) y2 = h - 1;
+		const uint16_t* srcRow = &buf[y2 * w];
+		uint16_t* dstRow = &buf[i * w];
+		for (int j = 0; j < newW; ++j) {
+			int x2 = (j * x_ratio) >> 16;
+			if (x2 >= w) x2 = w - 1;
+			dstRow[j] = srcRow[x2];
+		}
+	}
+
+	// Step 2: Center vertically (bottom-up row copy) and horizontally in O(W*H)
+	int rightMove = static_cast<int>(lroundf(static_cast<float>(w - newW) * 0.5f));
+	int downMove = static_cast<int>(lroundf(static_cast<float>(h - newH) * 0.5f));
+	if (rightMove < 0) rightMove = 0;
+	if (rightMove + newW > w) rightMove = w - newW;
+	if (downMove < 0) downMove = 0;
+	if (downMove + newH > h) downMove = h - newH;
+
+	// Fill bottom rows below downMove + newH
+	for (int y = downMove + newH; y < h; ++y) {
+		uint16_t* row = &buf[y * w];
+		for (int x = 0; x < w; ++x) row[x] = fill_pixel;
+	}
+
+	// Copy scaled rows from bottom to top into their centered vertical/horizontal position
+	for (int i = newH - 1; i >= 0; --i) {
+		uint16_t* srcRow = &buf[i * w];
+		uint16_t* dstRow = &buf[(i + downMove) * w];
+		memmove(dstRow + rightMove, srcRow, static_cast<size_t>(newW) * sizeof(uint16_t));
+		for (int x = 0; x < rightMove; ++x) dstRow[x] = fill_pixel;
+		for (int x = rightMove + newW; x < w; ++x) dstRow[x] = fill_pixel;
+	}
+
+	// Fill top rows above downMove
+	for (int y = 0; y < downMove; ++y) {
+		uint16_t* row = &buf[y * w];
+		for (int x = 0; x < w; ++x) row[x] = fill_pixel;
+	}
+}
+
+void bmp_expand_row_160_to_640(const uint16_t* src_row_160, uint8_t* dst_1280) {
+	if (!src_row_160 || !dst_1280) return;
+	for (int x = 0; x < 160; ++x) {
+		uint16_t px = src_row_160[x];
+		uint8_t lo = static_cast<uint8_t>(px & 0xFFu);
+		uint8_t hi = static_cast<uint8_t>(px >> 8);
+		uint8_t* out = dst_1280 + (x * 8);
+		out[0] = lo; out[1] = hi;
+		out[2] = lo; out[3] = hi;
+		out[4] = lo; out[5] = hi;
+		out[6] = lo; out[7] = hi;
+	}
+}
+
+void bmp_expand_row_320_to_640(const uint16_t* src_row_320, uint8_t* dst_1280) {
+	if (!src_row_320 || !dst_1280) return;
+	for (int x = 0; x < 320; ++x) {
+		uint16_t px = src_row_320[x];
+		uint8_t lo = static_cast<uint8_t>(px & 0xFFu);
+		uint8_t hi = static_cast<uint8_t>(px >> 8);
+		uint8_t* out = dst_1280 + (x * 4);
+		out[0] = lo; out[1] = hi;
+		out[2] = lo; out[3] = hi;
+	}
+}
+
+void pack_be16_row(const uint16_t* src, uint8_t* dst, size_t count) {
+	if (!src || !dst) return;
+	for (size_t i = 0; i < count; ++i) {
+		uint16_t v = src[i];
+		dst[i * 2] = static_cast<uint8_t>(v >> 8);
+		dst[i * 2 + 1] = static_cast<uint8_t>(v & 0xFFu);
+	}
+}
+
+void unpack_be16_row(const uint8_t* src, uint16_t* dst, size_t count) {
+	if (!src || !dst) return;
+	for (size_t i = 0; i < count; ++i) {
+		dst[i] = static_cast<uint16_t>((static_cast<uint16_t>(src[i * 2]) << 8) | src[i * 2 + 1]);
+	}
+}
+
 }  // namespace v2_core

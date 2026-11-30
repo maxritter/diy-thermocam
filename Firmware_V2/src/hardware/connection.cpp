@@ -21,7 +21,7 @@
 #include <hardware.h>
 #include <camera.h>
 #include <gui.h>
-#include <Time.h>
+#include <TimeLib.h>
 #include <EEPROM.h>
 #include <thermal.h>
 #include <display.h>
@@ -1071,16 +1071,17 @@ bool touchHandler()
 
 
 /* Check for serial connection */
-void checkSerial() {
+bool checkSerial() {
 	if (Serial.available() <= 0)
-		return;
+		return false;
 
 	//Protocol v2 magic "TC2\0" (0x54 0x43 0x32 0x00) for DIY-Thermocam Studio
 	if (Serial.peek() == 'T') {
 		if (checkSerialV2Magic()) {
 			serialConnectV2(false);
+			return true;
 		}
-		return;
+		return false;
 	}
 
 	//Legacy Protocol v1 start command (0x64)
@@ -1088,7 +1089,9 @@ void checkSerial() {
 		serialMode = true;
 		serialConnect();
 		serialMode = false;
+		return true;
 	}
+	return false;
 }
 
 /* Check for updater requests */

@@ -23,7 +23,7 @@
 #include <gui.h>
 #include <EEPROM.h>
 #include <display.h>
-#include <Time.h>
+#include <TimeLib.h>
 #include <touchscreen.h>
 #include <i2c_t3.h>
 #include <calibration.h>
@@ -32,6 +32,7 @@
 #include <lepton.h>
 #include <mlx90614.h>
 #include <firststart.h>
+#include <connection.h>
 #include <v2_core.h>
 #include <hardware.h>
 
@@ -254,6 +255,12 @@ void checkFWUpgrade()
 				}
 			}
 
+			//Initialize 2026 UI theme to Dark default when upgrading from FW < 2.51
+			if (eepromVersion < 251)
+			{
+				EEPROM.write(eeprom_uiTheme, uiTheme_dark);
+			}
+
 			//Show upgrade completed message
 			showFullMessage((char*) "Update completed, restart device");
 			//Set EEPROM firmware version to current one
@@ -431,6 +438,14 @@ void readEEPROM()
 		}
 	}
 
+	//UI Theme (0 = Dark default, 1 = Daylight Light, 2 = High-Contrast)
+	read = EEPROM.read(eeprom_uiTheme);
+	ui_setThemeMode((read <= uiTheme_highContrast) ? read : uiTheme_dark);
+
+	//Cache active temp-limit preset in RAM so live HUD never reads EEPROM per frame
+	read = EEPROM.read(eeprom_minMaxPreset);
+	minMaxPresetCache = (read <= minMax_preset3) ? read : minMax_temporary;
+
 	//Align combined settings
 	readAdjustCombined();
 }
@@ -558,16 +573,16 @@ void initI2C()
 /* Init the Analog-Digital-Converter for the battery measure */
 void initADC()
 {
-	//Init ADC
+	//Init ADC (Teensyduino 1.62.0 ADC API)
 	batMeasure = new ADC();
 	//set number of averages
-	batMeasure->setAveraging(4);
+	batMeasure->adc0->setAveraging(4);
 	//set bits of resolution
-	batMeasure->setResolution(12);
+	batMeasure->adc0->setResolution(12);
 	//change the conversion speed
-	batMeasure->setConversionSpeed(ADC_MED_SPEED);
+	batMeasure->adc0->setConversionSpeed(ADC_CONVERSION_SPEED::MED_SPEED);
 	//change the sampling speed
-	batMeasure->setSamplingSpeed(ADC_MED_SPEED);
+	batMeasure->adc0->setSamplingSpeed(ADC_SAMPLING_SPEED::MED_SPEED);
 	//set battery pin as input
 	pinMode(pin_bat_measure, INPUT);
 }
@@ -698,13 +713,19 @@ void readTempLimits()
 			maxValue = loadedMax;
 			calComp = isRad ? 0.0f : v2_core::clamp_cal_comp(loadedComp);
 			autoMode = false;
+			minMaxPresetCache = minMaxPreset;
 		}
 		else
 		{
 			EEPROM.write(eeprom_minMaxPreset, minMax_temporary);
+			minMaxPresetCache = minMax_temporary;
 			calComp = 0.0f;
 			autoMode = true;
 		}
+	}
+	else
+	{
+		minMaxPresetCache = minMax_temporary;
 	}
 }
 
@@ -717,12 +738,12 @@ void initScreenOffTimer()
 			|| read == screenOffTime_20min)
 	{
 		screenOffTime = read;
-		//10 Minutes
+		//5 Minutes
 		if (screenOffTime == screenOffTime_5min)
-			screenOff.begin(300000, false);
-		//30 Minutes
+			screenOff = Metro(300000, false);
+		//20 Minutes
 		else if (screenOffTime == screenOffTime_20min)
-			screenOff.begin(1200000, false);
+			screenOff = Metro(1200000, false);
 		//Disable marker
 		screenPressed = false;
 	}
@@ -747,7 +768,7 @@ void initRTC()
 	{
 		showFullMessage((char*) "Empty coin cell battery");
 		delay(1000);
-		setTime(0, 0, 0, 1, 1, 2017);
+		setTime(0, 0, 0, 1, 1, 2026);
 		Teensy3Clock.set(now());
 	}
 }
@@ -839,20 +860,24 @@ void toggleLaser(bool message)
 	}
 }
 
-/* Toggle the display*/
+/* Toggle the display (keeps USB Studio connectable while sleeping!) */
 void toggleDisplay()
 {
-	showFullMessage((char*) "Screen goes off, touch to continue", true);
-	delay(1000);
+	showFullMessage((char*) "Screen off, touch to wake", true);
+	delay(800);
 	disableScreenLight();
-	//Wait for touch press
+	//Wait for touch press while polling USB serial
 	while (!touch_touched())
-		;
+	{
+		if (checkSerial())
+			break;
+		delay(10);
+	}
 	//Turning screen on
-	drawMainMenuBorder();
 	showFullMessage((char*) "Turning screen on..", true);
 	enableScreenLight();
-	delay(1000);
+	delay(400);
+	ui_waitTouchReleaseAndLockout(250u);
 }
 
 /* Check if the screen was pressed in the time period */

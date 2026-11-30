@@ -3,4 +3,6 @@ build/
 dist/
 tests_host/test_v2_core
 tests_host/test_tc_proto_v2
+sim/thermocam_v2_sim
+sim/out/
 __pycache__/

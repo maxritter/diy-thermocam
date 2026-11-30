@@ -23,9 +23,9 @@ extern "C" {
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 //Current firmware version
-#define Version 	"Firmware 2.50 from 27.11.2026"
-#define VersionBuildStr "2.50 (2026-11-27)"
-#define fwVersion 	250
+#define Version 	"Firmware 2.51 from 30.11.2026"
+#define VersionBuildStr "2.51 (2026-11-30)"
+#define fwVersion 	251
 
 //Pins
 #define pin_button        2
@@ -116,6 +116,11 @@ extern "C" {
 #define lepton_3_5_gain_high 0
 #define lepton_3_5_gain_low  1
 
+//On-device UI Theme (0 = Dark default, 1 = Daylight Light, 2 = High-Contrast)
+#define uiTheme_dark         0
+#define uiTheme_light        1
+#define uiTheme_highContrast 2
+
 //EEPROM registers
 #define eeprom_leptonVersion    100
 #define eeprom_tempFormat       101
@@ -192,6 +197,7 @@ extern "C" {
 #define eeprom_lepton_3_5_gain  184
 #define eeprom_radParamsSet     185
 #define eeprom_radParamsData    186 //16 Byte (186-201)
+#define eeprom_uiTheme          202 //0 = Dark (default), 1 = Light, 2 = High-Contrast
 #define eeprom_fwVersion        250
 #define eeprom_setValue         200
 

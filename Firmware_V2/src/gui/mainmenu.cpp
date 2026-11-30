@@ -1,1807 +1,728 @@
 /*
+ * MAIN MENU - Modern 2026 2-page vector tile launcher, visual LUT palette picker,
+ * 1-tap 3x3 HUD overlays grid, Mode, HQ Resolution, Calibration & USB MSD dialogs.
  *
- * MAIN MENU - Display the main menu with icons
- *
- * DIY-Thermocam Firmware
- *
- * GNU General Public License v3.0
- *
- * Copyright by Max Ritter
- *
- * http://www.diy-thermocam.net
- * https://github.com/maxritter/DIY-Thermocam
- *
+ * DIY-Thermocam Firmware (V1 & V2) — GNU GPL v3.0 — Copyright by Max Ritter
+ * http://www.diy-thermocam.net | https://github.com/maxritter/diy-thermocam
  */
 
-/*################################# INCLUDES ##################################*/
-
 #include <Arduino.h>
+#include <EEPROM.h>
+#include <stdio.h>
+#include <string.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
 #include <display.h>
 #include <buttons.h>
-#include <EEPROM.h>
-#include <calibration.h>
+#include <lepton.h>
 #include <fonts.h>
 #include <thermal.h>
 #include <hardware.h>
-#include <create.h>
+#include <camera.h>
+#include <calibration.h>
 #include <settingsmenu.h>
 #include <gui.h>
 #include <load.h>
-#include <camera.h>
-#include <bitmaps.h>
-#include <lepton.h>
+#include <colorschemes.h>
+#include <connection.h>
 #include <massstorage.h>
 #include <touchscreen.h>
-#include <v2_core.h>
+#include <videomenu.h>
 #include <mainmenu.h>
 
-/*######################## PUBLIC FUNCTION BODIES #############################*/
+namespace {
 
-/* Draws the background in the main menu */
+struct PaletteMeta {
+	const char* name;
+	const byte* map;
+	int length;
+};
+
+const PaletteMeta kPalettes[colorSchemeTotal] = {
+	{"Arctic",    colorMap_arctic,        240},
+	{"Black-Hot", colorMap_blackHot,      224},
+	{"Blue-Red",  colorMap_blueRed,       192},
+	{"Coldest",   colorMap_coldest,       224},
+	{"Contrast",  colorMap_contrast,      224},
+	{"Dbl-Rain",  colorMap_doubleRainbow, 256},
+	{"Gray-Red",  colorMap_grayRed,       224},
+	{"Glowbow",   colorMap_glowBow,       224},
+	{"Grayscale", colorMap_grayscale,     256},
+	{"Hottest",   colorMap_hottest,       224},
+	{"Ironblack", colorMap_ironblack,     256},
+	{"Lava",      colorMap_lava,          240},
+	{"Medical",   colorMap_medical,       224},
+	{"Rainbow",   colorMap_rainbow,       256},
+	{"Wheel 1",   colorMap_wheel1,        256},
+	{"Wheel 2",   colorMap_wheel2,        256},
+	{"Wheel 3",   colorMap_wheel3,        256},
+	{"White-Hot", colorMap_whiteHot,      224},
+	{"Yellow",    colorMap_yellow,        224}
+};
+
+const PaletteMeta& paletteMeta(byte idx)
+{
+	return kPalettes[(idx < colorSchemeTotal) ? idx : (colorSchemeTotal - 1)];
+}
+
+void drawTileIcon(int cx, int cy, byte iconId)
+{
+	display_setColor(UI_TEXT);
+	switch (iconId)
+	{
+	case 0: // Palette (4 Ironbow thermal gradient bars)
+		display_setColor(UI_INDIGO);    display_fillRect(cx - 19, cy - 10, cx - 11, cy + 10);
+		display_setColor(UI_MAGENTA);   display_fillRect(cx - 9,  cy - 10, cx - 1,  cy + 10);
+		display_setColor(UI_ACCENT);    display_fillRect(cx + 1,  cy - 10, cx + 9,  cy + 10);
+		display_setColor(UI_ACCENT_HI); display_fillRect(cx + 11, cy - 10, cx + 19, cy + 10);
+		break;
+	case 1: // Range / Limits (dual range sliders)
+		display_setColor(UI_BORDER);
+		display_fillRect(cx - 16, cy - 7, cx + 16, cy - 5);
+		display_fillRect(cx - 16, cy + 5, cx + 16, cy + 7);
+		display_setColor(UI_ACCENT); display_fillCircle(cx + 6, cy - 6, 4);
+		display_setColor(UI_TEXT);   display_fillCircle(cx - 6, cy + 6, 4);
+		break;
+	case 2: // FFC (concentric optical shutter iris)
+		display_drawCircle(cx, cy, 12);
+		display_drawCircle(cx, cy, 11);
+		display_setColor(UI_ACCENT);
+		display_drawCircle(cx, cy, 7);
+		display_fillCircle(cx, cy, 3);
+		break;
+	case 3: // Points (minimalist thermal map pin)
+		display_drawCircle(cx, cy - 4, 8);
+		display_setColor(UI_ACCENT); display_fillCircle(cx, cy - 4, 3);
+		display_setColor(UI_TEXT);
+		display_drawLine(cx - 5, cy + 2, cx, cy + 11);
+		display_drawLine(cx + 5, cy + 2, cx, cy + 11);
+		break;
+	case 4: // Gallery (photo frame)
+		display_drawRoundRect(cx - 16, cy - 10, cx + 16, cy + 10);
+		display_setColor(UI_ACCENT); display_fillCircle(cx - 7, cy - 3, 3);
+		display_setColor(UI_TEXT);
+		display_drawLine(cx - 12, cy + 8, cx - 2, cy - 2);
+		display_drawLine(cx - 2,  cy - 2, cx + 4, cy + 4);
+		display_drawLine(cx + 4,  cy + 4, cx + 11, cy - 3);
+		break;
+	case 5: // Display Mode (camera aperture lens)
+		display_drawRoundRect(cx - 16, cy - 9, cx + 16, cy + 10);
+		display_fillRect(cx - 6, cy - 12, cx + 6, cy - 9);
+		display_setColor(UI_ACCENT); display_drawCircle(cx, cy + 1, 6);
+		display_fillCircle(cx, cy + 1, 2);
+		break;
+	case 6: // Overlays (HUD frame + colorbar)
+		display_drawRoundRect(cx - 16, cy - 10, cx + 16, cy + 10);
+		display_setColor(UI_ACCENT); display_fillRect(cx + 9, cy - 7, cx + 12, cy + 7);
+		display_setColor(UI_TEXT);
+		display_fillRect(cx - 12, cy - 6, cx + 2, cy - 4);
+		display_fillRect(cx - 12, cy + 4, cx - 2, cy + 6);
+		break;
+	case 7: // Settings (3 equalizer sliders)
+		for (int i = -1; i <= 1; ++i) {
+			int yy = cy + i * 8;
+			display_setColor(UI_BORDER); display_fillRect(cx - 16, yy - 1, cx + 16, yy);
+			display_setColor(i == 0 ? UI_ACCENT : UI_TEXT);
+			display_fillCircle(cx + i * 8, yy, 3);
+		}
+		break;
+	case 8: // Isotherm / Hot-Cold (split cyan / amber)
+		display_setColor(UI_CYAN);   display_fillRoundRect(cx - 15, cy - 10, cx - 2, cy + 10);
+		display_setColor(UI_ACCENT); display_fillRoundRect(cx + 2,  cy - 10, cx + 15, cy + 10);
+		break;
+	case 9: // Status / Telemetry (live bar meter)
+		display_setColor(UI_BORDER); display_fillRect(cx - 14, cy + 2,  cx - 8,  cy + 10);
+		display_setColor(UI_TEXT);   display_fillRect(cx - 4,  cy - 4,  cx + 2,  cy + 10);
+		display_setColor(UI_ACCENT); display_fillRect(cx + 6,  cy - 10, cx + 12, cy + 10);
+		break;
+	case 10: // Laser (V1 beam)
+		display_setColor(UI_ERR);
+		display_fillCircle(cx, cy, 4);
+		display_drawHLine(cx - 15, cy, 8);
+		display_drawHLine(cx + 8,  cy, 8);
+		display_drawVLine(cx, cy - 12, 6);
+		display_drawVLine(cx, cy + 7,  6);
+		break;
+	case 11: // HQ Resolution (V2 HD grid)
+		display_drawRoundRect(cx - 16, cy - 10, cx + 16, cy + 10);
+		display_setColor(hqRes ? UI_ACCENT : UI_TEXT_MUTED);
+		display_drawHLine(cx - 14, cy, 28);
+		display_drawVLine(cx, cy - 9, 18);
+		display_fillRect(cx + 2, cy - 8, cx + 13, cy - 2);
+		break;
+	case 12: // Video (REC ring + dot)
+		display_drawCircle(cx, cy, 11);
+		display_setColor(UI_ERR); display_fillCircle(cx, cy, 6);
+		break;
+	case 13: // Theme (contrast disc)
+		display_setColor(UI_ACCENT);  display_fillCircle(cx, cy, 10);
+		display_setColor(UI_SURFACE); display_fillRect(cx, cy - 10, cx + 11, cy + 10);
+		display_setColor(UI_TEXT);    display_drawCircle(cx, cy, 10);
+		break;
+	case 14: // Adjust Combined (overlapping alignment frames)
+		display_setColor(UI_CYAN);   display_drawRect(cx - 15, cy - 9, cx + 3, cy + 5);
+		display_setColor(UI_ACCENT); display_drawRect(cx - 3,  cy - 5, cx + 15, cy + 9);
+		break;
+	}
+}
+
+struct TileSpec {
+	int x;
+	int y;
+	const char* label;
+	byte iconId;
+	bool accentBorder;
+};
+
+void drawModernMenuTile(const TileSpec& tile)
+{
+	const int w = 92, h = 68;
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(tile.x, tile.y, tile.x + w, tile.y + h);
+	display_setColor(tile.accentBorder ? UI_ACCENT : UI_BORDER);
+	display_drawRoundRect(tile.x, tile.y, tile.x + w, tile.y + h);
+
+	drawTileIcon(tile.x + w / 2, tile.y + 25, tile.iconId);
+
+	display_setFont(smallFont);
+	display_setBackColor(UI_SURFACE);
+	display_setColor(tile.accentBorder ? UI_TEXT : UI_TEXT_MUTED);
+	int lx = tile.x + (w - static_cast<int>(strlen(tile.label)) * 8) / 2;
+	display_print(const_cast<char*>(tile.label), lx, tile.y + h - 18);
+}
+
+const char* filterValueLabel()
+{
+	if (filterType == filterType_gaussian) return "GAUSS";
+	if (filterType == filterType_box) return "BOX";
+	return "OFF";
+}
+
+const char* minMaxValueLabel()
+{
+	if (minMaxPoints == minMaxPoints_both) return "BOTH";
+	if (minMaxPoints == minMaxPoints_min) return "COLD";
+	if (minMaxPoints == minMaxPoints_max) return "HOT";
+	return "OFF";
+}
+
+void drawPaletteRow(byte slot, byte idx, bool isSel)
+{
+	const int y = 36 + slot * 37;
+	buttons_addButton(12, y, 296, 32, (char*)"", 0x0010); // 4..7
+
+	const PaletteMeta& meta = paletteMeta(idx);
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(12, y, 308, y + 32);
+	display_setColor(isSel ? UI_ACCENT : UI_BORDER);
+	display_drawRoundRect(12, y, 308, y + 32);
+
+	if (isSel) {
+		display_setColor(UI_ACCENT);
+		display_fillCircle(24, y + 16, 4);
+	}
+	display_setFont(smallFont);
+	display_setBackColor(UI_SURFACE);
+	display_setColor(isSel ? UI_TEXT : UI_TEXT_MUTED);
+	display_print(const_cast<char*>(meta.name), isSel ? 36 : 22, y + 10);
+
+	// Live color gradient rendered directly from firmware colorMap_* LUTs
+	const int gx0 = 166, gx1 = 296, gw = gx1 - gx0;
+	display_setColor(UI_BORDER);
+	display_drawRect(gx0 - 1, y + 7, gx1, y + 25);
+	for (int dx = 0; dx < gw; ++dx) {
+		int ci = (dx * (meta.length - 1)) / (gw - 1);
+		display_setColor(meta.map[ci * 3], meta.map[ci * 3 + 1], meta.map[ci * 3 + 2]);
+		display_drawVLine(gx0 + dx, y + 8, 17);
+	}
+}
+
+} // namespace
+
+/* Draw full-bleed modern submenu canvas (unified 28px header bar). */
 void mainMenuBackground()
 {
-	display_setColor(120, 120, 120);
-	display_fillRoundRect(6, 6, 314, 234);
-	display_setColor(200, 200, 200);
-	display_fillRect(6, 36, 314, 180);
-	display_setColor(VGA_BLACK);
-	display_drawHLine(6, 36, 314);
-	display_drawHLine(6, 180, 314);
+	ui_beginScreen("");
 }
 
-/* Draws the content of the selection menu*/
+/* Draw selection carousel chrome (< / > + bottom-left < Back / bottom-right OK). */
 void drawSelectionMenu()
 {
-	//Buttons
 	buttons_deleteAllButtons();
 	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 45, 38, 77, (char*) "<", 0, true);
-	buttons_addButton(267, 45, 38, 77, (char*) ">", 0, true);
-	buttons_addButton(15, 188, 120, 40, (char*) "Back");
-	buttons_addButton(95, 132, 130, 35, (char*) "OK");
-	buttons_drawButtons();
-	//Border
-	display_setColor(VGA_BLUE);
-	display_drawRect(65, 57, 257, 111);
+	buttons_addButton(12,  66,  46,  80, (char*)"<", 0, true);
+	buttons_addButton(262, 66,  46,  80, (char*)">", 0, true);
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010); // 2: < Back
+	buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010); // 3: OK
+	buttons_drawButton(0);
+	buttons_drawButton(1);
+	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+	ui_drawPill(166, 192, 142, 34, "OK",     uiPill_primary);
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(68, 66, 252, 146);
+	display_setColor(UI_ACCENT);
+	display_drawRoundRect(68, 66, 252, 146);
 }
 
-/* Draws the title in the main menu */
+/* Draw the submenu header title inside the unified 28px top bar. */
 void mainMenuTitle(char* title)
 {
-	display_setFont(bigFont);
-	display_setBackColor(120, 120, 120);
-	display_setColor(VGA_WHITE);
-	display_print(title, CENTER, 14);
+	display_setFont(smallFont);
+	display_setBackColor(UI_SURFACE);
+	display_setColor(UI_TEXT);
+	display_print(title, 12, 8);
 }
 
-/* Draws the current selection in the menu */
+/* Draw the centered value inside a selection carousel card. */
 void mainMenuSelection(char* selection)
 {
-	//Clear the old content
-	display_setColor(VGA_WHITE);
-	display_fillRect(66, 58, 257, 111);
-	//Print the text
-	display_setBackColor(VGA_WHITE);
-	display_setColor(VGA_BLUE);
-	display_print(selection, CENTER, 77);
+	display_setColor(UI_SURFACE);
+	display_fillRect(72, 70, 248, 142);
+	display_setFont(bigFont);
+	display_setBackColor(UI_SURFACE);
+	display_setColor(UI_ACCENT);
+	display_print(selection, CENTER, 98);
+	display_setFont(smallFont);
 }
 
-/* Asks the user if he really wants to enter mass storage mode */
+/* Confirm entering V1 USB Mass Storage mode. */
 bool massStoragePrompt()
 {
-	//Title & Background
-	drawTitle((char*) "USB File Transfer");
-	display_setColor(VGA_BLACK);
-	display_setFont(smallFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*) "Do you want to enter mass storage", CENTER, 65);
-	display_print((char*) "to transfer files to the PC?", CENTER, 85);
-	display_print((char*) "Do not use this for FW updates", CENTER, 105);
-	display_print((char*) "or for the USB serial connection.", CENTER, 125);
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(165, 160, 140, 55, (char*) "Yes");
-	buttons_addButton(15, 160, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	buttons_setTextFont(smallFont);
-	//Wait for touch release
-	while (touch_touched())
-		;
-	//Touch handler
-	while (true)
-	{
-		//If touch pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0)
-			{
-				return true;
-			}
-			//NO
-			if (pressedButton == 1)
-			{
-				return false;
-			}
-		}
-	}
+	return ui_confirmDialog(
+		"USB MASS STORAGE",
+		"Enter USB mass storage mode?",
+		"Reboots into USB flash drive mode",
+		"to copy files from internal SD.",
+		true,
+		false);
 }
 
-/* Calibration Repeat Choose */
+/* Confirm repeating non-radiometric calibration after poor slope. */
 bool calibrationRepeat()
 {
-	//Title & Background
-	mainMenuBackground();
-	mainMenuTitle((char*) "Bad Calibration");
-	display_setColor(VGA_BLACK);
-	display_setFont(bigFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*) "Try again?", CENTER, 66);
-	display_setFont(smallFont);
-	display_setBackColor(120, 120, 120);
-	display_setColor(VGA_WHITE);
-	display_print((char*) "Use different calibration objects", CENTER, 201);
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(165, 106, 140, 55, (char*) "Yes");
-	buttons_addButton(15, 106, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	//Touch handler
-	while (true)
-	{
-		//If touch pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0)
-			{
-				return true;
-			}
-			//NO
-			if (pressedButton == 1)
-			{
-				return false;
-			}
-		}
-	}
+	return ui_confirmDialog(
+		"CALIBRATION",
+		"Calibration slope is out of range.",
+		"Repeat calibration pointing at",
+		"both warm and cold objects?",
+		true,
+		false);
 }
 
-/* Calibration*/
+/* Calibration progress screen for non-radiometric Lepton 2.0 / 3.0 sensors. */
 void calibrationScreen(bool firstStart)
 {
-	//Normal mode
-	if (firstStart == false)
-	{
-		mainMenuBackground();
-		mainMenuTitle((char*) "Calibrating..");
-		display_setColor(VGA_BLACK);
-		display_setBackColor(200, 200, 200);
-		display_setFont(smallFont);
-		display_print((char*) "Point the camera to different", CENTER, 63);
-		display_print((char*) "hot and cold objects in the area.", CENTER, 96);
-		buttons_deleteAllButtons();
-		buttons_setTextFont(bigFont);
-		buttons_addButton(90, 188, 140, 40, (char*) "Abort");
-		buttons_drawButtons();
-		display_setFont(bigFont);
-		display_print((char*) "Status:  0%", CENTER, 140);
-	}
-	//First start
-	else
-	{
-		display_fillScr(200, 200, 200);
-		display_setFont(bigFont);
-		display_setBackColor(200, 200, 200);
-		display_setColor(VGA_BLACK);
-		display_print((char*) "Calibrating..", CENTER, 100);
-		display_print((char*) "Status:  0%", CENTER, 140);
-	}
-}
-
-/* Menu to add or remove temperature points to the thermal image */
-bool tempPointsMenu()
-{
-	//Still in warmup, do not add points
-	if (calStatus == cal_warmup)
-	{
-		showFullMessage((char*) "Please wait for sensor warmup", true);
-		delay(1000);
-		return false;
-	}
-	redraw:
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Temp. points");
-	//Draw the selection menu
-	buttons_deleteAllButtons();
-	buttons_setTextFont(smallFont);
-	buttons_addButton(15, 45, 90, 122, (char*) "Add");
-	buttons_addButton(115, 45, 90, 122, (char*) "Remove");
-	buttons_addButton(215, 45, 90, 122, (char*) "Clear");
-	buttons_addButton(15, 188, 120, 40, (char*) "Back");
-	buttons_drawButtons();
-	//Save the current position inside the menu
-	while (true)
-	{
-		//Touch screen pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//Add
-			if (pressedButton == 0)
-			{
-				tempPointFunction(false);
-				goto redraw;
-			}
-			//Remove
-			if (pressedButton == 1)
-			{
-				tempPointFunction(true);
-				goto redraw;
-			}
-			//Clear
-			if (pressedButton == 2)
-			{
-				clearTempPoints();
-				showFullMessage((char*) "All points cleared", true);
-				delay(1000);
-				goto redraw;
-			}
-			//BACK
-			if (pressedButton == 3)
-				return false;
-		}
-	}
-}
-
-/* Select the color for the live mode string */
-void hotColdColorMenuString(int pos)
-{
-	char* text = (char*) "";
-	switch (pos)
-	{
-	//White
-	case 0:
-		text = (char*) "White";
-		break;
-		//Black
-	case 1:
-		text = (char*) "Black";
-		break;
-		//Red
-	case 2:
-		text = (char*) "Red";
-		break;
-		//Green
-	case 3:
-		text = (char*) "Green";
-		break;
-		//Blue
-	case 4:
-		text = (char*) "Blue";
-		break;
-	}
-	mainMenuSelection(text);
-}
-
-/* Menu to display the color in hot/cold color mode */
-bool hotColdColorMenu()
-{
-	//Save the current position inside the menu
-	byte hotColdColorMenuPos;
-	if (hotColdMode == hotColdMode_hot)
-		hotColdColorMenuPos = 2;
-	else if (hotColdMode == hotColdMode_cold)
-		hotColdColorMenuPos = 4;
-	else
-		hotColdColorMenuPos = 0;
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Select color");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Draw the current item
-	hotColdColorMenuString(hotColdColorMenuPos);
-	//Save the current position inside the menu
-	while (true)
-	{
-		//Touch screen pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3)
-			{
-				//Save
-				hotColdColor = hotColdColorMenuPos;
-				//Write to EEPROM
-				EEPROM.write(eeprom_hotColdColor, hotColdColor);
-				return true;
-			}
-			//BACK
-			if (pressedButton == 2)
-				return false;
-			//BACKWARD
-			else if (pressedButton == 0)
-			{
-				if (hotColdColorMenuPos > 0)
-					hotColdColorMenuPos--;
-				else if (hotColdColorMenuPos == 0)
-					hotColdColorMenuPos = 4;
-			}
-			//FORWARD
-			else if (pressedButton == 1)
-			{
-				if (hotColdColorMenuPos < 4)
-					hotColdColorMenuPos++;
-				else if (hotColdColorMenuPos == 4)
-					hotColdColorMenuPos = 0;
-			}
-			//Change the menu name
-			hotColdColorMenuString(hotColdColorMenuPos);
-		}
-	}
-}
-
-/* Touch handler for the hot & cold limit changer menu */
-void hotColdChooserHandler()
-{
-	//Help variables
-	char margin[20];
-
-	//Display level as temperature
-	if (!tempFormat)
-	{
-		sprintf(margin, "Limit: %dC", hotColdLevel);
-	}
-	else
-	{
-		sprintf(margin, "Limit: %dF", hotColdLevel);
-	}
-	display_print(margin, CENTER, 153);
-
-	//Touch handler
-	while (true)
-	{
-		waitTouch:
-
-		//If touch pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//RESET
-			if (pressedButton == 0)
-			{
-				if (hotColdMode == hotColdMode_cold)
-					hotColdLevel = (int16_t) round(
-							calFunction(
-									0.2 * (maxValue - minValue) + minValue));
-				if (hotColdMode == hotColdMode_hot)
-					hotColdLevel = (int16_t) round(
-							calFunction(
-									0.8 * (maxValue - minValue) + minValue));
-			}
-			//SELECT
-			else if (pressedButton == 1)
-			{
-				//Save to EEPROM
-				EEPROM.write(eeprom_hotColdLevelHigh,
-						(hotColdLevel & 0xFF00) >> 8);
-				EEPROM.write(eeprom_hotColdLevelLow, hotColdLevel & 0x00FF);
-				break;
-			}
-			//MINUS
-			else if (pressedButton == 2)
-			{
-				if (hotColdLevel > round(calFunction(minValue)))
-					hotColdLevel--;
-				else
-					goto waitTouch;
-			}
-			//PLUS
-			else if (pressedButton == 3)
-			{
-				if (hotColdLevel < round(calFunction(maxValue)))
-					hotColdLevel++;
-				else
-					goto waitTouch;
-			}
-			//Prepare the preview image
-			delay(10);
-			createThermalImg(true);
-			//Display the preview image
-			display_drawBitmap(80, 48, 160, 120, smallBuffer, 1);
-
-			//Display level as temperature
-			if (!tempFormat)
-			{
-				sprintf(margin, "Limit: %dC", hotColdLevel);
-			}
-			else
-			{
-				sprintf(margin, "Limit: %dF", hotColdLevel);
-			}
-			display_print(margin, CENTER, 153);
-		}
-	}
-}
-
-/* Select the limit in hot/cold mode */
-void hotColdChooser()
-{
-	//Background & title
-	mainMenuBackground();
-	mainMenuTitle((char*) "Set Limit");
-
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 188, 140, 40, (char*) "Reset");
-	buttons_addButton(165, 188, 140, 40, (char*) "OK");
-	buttons_addButton(15, 48, 55, 120, (char*) "-");
-	buttons_addButton(250, 48, 55, 120, (char*) "+");
-	buttons_drawButtons();
-
-	//Draw the border for the preview image
-	display_setColor(VGA_BLACK);
-	display_drawRect(79, 47, 241, 169);
-
-	//Set text color
+	ui_beginScreen("CALIBRATION", firstStart ? "SETUP" : nullptr, firstStart);
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(12, 42, 308, 180);
+	display_setColor(UI_BORDER);
+	display_drawRoundRect(12, 42, 308, 180);
 	display_setFont(smallFont);
-	display_setBackColor(VGA_TRANSPARENT);
-	changeTextColor();
+	display_setBackColor(UI_SURFACE);
+	display_setColor(UI_TEXT);
+	display_print((char*)"Point camera at warm & cold", CENTER, 62);
+	display_print((char*)"objects slowly until complete.", CENTER, 82);
+	display_setColor(UI_ACCENT);
+	display_print((char*)"Status:   0%", CENTER, 120);
 
-	//Find min and max values
-	if ((autoMode) && (!limitsLocked))
-	{
-		lepton_getRawValues();
-		limitValues();
+	if (!firstStart) {
+		buttons_deleteAllButtons();
+		buttons_addButton(12, 192, 142, 34, (char*)"", 0x0010);
+		ui_drawPill(12, 192, 142, 34, "Abort", uiPill_danger);
 	}
-
-	//Calculate initial level
-	if (hotColdMode == hotColdMode_cold)
-		hotColdLevel = (int16_t) round(
-				calFunction(0.2 * (maxValue - minValue) + minValue));
-	if (hotColdMode == hotColdMode_hot)
-		hotColdLevel = (int16_t) round(
-				calFunction(0.8 * (maxValue - minValue) + minValue));
-
-	//Prepare the preview image
-	delay(10);
-	createThermalImg(true);
-
-	//Display the preview image
-	display_drawBitmap(80, 48, 160, 120, smallBuffer, 1);
-
-	//Go into the normal touch handler
-	hotColdChooserHandler();
 }
 
-/* Menu to display hot or cold areas */
-bool hotColdMenu()
+/* Draw 1-tap 3x3 Display & Theme Toggle Grid with bezel-safe bottom Back / Live pills. */
+void drawLiveDispGrid()
 {
-	//Still in warmup, do not add points
-	if (calStatus == cal_warmup)
-	{
-		showFullMessage((char*) "Please wait for sensor warmup", true);
-		delay(1000);
-		return false;
-	}
+	ui_beginScreen("DISPLAY & HUD", ui_themeName(uiThemeMode));
 
-	redraw:
-	//Background
-	mainMenuBackground();
-
-	//Title
-	mainMenuTitle((char*) "Hot / Cold");
-
-	//Draw the selection menu
 	buttons_deleteAllButtons();
-	buttons_setTextFont(smallFont);
-	buttons_addButton(15, 45, 90, 122, (char*) "Hot");
-	buttons_addButton(115, 45, 90, 122, (char*) "Cold");
-	buttons_addButton(215, 45, 90, 122, (char*) "Disabled");
-	buttons_addButton(15, 188, 120, 40, (char*) "Back");
-	buttons_drawButtons();
+	buttons_addButton(12, 192, 142, 34, (char*)"", 0x0010); // 0: < Back
 
-	//Save the current position inside the menu
-	while (true)
+	static const char* const kLabels[9] = {
+		"Battery", "Time", "Date", "Spot", "Scale", "Storage", "Filter", "Theme", "Min/Max"
+	};
+	const char* values[9] = {
+		batteryEnabled ? "ON" : "OFF",
+		timeEnabled ? "ON" : "OFF",
+		dateEnabled ? "ON" : "OFF",
+		spotEnabled ? "ON" : "OFF",
+		colorbarEnabled ? "ON" : "OFF",
+		storageEnabled ? "ON" : "OFF",
+		filterValueLabel(),
+		ui_themeName(uiThemeMode),
+		minMaxValueLabel()
+	};
+	const bool active[9] = {
+		batteryEnabled, timeEnabled, dateEnabled, spotEnabled, colorbarEnabled, storageEnabled,
+		filterType != filterType_none, true, minMaxPoints != minMaxPoints_disabled
+	};
+
+	for (int i = 0; i < 9; ++i)
 	{
-		//Touch screen pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//Hot
-			if (pressedButton == 0)
-			{
-				//Set marker to hot
-				hotColdMode = hotColdMode_hot;
+		const int x = 12 + (i % 3) * 102;
+		const int y = 35 + (i / 3) * 51;
+		const int w = 92, h = 45;
+		buttons_addButton(x, y, w, h, (char*)"", 0x0010); // 1..9
 
-				//Choose the color
-				if (hotColdColorMenu())
-					//Set the limit
-					hotColdChooser();
+		display_setColor(UI_SURFACE);
+		display_fillRoundRect(x, y, x + w, y + h);
+		display_setColor(active[i] ? UI_ACCENT : UI_BORDER);
+		display_drawRoundRect(x, y, x + w, y + h);
 
-				//Go back
-				else
-				{
-					hotColdMode = hotColdMode_disabled;
-					goto redraw;
-				}
-
-				//Leave loop
-				break;
-			}
-			//Cold
-			if (pressedButton == 1)
-			{
-				//Set marker to cold
-				hotColdMode = hotColdMode_cold;
-
-				//Choose the color
-				if (hotColdColorMenu())
-					//Set the limit
-					hotColdChooser();
-
-				//Go back
-				else
-				{
-					hotColdMode = hotColdMode_disabled;
-					goto redraw;
-				}
-
-				//Leave loop
-				break;
-			}
-			//Disabled
-			if (pressedButton == 2)
-			{
-				//Set marker to disabled
-				hotColdMode = hotColdMode_disabled;
-
-				//Leave loop
-				break;
-			}
-			//Back to main menu
-			if (pressedButton == 3)
-				return false;
-		}
-	}
-
-	//Write to EEPROM
-	EEPROM.write(eeprom_hotColdMode, hotColdMode);
-
-	//Disable auto FFC for isotherm mode
-	if (hotColdMode != hotColdMode_disabled)
-		lepton_ffcMode(false);
-	//Enable it when isotherm disabled
-	else
-		lepton_ffcMode(true);
-
-	//Go back
-	return true;
-}
-
-/* Switch the current preset menu item */
-void tempLimitsPresetSaveString(int pos)
-{
-	char* text = (char*) "";
-	switch (pos)
-	{
-	case 0:
-		text = (char*) "Temporary";
-		break;
-	case 1:
-		text = (char*) "Preset 1";
-		break;
-	case 2:
-		text = (char*) "Preset 2";
-		break;
-	case 3:
-		text = (char*) "Preset 3";
-		break;
-	}
-	mainMenuSelection(text);
-}
-
-/* Menu to save the temperature limits to a preset */
-bool tempLimitsPresetSaveMenu()
-{
-	//Save the current position inside the menu
-	byte menuPos = 1;
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Select Preset");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Draw the current item
-	tempLimitsPresetSaveString(menuPos);
-	//Save the current position inside the menu
-	while (true)
-	{
-		//Touch screen pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3)
-			{
-				uint8_t farray[4];
-				switch (menuPos)
-				{
-				//Temporary
-				case 0:
-					EEPROM.write(eeprom_minMaxPreset, minMax_temporary);
-					break;
-					//Preset 1
-				case 1:
-					EEPROM.write(eeprom_minValue1High,
-							(minValue & 0xFF00) >> 8);
-					EEPROM.write(eeprom_minValue1Low, minValue & 0x00FF);
-					EEPROM.write(eeprom_maxValue1High,
-							(maxValue & 0xFF00) >> 8);
-					EEPROM.write(eeprom_maxValue1Low, maxValue & 0x00FF);
-					floatToBytes(farray, v2_core::clamp_cal_comp(calComp));
-					for (int i = 0; i < 4; i++)
-						EEPROM.write(eeprom_minMax1Comp + i, (farray[i]));
-					EEPROM.write(eeprom_minMax1Set, eeprom_setValue);
-					EEPROM.write(eeprom_minMaxPreset, minMax_preset1);
-					break;
-					//Preset 2
-				case 2:
-					EEPROM.write(eeprom_minValue2High,
-							(minValue & 0xFF00) >> 8);
-					EEPROM.write(eeprom_minValue2Low, minValue & 0x00FF);
-					EEPROM.write(eeprom_maxValue2High,
-							(maxValue & 0xFF00) >> 8);
-					EEPROM.write(eeprom_maxValue2Low, maxValue & 0x00FF);
-					floatToBytes(farray, v2_core::clamp_cal_comp(calComp));
-					for (int i = 0; i < 4; i++)
-						EEPROM.write(eeprom_minMax2Comp + i, (farray[i]));
-					EEPROM.write(eeprom_minMax2Set, eeprom_setValue);
-					EEPROM.write(eeprom_minMaxPreset, minMax_preset2);
-					break;
-					//Preset 3
-				case 3:
-					EEPROM.write(eeprom_minValue3High,
-							(minValue & 0xFF00) >> 8);
-					EEPROM.write(eeprom_minValue3Low, minValue & 0x00FF);
-					EEPROM.write(eeprom_maxValue3High,
-							(maxValue & 0xFF00) >> 8);
-					EEPROM.write(eeprom_maxValue3Low, maxValue & 0x00FF);
-					floatToBytes(farray, v2_core::clamp_cal_comp(calComp));
-					for (int i = 0; i < 4; i++)
-						EEPROM.write(eeprom_minMax3Comp + i, (farray[i]));
-					EEPROM.write(eeprom_minMax3Set, eeprom_setValue);
-					EEPROM.write(eeprom_minMaxPreset, minMax_preset3);
-					break;
-				}
-				return true;
-			}
-			//BACKWARD
-			else if (pressedButton == 0)
-			{
-				if (menuPos > 0)
-					menuPos--;
-				else if (menuPos == 0)
-					menuPos = 3;
-			}
-			//FORWARD
-			else if (pressedButton == 1)
-			{
-				if (menuPos < 3)
-					menuPos++;
-				else if (menuPos == 3)
-					menuPos = 0;
-			}
-			//BACK
-			else if (pressedButton == 2)
-				return false;
-			//Change the menu name
-			tempLimitsPresetSaveString(menuPos);
-		}
-	}
-}
-
-/* Touch Handler for the limit chooser menu */
-bool tempLimitsManualHandler()
-{
-
-	//Set both modes to false for the first time
-	bool minChange = false;
-	bool maxChange = false;
-	//Buffer
-	int min, max;
-	char minC[10];
-	char maxC[10];
-
-	//Touch handler
-	while (true)
-	{
-		//Set font & text color
 		display_setFont(smallFont);
-		display_setBackColor(VGA_TRANSPARENT);
-		changeTextColor();
+		display_setBackColor(UI_SURFACE);
+		display_setColor(UI_TEXT);
+		int lx = x + (w - static_cast<int>(strlen(kLabels[i])) * 8) / 2;
+		display_print(const_cast<char*>(kLabels[i]), lx, y + 6);
 
-		//Update minimum & maximum
-		min = (int) round(calFunction(minValue));
-		max = (int) round(calFunction(maxValue));
-		if (tempFormat == tempFormat_celcius)
-		{
-			sprintf(minC, "Min:%dC", min);
-			sprintf(maxC, "Max:%dC", max);
-		}
-		else
-		{
-			sprintf(minC, "Min:%dF", min);
-			sprintf(maxC, "Max:%dF", max);
-		}
-		display_print(maxC, 180, 153);
-		display_print(minC, 85, 153);
-		display_setFont(bigFont);
-
-		//If touch pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton;
-			//Change values continously and fast when the user holds the plus or minus button
-			if (minChange || maxChange)
-				pressedButton = buttons_checkButtons(true, true);
-			//Normal check when not in minChange or maxChange mode
-			else
-				pressedButton = buttons_checkButtons();
-			//RESET
-			if (pressedButton == 0)
-			{
-				//Refresh min and max
-				delay(10);
-				lepton_getRawValues();
-				limitValues();
-			}
-			//SELECT
-			else if (pressedButton == 1)
-			{
-				//Leave the minimum or maximum change mode
-				if (minChange || maxChange)
-				{
-					buttons_relabelButton(1, (char*) "OK", true);
-					buttons_relabelButton(2, (char*) "Min", true);
-					buttons_relabelButton(3, (char*) "Max", true);
-					if (minChange == true)
-						minChange = false;
-					if (maxChange == true)
-						maxChange = false;
-				}
-				//Go back
-				else
-				{
-					if (tempLimitsPresetSaveMenu())
-						return true;
-					else
-						return false;
-				}
-			}
-			//DECREASE
-			else if (pressedButton == 2)
-			{
-				//In minimum change mode - decrease minimum temp
-				if ((minChange == true) && (maxChange == false))
-				{
-					//Check if minimum is in range
-					if (min > -70)
-					{
-						min--;
-						minValue = tempToRaw(min);
-					}
-				}
-				//Enter minimum change mode
-				else if ((minChange == false) && (maxChange == false))
-				{
-					buttons_relabelButton(1, (char*) "Back", true);
-					buttons_relabelButton(2, (char*) "-", true);
-					buttons_relabelButton(3, (char*) "+", true);
-					minChange = true;
-				}
-				//In maximum change mode - decrease maximum temp
-				else if ((minChange == false) && (maxChange == true))
-				{
-					//Check if maximum is bigger than minimum
-					if (max > (min + 1))
-					{
-						max--;
-						maxValue = tempToRaw(max);
-					}
-				}
-			}
-			//INCREASE
-			else if (pressedButton == 3)
-			{
-				//In maximum change mode - increase maximum temp
-				if ((minChange == false) && (maxChange == true))
-				{
-					//Check if maximum is in range
-					if (max < 380)
-					{
-						max++;
-						maxValue = tempToRaw(max);
-					}
-				}
-				//Enter maximum change mode
-				else if ((minChange == false) && (maxChange == false))
-				{
-					buttons_relabelButton(1, (char*) "Back", true);
-					buttons_relabelButton(2, (char*) "-", true);
-					buttons_relabelButton(3, (char*) "+", true);
-					maxChange = true;
-
-				}
-				//In minimum change mode - increase minimum temp
-				else if ((minChange == true) && (maxChange == false))
-				{
-					//Check if minimum is smaller than maximum
-					if (min < (max - 1))
-					{
-						min++;
-						minValue = tempToRaw(min);
-					}
-				}
-			}
-
-			//Prepare the preview image
-			delay(10);
-			createThermalImg(true);
-
-			//Display the preview image
-			display_drawBitmap(80, 48, 160, 120, smallBuffer, 1);
-		}
+		display_setColor(active[i] ? UI_ACCENT : UI_ELEVATED);
+		display_fillRoundRect(x + 12, y + 22, x + w - 12, y + 39);
+		display_setBackColor(active[i] ? UI_ACCENT : UI_ELEVATED);
+		display_setColor(active[i] ? UI_ACCENT_FG : UI_TEXT_MUTED);
+		int vx = x + (w - static_cast<int>(strlen(values[i])) * 8) / 2;
+		display_print(const_cast<char*>(values[i]), vx, y + 25);
 	}
+
+	buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010); // 10: < Live
+	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+	ui_drawPill(166, 192, 142, 34, "< Live", uiPill_primary);
 }
 
-/* Select the limits in Manual Mode*/
-void tempLimitsManual()
-{
-	redraw:
-	//Background & title
-	mainMenuBackground();
-	mainMenuTitle((char*) "Temp. Limits");
-
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 188, 140, 40, (char*) "Reset");
-	buttons_addButton(165, 188, 140, 40, (char*) "OK");
-	buttons_addButton(15, 48, 55, 120, (char*) "Min");
-	buttons_addButton(250, 48, 55, 120, (char*) "Max");
-	buttons_drawButtons();
-
-	//Prepare the preview image
-	delay(10);
-	autoMode = true;
-	createThermalImg(true);
-	autoMode = false;
-
-	//Display the preview image
-	display_drawBitmap(80, 48, 160, 120, smallBuffer, 1);
-
-	//Draw the border for the preview image
-	display_setColor(VGA_BLACK);
-	display_drawRect(79, 47, 241, 169);
-
-	//Go into the normal touch handler
-	if (!tempLimitsManualHandler())
-		goto redraw;
-}
-
-/* Switch the temperature limits preset string */
-void tempLimitsPresetsString(int pos)
-{
-	char* text = (char*) "";
-	switch (pos)
-	{
-	case 0:
-		text = (char*) "New";
-		break;
-	case 1:
-		text = (char*) "Preset 1";
-		break;
-	case 2:
-		text = (char*) "Preset 2";
-		break;
-	case 3:
-		text = (char*) "Preset 3";
-		break;
-	}
-	mainMenuSelection(text);
-}
-
-/* Menu to save the temperature limits to a preset */
-bool tempLimitsPresets()
-{
-	//Save the current position inside the menu
-	byte tempLimitsMenuPos = 0;
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Choose Preset");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Draw the current item
-	tempLimitsPresetsString(tempLimitsMenuPos);
-	//Save the current position inside the menu
-	while (true)
-	{
-		//Touch screen pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3)
-			{
-				switch (tempLimitsMenuPos)
-				{
-				//New
-				case 0:
-					tempLimitsManual();
-					return true;
-					//Load Preset 1
-				case 1:
-					if (EEPROM.read(eeprom_minMax1Set) == eeprom_setValue)
-						EEPROM.write(eeprom_minMaxPreset, minMax_preset1);
-					else
-					{
-						showFullMessage((char*) "Preset 1 not saved", true);
-						delay(1000);
-						return false;
-					}
-					break;
-					//Load Preset 2
-				case 2:
-					if (EEPROM.read(eeprom_minMax2Set) == eeprom_setValue)
-						EEPROM.write(eeprom_minMaxPreset, minMax_preset2);
-					else
-					{
-						showFullMessage((char*) "Preset 2 not saved", true);
-						delay(1000);
-						return false;
-					}
-					break;
-					//Load Preset 3
-				case 3:
-					if (EEPROM.read(eeprom_minMax2Set) == eeprom_setValue)
-						EEPROM.write(eeprom_minMaxPreset, minMax_preset3);
-					else
-					{
-						showFullMessage((char*) "Preset 3 not saved", true);
-						delay(1000);
-						return false;
-					}
-					break;
-				}
-				//Read temperature limits from EEPROM
-				readTempLimits();
-				return true;
-			}
-			//BACKWARD
-			else if (pressedButton == 0)
-			{
-				if (tempLimitsMenuPos > 0)
-					tempLimitsMenuPos--;
-				else if (tempLimitsMenuPos == 0)
-					tempLimitsMenuPos = 3;
-			}
-			//FORWARD
-			else if (pressedButton == 1)
-			{
-				if (tempLimitsMenuPos < 3)
-					tempLimitsMenuPos++;
-				else if (tempLimitsMenuPos == 3)
-					tempLimitsMenuPos = 0;
-			}
-			//BACK
-			else if (pressedButton == 2)
-				return false;
-			//Change the menu name
-			tempLimitsPresetsString(tempLimitsMenuPos);
-		}
-	}
-}
-
-void changeGain()
-{
-	/* Generate menu */
-	drawTitle((char*) "Gain Mode");
-	buttons_deleteAllButtons();
-	buttons_setTextFont(smallFont);
-	buttons_addButton(20, 60, 130, 70, (char*) "-10C - +140C");
-	buttons_addButton(170, 60, 130, 70, (char*) "-10C - +450C");
-	buttons_addButton(20, 150, 280, 70, (char*) "Save");
-	buttons_drawButtons();
-	if (gainMode == lepton_3_5_gain_high)
-		buttons_setActive(0);
-	else
-		buttons_setActive(1);
-	//Touch handler
-	while (true)
-	{
-		//touch pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons();
-			//High gain
-			if (pressedButton == 0)
-			{
-				if (gainMode == lepton_3_5_gain_low)
-				{
-					gainMode = lepton_3_5_gain_high;
-					buttons_setActive(0);
-					buttons_setInactive(1);
-				}
-			}
-			//Low gain
-			else if (pressedButton == 1)
-			{
-				if (gainMode == lepton_3_5_gain_high)
-				{
-					gainMode = lepton_3_5_gain_low;
-					buttons_setActive(1);
-					buttons_setInactive(0);
-				}
-			}
-			//Save
-			else if (pressedButton == 2)
-			{
-				//Change gain mode
-				if(gainMode == lepton_3_5_gain_low)
-				{
-					lepton_3_5_set_low_gain();
-				}
-				else
-				{
-					lepton_3_5_set_high_gain();
-				}
-
-				//Write new settings to EEPROM
-				EEPROM.write(eeprom_lepton_3_5_gain, gainMode);
-
-				//Trigger shutter
-				lepton_ffc(true, true);
-
-				break;
-			}
-		}
-	}
-}
-
-/* Temperature Limit Mode Selection */
-bool tempLimits()
-{
-	//Do not show in visual mode
-	if (displayMode == displayMode_visual)
-	{
-		showFullMessage((char*) "No use in visual mode", true);
-		delay(1000);
-		return false;
-	}
-
-	//Still in warmup, do not let the user do this
-	if (calStatus == cal_warmup)
-	{
-		showFullMessage((char*) "Please wait for sensor warmup", true);
-		delay(1000);
-		return false;
-	}
-
-	//Title & Background
-	redraw:
-	mainMenuBackground();
-	mainMenuTitle((char*) "Temp. Limits");
-
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 47, 140, 120, (char*) "Auto");
-	buttons_addButton(165, 47, 140, 120, (char*) "Manual");
-	buttons_addButton(15, 188, 140, 40, (char*) "Back");
-	if (leptonVersion == leptonVersion_3_5_shutter)
-	{
-		buttons_addButton(165, 188, 140, 40, (char*) "Gain");
-	}
-	buttons_drawButtons();
-
-	//Touch handler
-	while (true)
-	{
-		//If touch pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//AUTO
-			if (pressedButton == 0)
-			{
-				//Show message
-				showFullMessage((char*) "Please wait..", true);
-
-				//Enable auto mode again and disable limits locked
-				autoMode = true;
-				limitsLocked = false;
-
-				//Set temperature presets to temporary, so it does not load
-				EEPROM.write(eeprom_minMaxPreset, minMax_temporary);
-
-				//Enable auto FFC
-				lepton_ffcMode(true);
-
-				//Go back
-				return true;
-			}
-			//MANUAL
-			if (pressedButton == 1)
-			{
-				//Switch to manual FFC mode
-				if (leptonShutter == leptonShutter_auto)
-					lepton_ffcMode(false);
-
-				//Disable auto mode and limits locked
-				autoMode = false;
-				limitsLocked = false;
-
-				//Let the user choose the new limits
-				return tempLimitsPresets();
-			}
-			//BACK
-			if (pressedButton == 2)
-				return false;
-			//GAIN
-			if ((leptonVersion == leptonVersion_3_5_shutter)
-					&& (pressedButton == 3))
-			{
-				changeGain();
-				goto redraw;
-			}
-		}
-	}
-}
-
-/* Switch the current display option item */
-void liveDispMenuString(int pos)
-{
-	char* text = (char*) "";
-	switch (pos)
-	{
-	//Battery
-	case 0:
-		if (batteryEnabled)
-			text = (char*) "Battery On";
-		else
-			text = (char*) "Battery Off";
-		break;
-		//Time
-	case 1:
-		if (timeEnabled)
-			text = (char*) "Time On";
-		else
-			text = (char*) "Time Off";
-		break;
-		//Date
-	case 2:
-		if (dateEnabled)
-			text = (char*) "Date On";
-		else
-			text = (char*) "Date Off";
-		break;
-		//Spot
-	case 3:
-		if (spotEnabled)
-			text = (char*) "Spot On";
-		else
-			text = (char*) "Spot Off";
-		break;
-		//Colorbar
-	case 4:
-		if (colorbarEnabled)
-			text = (char*) "Bar On";
-		else
-			text = (char*) "Bar Off";
-		break;
-		//Storage
-	case 5:
-		if (storageEnabled)
-			text = (char*) "Storage On";
-		else
-			text = (char*) "Storage Off";
-		break;
-		//Filter
-	case 6:
-		if (filterType == filterType_box)
-			text = (char*) "Box-Filter";
-		else if (filterType == filterType_gaussian)
-			text = (char*) "Gaus-Filter";
-		else
-			text = (char*) "No Filter";
-		break;
-		//Text Color
-	case 7:
-		if (textColor == textColor_black)
-			text = (char*) "Black Text";
-		else if (textColor == textColor_red)
-			text = (char*) "Red Text";
-		else if (textColor == textColor_green)
-			text = (char*) "Green Text";
-		else if (textColor == textColor_blue)
-			text = (char*) "Blue Text";
-		else
-			text = (char*) "White Text";
-		break;
-		//Hottest or coldest
-	case 8:
-		if (minMaxPoints == minMaxPoints_disabled)
-			text = (char*) "No Cold/Hot";
-		else if (minMaxPoints == minMaxPoints_min)
-			text = (char*) "Coldest";
-		else if (minMaxPoints == minMaxPoints_max)
-			text = (char*) "Hottest";
-		else
-			text = (char*) "Both C/H";
-		break;
-
-	}
-	mainMenuSelection(text);
-}
-
-/* Change the live display options */
+/* Interactive 1-tap Live Display & Theme toggle screen. */
 bool liveDispMenu()
 {
-	//Save the current position inside the menu
-	static byte displayOptionsPos = 0;
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Live Disp. Options");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Rename OK button
-	buttons_relabelButton(3, (char*) "Switch", true);
-	//Draw the current item
-	liveDispMenuString(displayOptionsPos);
+	drawLiveDispGrid();
+	ui_waitTouchRelease();
 	while (true)
 	{
-		//Touch screen pressed
-		if (touch_touched() == true)
+		if (checkSerial())
+			drawLiveDispGrid();
+		if (touch_touched())
 		{
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3)
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) return false;
+			if (pressed == 10) return true;
+			if (pressed == 8)
 			{
-				changeDisplayOptions(&displayOptionsPos);
+				uint8_t nextMode = (uiThemeMode + 1) % 3;
+				ui_setThemeMode(nextMode);
+				EEPROM.write(eeprom_uiTheme, nextMode);
+				drawLiveDispGrid();
 			}
-			//BACK
-			if (pressedButton == 2)
+			else if (pressed >= 1 && pressed <= 9)
 			{
-				return false;
+				byte pos = static_cast<byte>(pressed - 1);
+				changeDisplayOptions(&pos);
+				drawLiveDispGrid();
 			}
-			//BACKWARD
-			else if (pressedButton == 0)
-			{
-				if (displayOptionsPos > 0)
-					displayOptionsPos--;
-				else if (displayOptionsPos == 0)
-					displayOptionsPos = 8;
-			}
-			//FORWARD
-			else if (pressedButton == 1)
-			{
-				if (displayOptionsPos < 8)
-					displayOptionsPos++;
-				else if (displayOptionsPos == 8)
-					displayOptionsPos = 0;
-			}
-			//Change the menu name
-			liveDispMenuString(displayOptionsPos);
 		}
+		delay(5);
 	}
 }
 
-/* Switch the current color scheme item */
-void colorMenuString(int pos)
+/* Draw one page (4 palettes) of the visual palette picker with bezel-safe footer. */
+void drawColorMenuPage(byte page, byte selected)
 {
-	char* text = (char*) "";
-	switch (pos)
+	char hdr[32];
+	const byte totalPages = (colorSchemeTotal + 3) / 4;
+	snprintf(hdr, sizeof(hdr), "COLOR PALETTE  %u/%u", static_cast<unsigned>(page + 1), static_cast<unsigned>(totalPages));
+	ui_beginScreen(hdr);
+
+	buttons_deleteAllButtons();
+	buttons_addButton(12,  192, 78,  34, (char*)"", 0x0010); // 0: < Back
+	buttons_addButton(96,  192, 44,  34, (char*)"", 0x0010); // 1: Prev
+	buttons_addButton(146, 192, 112, 34, (char*)"", 0x0010); // 2: Apply
+	buttons_addButton(264, 192, 44,  34, (char*)"", 0x0010); // 3: Next
+
+	for (byte slot = 0; slot < 4; ++slot)
 	{
-	case colorScheme_arctic:
-		text = (char*) "Arctic";
-		break;
-	case colorScheme_blackHot:
-		text = (char*) "Black-Hot";
-		break;
-	case colorScheme_blueRed:
-		text = (char*) "Blue-Red";
-		break;
-	case colorScheme_coldest:
-		text = (char*) "Coldest";
-		break;
-	case colorScheme_contrast:
-		text = (char*) "Contrast";
-		break;
-	case colorScheme_doubleRainbow:
-		text = (char*) "Double-Rain";
-		break;
-	case colorScheme_grayRed:
-		text = (char*) "Gray-Red";
-		break;
-	case colorScheme_glowBow:
-		text = (char*) "Glowbow";
-		break;
-	case colorScheme_grayscale:
-		text = (char*) "Grayscale";
-		break;
-	case colorScheme_hottest:
-		text = (char*) "Hottest";
-		break;
-	case colorScheme_ironblack:
-		text = (char*) "Ironblack";
-		break;
-	case colorScheme_lava:
-		text = (char*) "Lava";
-		break;
-	case colorScheme_medical:
-		text = (char*) "Medical";
-		break;
-	case colorScheme_rainbow:
-		text = (char*) "Rainbow";
-		break;
-	case colorScheme_wheel1:
-		text = (char*) "Wheel 1";
-		break;
-	case colorScheme_wheel2:
-		text = (char*) "Wheel 2";
-		break;
-	case colorScheme_wheel3:
-		text = (char*) "Wheel 3";
-		break;
-	case colorScheme_whiteHot:
-		text = (char*) "White-Hot";
-		break;
-	case colorScheme_yellow:
-		text = (char*) "Yellow";
-		break;
+		byte idx = static_cast<byte>(page * 4 + slot);
+		if (idx >= colorSchemeTotal) break;
+		drawPaletteRow(slot, idx, idx == selected);
 	}
-	mainMenuSelection(text);
+
+	ui_drawPill(12,  192, 78,  34, "< Back", uiPill_secondary);
+	ui_drawPill(96,  192, 44,  34, "<",      uiPill_secondary);
+	ui_drawPill(146, 192, 112, 34, "Apply",  uiPill_primary);
+	ui_drawPill(264, 192, 44,  34, ">",      uiPill_secondary);
 }
 
-/* Choose the applied color scale */
+/* Interactive visual palette picker with live firmware LUT gradient previews. */
 bool colorMenu()
 {
-	//Do not show in visual mode
-	if (displayMode == displayMode_visual)
-	{
-		showFullMessage((char*) "No use in visual mode", true);
-		delay(1000);
-		return false;
-	}
+	byte selected = colorScheme;
+	const byte totalPages = (colorSchemeTotal + 3) / 4;
+	byte page = selected / 4;
+	drawColorMenuPage(page, selected);
+	ui_waitTouchRelease();
 
-	//Save the current position inside the menu
-	byte changeColorPos = colorScheme;
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Change Color");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Draw the current item
-	colorMenuString(changeColorPos);
 	while (true)
 	{
-		//Touch screen pressed
-		if (touch_touched() == true)
+		if (checkSerial())
+			drawColorMenuPage(page, selected);
+		if (touch_touched())
 		{
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3)
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) return false;
+			if (pressed == 2) { changeColorScheme(&selected); return true; }
+			if (pressed == 1)
 			{
-				changeColorScheme(&changeColorPos);
-				return true;
+				page = (page == 0) ? (totalPages - 1) : (page - 1);
+				drawColorMenuPage(page, selected);
 			}
-			//BACK
-			if (pressedButton == 2)
-				return false;
-			//BACKWARD
-			else if (pressedButton == 0)
+			else if (pressed == 3)
 			{
-				if (changeColorPos > 0)
-					changeColorPos--;
-				else if (changeColorPos == 0)
-					changeColorPos = colorSchemeTotal - 1;
+				page = (page + 1 >= totalPages) ? 0 : (page + 1);
+				drawColorMenuPage(page, selected);
 			}
-			//FORWARD
-			else if (pressedButton == 1)
+			else if (pressed >= 4 && pressed <= 7)
 			{
-				if (changeColorPos < (colorSchemeTotal - 1))
-					changeColorPos++;
-				else if (changeColorPos == (colorSchemeTotal - 1))
-					changeColorPos = 0;
+				byte idx = static_cast<byte>(page * 4 + (pressed - 4));
+				if (idx < colorSchemeTotal)
+				{
+					selected = idx;
+					changeColorScheme(&selected);
+					drawColorMenuPage(page, selected);
+				}
 			}
-			//Change the menu name
-			colorMenuString(changeColorPos);
 		}
+		delay(5);
 	}
 }
 
-/* Choose the current display mode */
+/* Display Mode Selector (Thermal / Visual / Combined — V1 & V2 visual camera support) */
 bool modeMenu()
 {
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Change Mode");
-	//Draw the selection menu
-	buttons_deleteAllButtons();
-	buttons_setTextFont(smallFont);
-	buttons_addButton(15, 45, 90, 122, (char*) "Thermal");
-	buttons_addButton(115, 45, 90, 122, (char*) "Visual");
-	buttons_addButton(215, 45, 90, 122, (char*) "Combined");
-	buttons_addButton(15, 188, 120, 40, (char*) "Back");
-	buttons_drawButtons();
+	auto drawCards = [&]() {
+		ui_beginScreen("DISPLAY MODE", checkDiagnostic(diag_camera) ? "CAM OK" : "NO CAM");
+		buttons_deleteAllButtons();
+		buttons_addButton(12,  46,  92,  122, (char*)"", 0x0010); // 0: Thermal
+		buttons_addButton(114, 46,  92,  122, (char*)"", 0x0010); // 1: Visual
+		buttons_addButton(216, 46,  92,  122, (char*)"", 0x0010); // 2: Combined
+		buttons_addButton(12,  192, 142, 34,  (char*)"", 0x0010); // 3: < Back
+		ui_drawCard(12,  46, 92, 122, "Thermal",  "LWIR",   displayMode == displayMode_thermal);
+		ui_drawCard(114, 46, 92, 122, "Visual",   "RGB",    displayMode == displayMode_visual);
+		ui_drawCard(216, 46, 92, 122, "Combined", "Fusion", displayMode == displayMode_combined);
+		ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+	};
+
+	drawCards();
+	ui_waitTouchRelease();
+
 	while (true)
 	{
-		//Touch screen pressed
-		if (touch_touched() == true)
+		if (checkSerial())
+			drawCards();
+		if (touch_touched())
 		{
-			int pressedButton = buttons_checkButtons(true);
-			//Thermal
-			if (pressedButton == 0)
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 3) return false;
+			if (pressed == 0)
 			{
-				//Show message
-				showFullMessage((char*) "Please wait..", true);
-
-				//Set camera resolution to save
-				camera_setSaveRes();
-
-				//Set display mode to thermal
 				displayMode = displayMode_thermal;
-				EEPROM.write(eeprom_displayMode, displayMode_thermal);
+				EEPROM.write(eeprom_displayMode, displayMode);
+				camera_setSaveRes();
 				return true;
 			}
-
-			//Visual or combined
-			if ((pressedButton == 1) || (pressedButton == 2))
+			if ((pressed == 1 || pressed == 2) && checkDiagnostic(diag_camera))
 			{
-				//If the visual camera is not working
-				if (!checkDiagnostic(diag_camera))
-				{
-					showFullMessage((char*) "Cam not connected", true);
-					delay(1000);
-					return false;
-				}
-
-				//Show message
-				showFullMessage((char*) "Please wait..", true);
-
-				//Set camera resolution to streaming
+				displayMode = (pressed == 1) ? displayMode_visual : displayMode_combined;
+				EEPROM.write(eeprom_displayMode, displayMode);
 				camera_setDisplayRes();
-
-				//Set display mode to visual
-				if (pressedButton == 1)
-				{
-					displayMode = displayMode_visual;
-					EEPROM.write(eeprom_displayMode, displayMode_visual);
-				}
-				//Set display mode to combined
-				else
-				{
-					displayMode = displayMode_combined;
-					EEPROM.write(eeprom_displayMode, displayMode_combined);
-				}
 				return true;
 			}
-			//Back
-			if (pressedButton == 3)
-				return false;
+			if (pressed == 1 || pressed == 2)
+			{
+				showFullMessage((char*)"Visual camera not connected", true);
+				delay(1000);
+				drawCards();
+			}
 		}
+		delay(5);
 	}
 }
 
-/* HQ Resolution Menu */
+/* HQ Resolution Selector (Teensy 3.6 V2: 160x120 vs 320x240) */
 void hqResolutionMenu()
 {
-	drawTitle((char*) "HQ Resolution");
-	buttons_deleteAllButtons();
-	buttons_setTextFont(smallFont);
-	buttons_addButton(20, 60, 130, 70, (char*) "Off (160x120)");
-	buttons_addButton(170, 60, 130, 70, (char*) "On (320x240)");
-	buttons_addButton(20, 150, 280, 70, (char*) "Save");
-	buttons_drawButtons();
-	if (hqRes)
-		buttons_setActive(1);
-	else
-		buttons_setActive(0);
-	//Touch handler
+	bool state = hqRes;
+	auto redraw = [&]() {
+		ui_beginScreen("HQ RESOLUTION", "V2 ONLY");
+		buttons_deleteAllButtons();
+		buttons_addButton(12,  46,  142, 120, (char*)"", 0x0010); // 0: Off
+		buttons_addButton(166, 46,  142, 120, (char*)"", 0x0010); // 1: On
+		buttons_addButton(12,  192, 142, 34,  (char*)"", 0x0010); // 2: < Back
+		buttons_addButton(166, 192, 142, 34,  (char*)"", 0x0010); // 3: Save
+		ui_drawCard(12,  46, 142, 120, "Standard", "160x120", !state);
+		ui_drawCard(166, 46, 142, 120, "HQ Bilinear", "320x240", state);
+		ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+		ui_drawPill(166, 192, 142, 34, "Save",   uiPill_primary);
+	};
+
+	redraw();
+	ui_waitTouchRelease();
+
 	while (true)
 	{
-		//touch pressed
-		if (touch_touched() == true)
+		if (checkSerial())
+			redraw();
+		if (touch_touched())
 		{
-			int pressedButton = buttons_checkButtons();
-			//Off
-			if (pressedButton == 0)
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0 && state)
 			{
-				if (hqRes)
-				{
-					hqRes = false;
-					buttons_setActive(0);
-					buttons_setInactive(1);
-				}
+				state = false;
+				ui_drawCard(12,  46, 142, 120, "Standard", "160x120", true);
+				ui_drawCard(166, 46, 142, 120, "HQ Bilinear", "320x240", false);
 			}
-			//On
-			else if (pressedButton == 1)
+			else if (pressed == 1 && !state)
 			{
-				if (!hqRes)
-				{
-					hqRes = true;
-					buttons_setActive(1);
-					buttons_setInactive(0);
-				}
+				state = true;
+				ui_drawCard(12,  46, 142, 120, "Standard", "160x120", false);
+				ui_drawCard(166, 46, 142, 120, "HQ Bilinear", "320x240", true);
 			}
-			//Save
-			else if (pressedButton == 2)
+			else if (pressed == 2)
 			{
-				//Change camera resolution
+				return;
+			}
+			else if (pressed == 3)
+			{
+				hqRes = state;
 				if (displayMode == displayMode_thermal)
 					camera_setSaveRes();
 				else
 					camera_setDisplayRes();
-
-				//Write new settings to EEPROM
 				EEPROM.write(eeprom_hqRes, hqRes);
-				break;
-			}
-		}
-	}
-}
-
-/* Draws the content of the main menu*/
-void drawMainMenu(byte pos)
-{
-	//Border
-	drawMainMenuBorder();
-	//Background
-	display_setColor(200, 200, 200);
-	display_fillRoundRect(6, 6, 314, 234);
-	//Buttons
-	buttons_deleteAllButtons();
-	//First page
-	if (pos == 0)
-	{
-		buttons_addButton(23, 28, 80, 80, icon1Bitmap, icon1Colors);
-		buttons_addButton(120, 28, 80, 80, icon2Bitmap, icon2Colors);
-		buttons_addButton(217, 28, 80, 80, icon3Bitmap, icon3Colors);
-	}
-	//Second page
-	if (pos == 1)
-	{
-		buttons_addButton(23, 28, 80, 80, icon4Bitmap, icon4Colors);
-		if (teensyVersion == teensyVersion_old)
-			buttons_addButton(120, 28, 80, 80, icon5Bitmap_1, icon5Colors);
-		else
-			buttons_addButton(120, 28, 80, 80, icon5Bitmap_2, icon5Colors);
-		buttons_addButton(217, 28, 80, 80, icon6Bitmap, icon6Colors);
-	}
-	//Third page
-	if (pos == 2)
-	{
-		buttons_addButton(23, 28, 80, 80, icon7Bitmap, icon7Colors);
-		if (teensyVersion == teensyVersion_old)
-			buttons_addButton(120, 28, 80, 80, icon8Bitmap_1, icon8Colors);
-		else
-			buttons_addButton(120, 28, 80, 80, icon8Bitmap_2, icon8Colors);
-		buttons_addButton(217, 28, 80, 80, icon9Bitmap, icon9Colors);
-	}
-	//Fourth page
-	if (pos == 3)
-	{
-		buttons_addButton(23, 28, 80, 80, icon10Bitmap, icon10Colors);
-		if (displayMode == displayMode_thermal)
-			buttons_addButton(120, 28, 80, 80, icon11_1Bitmap, icon11_1Colors);
-		else
-			buttons_addButton(120, 28, 80, 80, icon11_2Bitmap, icon11_2Colors);
-		buttons_addButton(217, 28, 80, 80, icon12Bitmap, icon12Colors);
-	}
-	buttons_addButton(23, 132, 80, 80, iconBWBitmap, iconBWColors);
-	buttons_addButton(120, 132, 80, 80, iconReturnBitmap, iconReturnColors);
-	buttons_addButton(217, 132, 80, 80, iconFWBitmap, iconFWColors);
-	buttons_drawButtons();
-}
-
-/* Select the action when the select button is pressed */
-bool mainMenuSelect(byte pos, byte page)
-{
-	//First page
-	if (page == 0)
-	{
-		//Change color
-		if (pos == 0)
-		{
-			return colorMenu();
-		}
-		//Change mode
-		if (pos == 1)
-		{
-			return modeMenu();
-		}
-		//Temperature limits
-		if (pos == 2)
-		{
-			return tempLimits();
-		}
-	}
-	//Second page
-	if (page == 1)
-	{
-		//Load menu
-		if (pos == 0)
-		{
-			loadFiles();
-		}
-		//File Transfer or Shutter
-		if (pos == 1)
-		{
-			if (teensyVersion == teensyVersion_old)
-				massStorage();
-			else
-				lepton_ffc(true);
-		}
-		//Settings
-		if (pos == 2)
-		{
-			settingsMenu();
-			settingsMenuHandler();
-		}
-	}
-	//Third page
-	if (page == 2)
-	{
-		//Display options
-		if (pos == 0)
-		{
-			return liveDispMenu();
-		}
-		//Laser or HQ resolution
-		if (pos == 1)
-		{
-			if (teensyVersion == teensyVersion_old)
-				toggleLaser(true);
-			else
-				hqResolutionMenu();
-		}
-		//Toggle display
-		if (pos == 2)
-		{
-			toggleDisplay();
-		}
-	}
-	//Fourth page
-	if (page == 3)
-	{
-		//Calibration
-		if (pos == 0)
-		{
-			return calibration();
-		}
-		//Isotherm or adjust visual
-		if (pos == 1)
-		{
-			if (displayMode == displayMode_thermal)
-				return hotColdMenu();
-			else
-				return adjustCombinedMenu();
-		}
-		//Points
-		if (pos == 2)
-		{
-			return tempPointsMenu();
-		}
-	}
-	return false;
-}
-
-/* Touch Handler for the Live Menu */
-void mainMenuHandler(byte* pos)
-{
-	//Main loop
-	while (true)
-	{
-		//Check for screen sleep
-		if (screenOffCheck())
-			drawMainMenu(*pos);
-
-		//Touch screen pressed
-		if (touch_touched() == true)
-		{
-			int pressedButton = buttons_checkButtons(true);
-			//FIRST BUTTON
-			if (pressedButton == 0)
-			{
-				//Leave menu
-				if (mainMenuSelect(0, *pos))
-					break;
-			}
-			//SECOND BUTTON
-			if (pressedButton == 1)
-			{
-				//Leave menu
-				if (mainMenuSelect(1, *pos))
-					break;
-			}
-			//THIRD BUTTON
-			if (pressedButton == 2)
-			{
-				//Leave menu
-				if (mainMenuSelect(2, *pos))
-					break;
-			}
-			//BACKWARD
-			else if (pressedButton == 3)
-			{
-				if (*pos > 0)
-					*pos = *pos - 1;
-				else if (*pos == 0)
-					*pos = 3;
-			}
-			//EXIT
-			if (pressedButton == 4)
-			{
-				showFullMessage((char*) "Please wait..", true);
 				return;
 			}
-			//FORWARD
-			else if (pressedButton == 5)
-			{
-				if (*pos < 3)
-					*pos = *pos + 1;
-				else if (*pos == 3)
-					*pos = 0;
-			}
-			drawMainMenu(*pos);
 		}
+		delay(5);
 	}
 }
 
-/* Start live menu */
+/* Draw the 2-page Main Menu with >=12px safe bezel margins and inset bottom bar. */
+void drawMainMenu(byte pos)
+{
+	static const TileSpec kPage0[6] = {
+		{12,  36,  "Palette",  0, true},
+		{114, 36,  "Range",    1, false},
+		{216, 36,  "FFC",      2, false},
+		{12,  112, "Points",   3, false},
+		{114, 112, "Gallery",  4, false},
+		{216, 112, "Settings", 7, false}
+	};
+
+	const bool hasCam = checkDiagnostic(diag_camera);
+	const bool isThermal = (displayMode == displayMode_thermal);
+	const bool isV1 = (teensyVersion == teensyVersion_old);
+
+	TileSpec page1[6] = {
+		{12,  36,  "Overlays", 6, false},
+		{114, 36,  isThermal ? "Isotherm" : "Adj.Comb", static_cast<byte>(isThermal ? 8 : 14), false},
+		{216, 36,  "Status",   9, false},
+		{12,  112, hasCam ? "Mode" : "Theme", static_cast<byte>(hasCam ? 5 : 13), false},
+		{114, 112, "Video",    12, false},
+		{216, 112, isV1 ? (laserEnabled ? "Laser ON" : "Laser") : "HQ Res", static_cast<byte>(isV1 ? 10 : 11), isV1 && laserEnabled}
+	};
+
+	ui_beginScreen((pos == 0) ? "MAIN MENU  1/2" : "MAIN MENU  2/2", ui_themeName(uiThemeMode));
+
+	buttons_deleteAllButtons();
+	const TileSpec* tiles = (pos == 0) ? kPage0 : page1;
+	for (int i = 0; i < 6; ++i)
+	{
+		buttons_addButton(tiles[i].x, tiles[i].y, 92, 68, (char*)"", 0x0010);
+		drawModernMenuTile(tiles[i]);
+	}
+
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010); // 6: < Live
+	buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010); // 7: More > / < Page 1
+	ui_drawPill(12,  192, 142, 34, "< Live", uiPill_primary);
+	ui_drawPill(166, 192, 142, 34, (pos == 0) ? "More >" : "< Page 1", uiPill_secondary);
+}
+
+/* Dispatch the selected tile on page 0 or page 1. Returns true to exit back to Live Mode. */
+bool mainMenuSelect(byte pos, byte page)
+{
+	if (page == 0)
+	{
+		switch (pos)
+		{
+		case 0: return colorMenu();
+		case 1: return tempLimits();
+		case 2: lepton_ffc(true); return true;
+		case 3: return tempPointsMenu();
+		case 4: loadFiles(); return false;
+		case 5: settingsMenu(); settingsMenuHandler(); return false;
+		default: return false;
+		}
+	}
+	switch (pos)
+	{
+	case 0: return liveDispMenu();
+	case 1: return (displayMode == displayMode_thermal) ? hotColdMenu() : adjustCombinedMenu();
+	case 2: showStatusScreen(); return false;
+	case 3:
+		if (checkDiagnostic(diag_camera)) return modeMenu();
+		themeMenu();
+		return false;
+	case 4: videoMode(); return false;
+	case 5:
+		if (teensyVersion == teensyVersion_old) toggleLaser(true);
+		else hqResolutionMenu();
+		return false;
+	default: return false;
+	}
+}
+
+/* Touch handler for the main menu (continuously polls checkSerial() so Studio connects from any menu). */
+void mainMenuHandler(byte* pos)
+{
+	if (*pos > 1) *pos = 0;
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		if (checkSerial() || screenOffCheck())
+			drawMainMenu(*pos);
+
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 6) return;
+			if (pressed == 7)
+			{
+				*pos = (*pos == 0) ? 1 : 0;
+				drawMainMenu(*pos);
+				continue;
+			}
+			if (pressed >= 0 && pressed <= 5)
+			{
+				if (mainMenuSelect(static_cast<byte>(pressed), *pos))
+					return;
+				drawMainMenu(*pos);
+				ui_waitTouchRelease();
+			}
+		}
+		delay(5);
+	}
+}
+
+/* Open the on-device main menu and cleanly re-arm Live Mode upon exit. */
 void mainMenu()
 {
-	//Set show menu to opened
 	showMenu = showMenu_opened;
-
-	//Position in the main menu
 	static byte mainMenuPos = 0;
 
-	//Draw content
 	drawMainMenu(mainMenuPos);
-
-	//Touch handler - return true if exit to Main menu, otherwise false
 	mainMenuHandler(&mainMenuPos);
 
-	//Restore old fonts
 	display_setFont(smallFont);
 	buttons_setTextFont(smallFont);
-
-	//Delete the old buttons
 	buttons_deleteAllButtons();
 
-	//Wait a short time
-	delay(500);
-
-	//Clear serial buffer
+	ui_waitTouchReleaseAndLockout(250u);
 	Serial.clear();
-
-	//Disable menu marker
-	showMenu = showMenu_disabled;
 }

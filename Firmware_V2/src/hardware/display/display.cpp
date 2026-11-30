@@ -21,6 +21,7 @@
 #include <SPI.h>
 #include <hardware.h>
 #include <EEPROM.h>
+#include <v2_core.h>
 #include <display.h>
 
 /*################# DATA TYPES, CONSTANTS & MACRO DEFINITIONS #################*/
@@ -427,11 +428,20 @@ void display_drawPixel(int x, int y)
 	//Out of borders, return
 	if ((x < 0) || (x >= 320) || (y < 0) || (y >= 240))
 		return;
+	word color = (fch << 8) | fcl;
+	if (display_writeToImage) {
+		if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer) {
+			bigBuffer[y * 320 + x] = color;
+		} else if (smallBuffer) {
+			smallBuffer[(y >> 1) * 160 + (x >> 1)] = color;
+		}
+		return;
+	}
 	//Send pixel coordinates and color to screen
 	SPI.beginTransaction(SPISettings(SPICLOCK, MSBFIRST, SPI_MODE0));
 	display_setAddr(x, y, x, y);
 	display_writecommand_cont(ILI9341_RAMWR);
-	display_writedata16_last(fch << 8 | fcl);
+	display_writedata16_last(color);
 	SPI.endTransaction();
 }
 
@@ -439,15 +449,34 @@ void display_drawPixel(int x, int y)
 void display_drawHLine(int x, int y, int l)
 {
 	//Clipping
-	if ((x >= 320) || (y >= 240))
+	if (l <= 0 || (y < 0) || (y >= 240) || (x >= 320))
+		return;
+	if (x < 0) {
+		l += x;
+		x = 0;
+	}
+	if (l <= 0)
 		return;
 	if ((x + l - 1) >= 320)
 		l = 320 - x;
+	word color = (fch << 8 | fcl);
+	if (display_writeToImage) {
+		if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer) {
+			uint16_t* row = &bigBuffer[y * 320 + x];
+			for (int i = 0; i < l; ++i) row[i] = color;
+		} else if (smallBuffer) {
+			int sx0 = x >> 1;
+			int sx1 = (x + l - 1) >> 1;
+			int sy = y >> 1;
+			uint16_t* row = &smallBuffer[sy * 160];
+			for (int sx = sx0; sx <= sx1; ++sx) row[sx] = color;
+		}
+		return;
+	}
 
 	SPI.beginTransaction(SPISettings(SPICLOCK, MSBFIRST, SPI_MODE0));
 	display_setAddr(x, y, x + l - 1, y);
 	display_writecommand_cont(ILI9341_RAMWR);
-	word color = (fch << 8 | fcl);
 	while (l-- > 1) {
 		display_writedata16_cont(color);
 	}
@@ -459,15 +488,32 @@ void display_drawHLine(int x, int y, int l)
 void display_drawVLine(int x, int y, int l)
 {
 	//Clipping
-	if ((x >= 320) || (y >= 240))
+	if (l <= 0 || (x < 0) || (x >= 320) || (y >= 240))
+		return;
+	if (y < 0) {
+		l += y;
+		y = 0;
+	}
+	if (l <= 0)
 		return;
 	if ((y + l - 1) >= 240)
 		l = 240 - y;
+	word color = (fch << 8 | fcl);
+	if (display_writeToImage) {
+		if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer) {
+			for (int i = 0; i < l; ++i) bigBuffer[(y + i) * 320 + x] = color;
+		} else if (smallBuffer) {
+			int sx = x >> 1;
+			int sy0 = y >> 1;
+			int sy1 = (y + l - 1) >> 1;
+			for (int sy = sy0; sy <= sy1; ++sy) smallBuffer[sy * 160 + sx] = color;
+		}
+		return;
+	}
 
 	SPI.beginTransaction(SPISettings(SPICLOCK, MSBFIRST, SPI_MODE0));
 	display_setAddr(x, y, x, y + l - 1);
 	display_writecommand_cont(ILI9341_RAMWR);
-	word color = (fch << 8 | fcl);
 	while (l-- > 1) {
 		display_writedata16_cont(color);
 	}
@@ -574,6 +620,14 @@ void display_drawLine(int x1, int y1, int x2, int y2)
 /* Fill the screen by RGB565 color */
 void display_fillScr(word color)
 {
+	if (display_writeToImage) {
+		if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer) {
+			for (uint32_t i = 0; i < 76800u; ++i) bigBuffer[i] = color;
+		} else if (smallBuffer) {
+			for (uint32_t i = 0; i < 19200u; ++i) smallBuffer[i] = color;
+		}
+		return;
+	}
 	int x = 0;
 	int y = 0;
 	SPI.beginTransaction(SPISettings(SPICLOCK, MSBFIRST, SPI_MODE0));
@@ -627,16 +681,38 @@ void display_fillRect(int x1, int y1, int x2, int y2)
 	//Clipping
 	if ((x1 >= 320) || (y1 >= 240))
 		return;
+	if (x1 < 0) { w += x1; x1 = 0; }
+	if (y1 < 0) { h += y1; y1 = 0; }
+	if (w <= 0 || h <= 0)
+		return;
 	if ((x1 + w - 1) >= 320)
 		w = 320 - x1;
 	if ((y1 + h - 1) >= 240)
 		h = 240 - y1;
+	word color = (fch << 8 | fcl);
+	if (display_writeToImage) {
+		if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer) {
+			for (int yy = y1; yy < y1 + h; ++yy) {
+				uint16_t* row = &bigBuffer[yy * 320 + x1];
+				for (int xx = 0; xx < w; ++xx) row[xx] = color;
+			}
+		} else if (smallBuffer) {
+			int sx0 = x1 >> 1;
+			int sx1 = (x1 + w - 1) >> 1;
+			int sy0 = y1 >> 1;
+			int sy1 = (y1 + h - 1) >> 1;
+			for (int sy = sy0; sy <= sy1; ++sy) {
+				uint16_t* row = &smallBuffer[sy * 160];
+				for (int sx = sx0; sx <= sx1; ++sx) row[sx] = color;
+			}
+		}
+		return;
+	}
 
 	//Send to display
 	SPI.beginTransaction(SPISettings(SPICLOCK, MSBFIRST, SPI_MODE0));
 	display_setAddr(x1, y1, x1 + w - 1, y1 + h - 1);
 	display_writecommand_cont(ILI9341_RAMWR);
-	word color = (fch << 8 | fcl);
 	for (int y = h; y > 0; y--) {
 		for (int x = w; x > 1; x--) {
 			display_writedata16_cont(color);
@@ -1492,6 +1568,39 @@ uint16_t display_readPixel(int16_t x, int16_t y)
 
 	SPI.endTransaction();
 	return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+}
+
+/* Alpha-blend a rectangle directly into the active RAM framebuffer (V2 320x240 or V1 160x120) */
+void display_blendRect(int x, int y, int w, int h, word color, uint8_t alpha_num_of_8)
+{
+	if (!display_writeToImage || w <= 0 || h <= 0) return;
+	if (x < 0) { w += x; x = 0; }
+	if (y < 0) { h += y; y = 0; }
+	if (x + w > 320) w = 320 - x;
+	if (y + h > 240) h = 240 - y;
+	if (w <= 0 || h <= 0) return;
+
+	if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer) {
+		for (int yy = y; yy < y + h; ++yy) {
+			uint16_t* row = &bigBuffer[yy * 320 + x];
+			for (int xx = 0; xx < w; ++xx) {
+				row[xx] = v2_core::blend_rgb565(row[xx], color, alpha_num_of_8);
+			}
+		}
+	} else if (smallBuffer) {
+		int sx0 = x >> 1;
+		int sx1 = (x + w - 1) >> 1;
+		int sy0 = y >> 1;
+		int sy1 = (y + h - 1) >> 1;
+		if (sx1 >= 160) sx1 = 159;
+		if (sy1 >= 120) sy1 = 119;
+		for (int sy = sy0; sy <= sy1; ++sy) {
+			uint16_t* row = &smallBuffer[sy * 160];
+			for (int sx = sx0; sx <= sx1; ++sx) {
+				row[sx] = v2_core::blend_rgb565(row[sx], color, alpha_num_of_8);
+			}
+		}
+	}
 }
 
 /* Write RGB565 data to the screen */

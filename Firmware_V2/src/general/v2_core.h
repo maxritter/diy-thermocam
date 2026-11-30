@@ -68,6 +68,29 @@ void format_float_2dp(char* out, size_t outSize, float val);
 // Clamp an integer temperature display string to safe bounds for colorbar/labels.
 void format_temp_int(char* out, size_t outSize, float val);
 
+// Fused single-pass min/max + position scan (halves buffer passes per frame).
+struct MinMaxStats {
+	uint16_t min_val = 65535;
+	uint16_t max_val = 0;
+	uint16_t min_pos = 0;
+	uint16_t max_pos = 0;
+};
+void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out);
+
+// Fast integer RGB565 alpha blend (alpha_num_of_8 in 0..8).
+uint16_t blend_rgb565(uint16_t bg, uint16_t fg, uint8_t alpha_num_of_8);
+
+// Fast resize + center for combined visual/thermal alignment using memmove (O(W*H) instead of O(shift*W*H)).
+void resize_and_center_u16(uint16_t* buf, int w, int h, float factor, uint16_t fill_pixel = 0xFFFFu);
+
+// Bulk BMP 640px row expansion helpers (little-endian RGB565, 1280 bytes/row).
+void bmp_expand_row_160_to_640(const uint16_t* src_row_160, uint8_t* dst_1280);
+void bmp_expand_row_320_to_640(const uint16_t* src_row_320, uint8_t* dst_1280);
+
+// Bulk big-endian 16-bit pack/unpack for lossless V1/V2/V3/V4 .DAT I/O.
+void pack_be16_row(const uint16_t* src, uint8_t* dst, size_t count);
+void unpack_be16_row(const uint8_t* src, uint16_t* dst, size_t count);
+
 }  // namespace v2_core
 
 #endif /* V2_CORE_H */

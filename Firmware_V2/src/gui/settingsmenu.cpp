@@ -1,1330 +1,627 @@
 /*
-*
-* SETTINGS MENU - Adjust different on-device settings
-*
-* DIY-Thermocam Firmware
-*
-* GNU General Public License v3.0
-*
-* Copyright by Max Ritter
-*
-* http://www.diy-thermocam.net
-* https://github.com/maxritter/DIY-Thermocam
-*
-*/
-
-/*################################# INCLUDES ##################################*/
+ * SETTINGS MENU - Modern 2026 General, Hardware, Display & Theme Settings (V1 & V2)
+ *
+ * DIY-Thermocam Firmware — GNU GPL v3.0 — Copyright by Max Ritter
+ * http://www.diy-thermocam.net | https://github.com/maxritter/diy-thermocam
+ */
 
 #include <Arduino.h>
+#include <EEPROM.h>
+#include <TimeLib.h>
+#include <stdio.h>
+#include <string.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
 #include <display.h>
 #include <gui.h>
 #include <hardware.h>
 #include <mainmenu.h>
-#include <Time.h>
 #include <fonts.h>
+#include <lepton.h>
+#include <calibration.h>
 #include <touchscreen.h>
-#include <EEPROM.h>
 #include <battery.h>
 #include <sd.h>
 #include <create.h>
 #include <buttons.h>
+#include <massstorage.h>
+#include <connection.h>
 #include <settingsmenu.h>
 
-/*######################## PUBLIC FUNCTION BODIES #############################*/
+namespace {
 
-/* Draw the GUI elements for the adjust combined menu */
-void adjustCombinedGUI() {
-	//Color and font
-	changeTextColor();
-	display_setFont(bigFont);
-	display_setBackColor(VGA_TRANSPARENT);
+struct StepperSpec {
+	const char* title;
+	int minVal;
+	int maxVal;
+	bool wrap;
+	bool firstStart;
+	int (*readVal)();
+	void (*writeVal)(int);
+	void (*onReturn)(bool);
+};
 
-	//Down arrow
-	display_drawLine(149, 225, 159, 235);
-	display_drawLine(150, 225, 160, 235);
-	display_drawLine(151, 225, 161, 235);
-	display_drawLine(159, 235, 169, 225);
-	display_drawLine(160, 235, 170, 225);
-	display_drawLine(161, 235, 171, 225);
-	//Left arrow
-	display_drawLine(15, 109, 5, 119);
-	display_drawLine(15, 110, 5, 120);
-	display_drawLine(15, 111, 5, 121);
-	display_drawLine(5, 119, 15, 129);
-	display_drawLine(5, 120, 15, 130);
-	display_drawLine(5, 121, 15, 131);
-	//Up arrow
-	display_drawLine(149, 15, 159, 5);
-	display_drawLine(150, 15, 160, 5);
-	display_drawLine(151, 15, 161, 5);
-	display_drawLine(159, 5, 169, 15);
-	display_drawLine(160, 5, 170, 15);
-	display_drawLine(161, 5, 171, 15);
-	//Right arrow
-	display_drawLine(305, 109, 315, 119);
-	display_drawLine(305, 110, 315, 120);
-	display_drawLine(305, 111, 315, 121);
-	display_drawLine(315, 119, 305, 129);
-	display_drawLine(315, 120, 305, 130);
-	display_drawLine(315, 121, 305, 131);
-	//Decrease
-	display_drawLine(5, 224, 25, 224);
-	display_drawLine(5, 225, 25, 225);
-	display_drawLine(5, 226, 25, 226);
-	//Increase
-	display_drawLine(5, 14, 25, 14);
-	display_drawLine(5, 15, 25, 15);
-	display_drawLine(5, 16, 25, 16);
-	display_drawLine(14, 5, 14, 25);
-	display_drawLine(15, 5, 15, 25);
-	display_drawLine(16, 5, 16, 25);
-
-	//Alpha level
-	display_print('A', 300, 5);
-
-	//Color for confirm
-	display_setColor(0, 255, 0);
-	//Confirm button
-	display_drawLine(294, 225, 304, 235);
-	display_drawLine(295, 225, 305, 235);
-	display_drawLine(296, 225, 306, 235);
-	display_drawLine(304, 235, 314, 215);
-	display_drawLine(305, 235, 315, 215);
-	display_drawLine(306, 235, 316, 215);
-
-	//Restore old font
-	display_setFont(smallFont);
-}
-
-/* Refresh the screen content in adjust combined menu */
-void adjustCombinedRefresh() {
-	//Create the combined image
-	createVisCombImg();
-
-	//Display it on the screen
-	displayBuffer();
-
-	//Display the GUI
-	adjustCombinedGUI();
-}
-
-/* Shows on the screen that is refreshes */
-void adjustCombinedLoading() {
-	//Set Text Color
-	changeTextColor();
-	//set Background transparent
-	display_setBackColor(VGA_TRANSPARENT);
-	//Give the user a hint that it tries to save
-	display_setFont(bigFont);
-	//Show text
-	display_print((char*) "Please wait..", CENTER, 110);
-	//Return to small font
-	display_setFont(smallFont);
-}
-
-/* Switch the current preset menu item */
-void adjustCombinedPresetSaveString(int pos) {
-	char* text = (char*) "";
-	switch (pos) {
-	case 0:
-		text = (char*) "Temporary";
-		break;
-	case 1:
-		text = (char*) "Preset 1";
-		break;
-	case 2:
-		text = (char*) "Preset 2";
-		break;
-	case 3:
-		text = (char*) "Preset 3";
-		break;
-	}
-	mainMenuSelection(text);
-}
-
-/* Menu to save the adjust combined settings to a preset */
-bool adjustCombinedPresetSaveMenu() {
-	//Save the current position inside the menu
-	byte menuPos = 1;
-	//Border
-	drawMainMenuBorder();
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Select Preset");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Draw the current item
-	adjustCombinedPresetSaveString(menuPos);
-	//Save the current position inside the menu
-	while (true) {
-		//Touch screen pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3) {
-				switch (menuPos) {
-					//Temporary
-				case 0:
-					EEPROM.write(eeprom_adjCombPreset, adjComb_temporary);
-					break;
-					//Preset 1
-				case 1:
-					EEPROM.write(eeprom_adjComb1Left, adjCombLeft);
-					EEPROM.write(eeprom_adjComb1Right, adjCombRight);
-					EEPROM.write(eeprom_adjComb1Up, adjCombUp);
-					EEPROM.write(eeprom_adjComb1Down, adjCombDown);
-					EEPROM.write(eeprom_adjComb1Alpha, round(adjCombAlpha * 100.0));
-					EEPROM.write(eeprom_adjComb1Factor, round(adjCombFactor * 100.0));
-					EEPROM.write(eeprom_adjComb1Set, eeprom_setValue);
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset1);
-					break;
-					//Preset 2
-				case 2:
-					EEPROM.write(eeprom_adjComb2Left, adjCombLeft);
-					EEPROM.write(eeprom_adjComb2Right, adjCombRight);
-					EEPROM.write(eeprom_adjComb2Up, adjCombUp);
-					EEPROM.write(eeprom_adjComb2Down, adjCombDown);
-					EEPROM.write(eeprom_adjComb2Alpha, round(adjCombAlpha * 100.0));
-					EEPROM.write(eeprom_adjComb2Factor, round(adjCombFactor * 100.0));
-					EEPROM.write(eeprom_adjComb2Set, eeprom_setValue);
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset2);
-					break;
-					//Preset 3
-				case 3:
-					EEPROM.write(eeprom_adjComb3Left, adjCombLeft);
-					EEPROM.write(eeprom_adjComb3Right, adjCombRight);
-					EEPROM.write(eeprom_adjComb3Up, adjCombUp);
-					EEPROM.write(eeprom_adjComb3Down, adjCombDown);
-					EEPROM.write(eeprom_adjComb3Alpha, round(adjCombAlpha * 100.0));
-					EEPROM.write(eeprom_adjComb3Factor, round(adjCombFactor * 100.0));
-					EEPROM.write(eeprom_adjComb3Set, eeprom_setValue);
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset3);
-					break;
-				}
-				return true;
-			}
-			//BACKWARD
-			else if (pressedButton == 0) {
-				if (menuPos > 0)
-					menuPos--;
-				else if (menuPos == 0)
-					menuPos = 3;
-			}
-			//FORWARD
-			else if (pressedButton == 1) {
-				if (menuPos < 3)
-					menuPos++;
-				else if (menuPos == 3)
-					menuPos = 0;
-			}
-			//BACK
-			else if (pressedButton == 2)
-				return false;
-			//Change the menu name
-			adjustCombinedPresetSaveString(menuPos);
-		}
-	}
-}
-
-/* Touch handler for the new adjust combined menu */
-void adjustCombinedNewMenuHandler(bool firstStart) {
-	//Touch handler
-	while (true) {
-		//Touch pressed
-		if (touch_touched() == true) {
-			//Get coordinates
-			TS_Point p = touch_getPoint();
-			uint16_t x = p.x;
-			uint16_t y = p.y;
-			//Increase
-			if ((x >= 0) && (x <= 50) && (y >= 0) && (y <= 50)) {
-				if (adjCombFactor < 1.0) {
-					adjustCombinedLoading();
-					adjCombFactor += 0.02;
-					adjustCombinedRefresh();
-				}
-			}
-			//Decrease
-			else if ((x >= 0) && (x <= 50) && (y >= 190) && (y <= 240)) {
-				if (adjCombFactor > 0.70) {
-					adjustCombinedLoading();
-					adjCombFactor -= 0.02;
-					adjustCombinedRefresh();
-				}
-			}
-			//Left
-			else if ((x >= 0) && (x <= 50) && (y >= 95) && (y <= 145)) {
-				if (adjCombLeft < 10) {
-					adjustCombinedLoading();
-					if (adjCombRight > 0)
-						adjCombRight -= 1;
-					else
-						adjCombLeft += 1;
-					adjustCombinedRefresh();
-				}
-			}
-			//Right
-			else if ((x >= 270) && (x <= 320) && (y >= 95) && (y <= 145)) {
-				if (adjCombRight < 10) {
-					adjustCombinedLoading();
-					if (adjCombLeft > 0)
-						adjCombLeft -= 1;
-					else
-						adjCombRight += 1;
-					adjustCombinedRefresh();
-				}
-			}
-			//Up
-			else if ((x >= 135) && (x <= 185) && (y >= 0) && (y <= 50)) {
-				if (adjCombUp < 10) {
-					adjustCombinedLoading();
-					if (adjCombDown > 0)
-						adjCombDown -= 1;
-					else
-						adjCombUp += 1;
-					adjustCombinedRefresh();
-				}
-			}
-			//Down
-			else if ((x >= 135) && (x <= 185) && (y >= 190) && (y <= 240)) {
-				if (adjCombDown < 10) {
-					adjustCombinedLoading();
-					if (adjCombUp > 0)
-						adjCombUp -= 1;
-					else
-						adjCombDown += 1;
-					adjustCombinedRefresh();
-				}
-			}
-			//OK
-			else if ((x >= 270) && (x <= 320) && (y >= 190) && (y <= 240)) {
-				//Preset chooser
-				if (!firstStart) {
-					if (adjustCombinedPresetSaveMenu())
-						return;
-					else
-						adjustCombinedRefresh();
-				}
-				//First start, save as preset 1
-				else {
-					EEPROM.write(eeprom_adjComb1Left, adjCombLeft);
-					EEPROM.write(eeprom_adjComb1Right, adjCombRight);
-					EEPROM.write(eeprom_adjComb1Up, adjCombUp);
-					EEPROM.write(eeprom_adjComb1Down, adjCombDown);
-					EEPROM.write(eeprom_adjComb1Alpha, round(adjCombAlpha * 100.0));
-					EEPROM.write(eeprom_adjComb1Factor, round(adjCombFactor * 100.0));
-					EEPROM.write(eeprom_adjComb1Set, eeprom_setValue);
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset1);
-					return;
-				}
-			}
-			//Refresh
-			else if ((x >= 50) && (x <= 270) && (y >= 50) && (y <= 210)) {
-				adjustCombinedLoading();
-				adjustCombinedRefresh();
-			}
-			//Change alpha
-			else if ((x >= 270) && (x <= 320) && (y >= 0) && (y <= 50)) {
-				char buffer[20];
-				if (adjCombAlpha < 0.7)
-					adjCombAlpha += 0.1;
-				else
-					adjCombAlpha = 0.3;
-				sprintf(buffer, "Alpha set to %.1f", adjCombAlpha);
-				display_setFont(bigFont);
-				changeTextColor();
-				display_print(buffer, CENTER, 110);
-				display_setFont(smallFont);
-				adjustCombinedRefresh();
-			}
-		}
-	}
-}
-
-/* Adjust combined new menu */
-void adjustCombinedNewMenu(bool firstStart) {
-	//Show loading message
-	showFullMessage((char*)"Please wait..");
-	//Prepare the preview image
-	byte displayMode_old = displayMode;
-	displayMode = displayMode_combined;
-	//Load the defaults
-	adjCombDown = 0;
-	adjCombUp = 0;
-	adjCombLeft = 0;
-	adjCombRight = 0;
-	adjCombAlpha = 0.5;
-	adjCombFactor = 1.0;
-	//Show the preview image
-	adjustCombinedRefresh();
-	//Run the handler and
-	adjustCombinedNewMenuHandler(firstStart);
-	//Show message
-	showFullMessage((char*) "Please wait..");
-	//Restore the old mode
-	displayMode = displayMode_old;
-}
-
-/* Switch the current temperature menu item */
-void adjustCombinedString(int pos) {
-	char* text = (char*) "";
-	switch (pos) {
-	case 0:
-		text = (char*) "New";
-		break;
-	case 1:
-		text = (char*) "Preset 1";
-		break;
-	case 2:
-		text = (char*) "Preset 2";
-		break;
-	case 3:
-		text = (char*) "Preset 3";
-		break;
-	}
-	mainMenuSelection(text);
-}
-
-/* Menu to save the adjust combined settings to a preset */
-bool adjustCombinedMenu() {
-	//Save the current position inside the menu
-	byte adjCombMenuPos = 0;
-	//Background
-	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Adjust Combined");
-	//Draw the selection menu
-	drawSelectionMenu();
-	//Draw the current item
-	adjustCombinedString(adjCombMenuPos);
-	//Save the current position inside the menu
-	while (true) {
-		//Touch screen pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3) {
-				switch (adjCombMenuPos) {
-					//New
-				case 0:
-					adjustCombinedNewMenu();
-					return true;
-					//Load Preset 1
-				case 1:
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset1);
-					break;
-					//Load Preset 2
-				case 2:
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset2);
-					break;
-					//Load Preset 3
-				case 3:
-					EEPROM.write(eeprom_adjCombPreset, adjComb_preset3);
-					break;
-				}
-				//Read config from EEPROM
-				readAdjustCombined();
-				return true;
-			}
-			//BACKWARD
-			else if (pressedButton == 0) {
-				if (adjCombMenuPos > 0)
-					adjCombMenuPos--;
-				else if (adjCombMenuPos == 0)
-					adjCombMenuPos = 3;
-			}
-			//FORWARD
-			else if (pressedButton == 1) {
-				if (adjCombMenuPos < 3)
-					adjCombMenuPos++;
-				else if (adjCombMenuPos == 3)
-					adjCombMenuPos = 0;
-			}
-			//BACK
-			else if (pressedButton == 2)
-				return false;
-
-			//Change the menu name
-			adjustCombinedString(adjCombMenuPos);
-		}
-	}
-}
-
-
-/* Second Menu */
-void secondMenu(bool firstStart) {
-	drawTitle((char*) "Second", firstStart);
+void runNumericStepper(const StepperSpec& spec)
+{
+	ui_beginScreen(spec.title, spec.firstStart ? "SETUP" : nullptr, spec.firstStart);
 	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	drawCenterElement(second());
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//Minus
-			if (pressedButton == 0) {
-				if (second() >= 0) {
-					if (second() > 0)
-						setTime(hour(), minute(), second() - 1, day(), month(),
-							year());
-					else if (second() == 0)
-						setTime(hour(), minute(), 59, day(), month(), year());
-					drawCenterElement(second());
-				}
+	buttons_setTextFont(bigFont);
+	buttons_addButton(12,  66,  72,  80, (char*)"-");
+	buttons_addButton(236, 66,  72,  80, (char*)"+");
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010); // 2: < Back
+	buttons_drawButton(0);
+	buttons_drawButton(1);
+	buttons_setTextFont(smallFont);
+	ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
+	drawCenterElement(spec.readVal());
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		checkSerial();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			int cur = spec.readVal();
+			if (pressed == 0)
+			{
+				int next = (cur > spec.minVal) ? (cur - 1) : (spec.wrap ? spec.maxVal : cur);
+				if (next != cur) { spec.writeVal(next); drawCenterElement(spec.readVal()); }
 			}
-			//Plus
-			else if (pressedButton == 1) {
-				if (second() <= 59) {
-					if (second() < 59)
-						setTime(hour(), minute(), second() + 1, day(), month(),
-							year());
-					else if (second() == 59)
-						setTime(hour(), minute(), 0, day(), month(), year());
-					drawCenterElement(second());
-				}
+			else if (pressed == 1)
+			{
+				int next = (cur < spec.maxVal) ? (cur + 1) : (spec.wrap ? spec.minVal : cur);
+				if (next != cur) { spec.writeVal(next); drawCenterElement(spec.readVal()); }
 			}
-			//Back
-			else if (pressedButton == 2) {
+			else if (pressed == 2)
+			{
 				Teensy3Clock.set(now());
-				timeMenu(firstStart);
-				break;
+				spec.onReturn(spec.firstStart);
+				return;
 			}
 		}
+		delay(5);
 	}
 }
 
-/* Minute Menu */
-void minuteMenu(bool firstStart) {
-	drawTitle((char*) "Minute", firstStart);
+void drawThreeTileSubmenu(const char* title, const char* b0, const char* v0,
+                          const char* b1, const char* v1,
+                          const char* b2, const char* v2, bool firstStart)
+{
+	ui_beginScreen(title, firstStart ? "SETUP" : nullptr, firstStart);
 	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	drawCenterElement(minute());
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//Minus
-			if (pressedButton == 0) {
-				if (minute() >= 0) {
-					if (minute() > 0)
-						setTime(hour(), minute() - 1, second(), day(), month(),
-							year());
-					else if (minute() == 0)
-						setTime(hour(), 59, second(), day(), month(), year());
-					drawCenterElement(minute());
-				}
-			}
-			//Plus
-			else if (pressedButton == 1) {
-				if (minute() <= 59) {
-					if (minute() < 59)
-						setTime(hour(), minute() + 1, second(), day(), month(),
-							year());
-					else if (minute() == 59)
-						setTime(hour(), 0, second(), day(), month(), year());
-					drawCenterElement(minute());
-				}
-			}
-			//Back
-			else if (pressedButton == 2) {
-				Teensy3Clock.set(now());
-				timeMenu(firstStart);
-				break;
-			}
-		}
+	buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+	ui_drawCard(12,  46,  142, 62, b0, v0, false);
+	ui_drawCard(166, 46,  142, 62, b1, v1, false);
+	ui_drawCard(12,  118, 142, 62, b2, v2, false);
+	if (firstStart)
+	{
+		buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010);
+		ui_drawPill(166, 192, 142, 34, "Save", uiPill_primary);
+	}
+	else
+	{
+		buttons_addButton(12, 192, 142, 34, (char*)"", 0x0010);
+		ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
 	}
 }
 
-/* Hour menu */
-void hourMenu(bool firstStart) {
-	drawTitle((char*) "Hour", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	drawCenterElement(hour());
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//Minus
-			if (pressedButton == 0) {
-				if (hour() >= 0) {
-					if (hour() > 0)
-						setTime(hour() - 1, minute(), second(), day(), month(),
-							year());
-					else if (hour() == 0)
-						setTime(23, minute(), second(), day(), month(), year());
-					drawCenterElement(hour());
-				}
-			}
-			//Plus
-			else if (pressedButton == 1) {
-				if (hour() <= 23) {
-					if (hour() < 23)
-						setTime(hour() + 1, minute(), second(), day(), month(),
-							year());
-					else if (hour() == 23)
-						setTime(0, minute(), second(), day(), month(), year());
-					drawCenterElement(hour());
-				}
-			}
-			//Back
-			else if (pressedButton == 2) {
-				Teensy3Clock.set(now());
-				timeMenu(firstStart);
-				break;
+void runThreeTileHandler(bool firstStart, void (*redraw)(bool), void (*act0)(bool), void (*act1)(bool), void (*act2)(bool))
+{
+	ui_waitTouchRelease();
+	while (true)
+	{
+		if (checkSerial())
+			redraw(firstStart);
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) act0(firstStart);
+			else if (pressed == 1) act1(firstStart);
+			else if (pressed == 2) act2(firstStart);
+			else if (pressed == 3)
+			{
+				if (!firstStart) generalMenu();
+				return;
 			}
 		}
+		delay(5);
 	}
 }
 
-/* Day Menu */
-void dayMenu(bool firstStart) {
-	drawTitle((char*) "Day", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	drawCenterElement(day());
-	//Touch handler
-	while (true) {
-		//touch press
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//Minus
-			if (pressedButton == 0) {
-				if (day() >= 1) {
-					if (day() > 1)
-						setTime(hour(), minute(), second(), day() - 1, month(),
-							year());
-					else if (day() == 1)
-						setTime(hour(), minute(), second(), 31, month(),
-							year());
-					drawCenterElement(day());
-				}
+bool runBinaryOptionMenu(const char* title, const char* opt0, const char* sub0,
+                         const char* opt1, const char* sub1,
+                         bool initialState, bool firstStart, bool allowOpt1 = true)
+{
+	bool state = initialState;
+	auto redraw = [&]() {
+		ui_beginScreen(title, firstStart ? "SETUP" : nullptr, firstStart);
+		buttons_deleteAllButtons();
+		buttons_addButton(12,  46,  142, 120, (char*)"", 0x0010);
+		buttons_addButton(166, 46,  142, 120, (char*)"", 0x0010);
+		ui_drawCard(12,  46, 142, 120, opt0, sub0, !state);
+		ui_drawCard(166, 46, 142, 120, opt1, sub1,  state);
+		if (firstStart)
+		{
+			buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010);
+			ui_drawPill(166, 192, 142, 34, "Set", uiPill_primary);
+		}
+		else
+		{
+			buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+			buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010);
+			ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+			ui_drawPill(166, 192, 142, 34, "Save",   uiPill_primary);
+		}
+	};
+
+	redraw();
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		if (checkSerial())
+			redraw();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0 && state)
+			{
+				state = false;
+				ui_drawCard(12,  46, 142, 120, opt0, sub0, true);
+				ui_drawCard(166, 46, 142, 120, opt1, sub1, false);
 			}
-			//Plus
-			else if (pressedButton == 1) {
-				if (day() <= 31) {
-					if (day() < 31)
-						setTime(hour(), minute(), second(), day() + 1, month(),
-							year());
-					else if (day() == 31)
-						setTime(hour(), minute(), second(), 1, month(), year());
-					drawCenterElement(day());
-				}
+			else if (pressed == 1 && !state && allowOpt1)
+			{
+				state = true;
+				ui_drawCard(12,  46, 142, 120, opt0, sub0, false);
+				ui_drawCard(166, 46, 142, 120, opt1, sub1, true);
 			}
-			//Back
-			else if (pressedButton == 2) {
-				Teensy3Clock.set(now());
-				dateMenu(firstStart);
-				break;
+			else if (pressed == 2)
+			{
+				return firstStart ? state : initialState;
+			}
+			else if (!firstStart && pressed == 3)
+			{
+				return state;
 			}
 		}
+		delay(5);
 	}
 }
 
-/* Month Menu */
-void monthMenu(bool firstStart) {
-	drawTitle((char*) "Month", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	drawCenterElement(month());
-	//Touch handler
-	while (true) {
-		//touch press
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//Minus
-			if (pressedButton == 0) {
-				if (month() >= 1) {
-					if (month() > 1)
-						setTime(hour(), minute(), second(), day(), month() - 1,
-							year());
-					else if (month() == 1)
-						setTime(hour(), minute(), second(), day(), 12, year());
-					drawCenterElement(month());
-				}
-			}
-			//Plus
-			else if (pressedButton == 1) {
-				if (month() <= 12) {
-					if (month() < 12)
-						setTime(hour(), minute(), second(), day(), month() + 1,
-							year());
-					else if (month() == 12)
-						setTime(hour(), minute(), second(), day(), 1, year());
-					drawCenterElement(month());
-				}
-			}
-			//Back
-			else if (pressedButton == 2) {
-				Teensy3Clock.set(now());
-				dateMenu(firstStart);
-				break;
-			}
-		}
-	}
-}
+void setSec(int v)  { setTime(hour(), minute(), v, day(), month(), year()); }
+void setMin(int v)  { setTime(hour(), v, second(), day(), month(), year()); }
+void setHr(int v)   { setTime(v, minute(), second(), day(), month(), year()); }
+void setDy(int v)   { setTime(hour(), minute(), second(), v, month(), year()); }
+void setMon(int v)  { setTime(hour(), minute(), second(), day(), v, year()); }
+void setYr(int v)   { setTime(hour(), minute(), second(), day(), month(), v); }
 
-/* Year Menu */
-void yearMenu(bool firstStart) {
-	drawTitle((char*) "Year", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	drawCenterElement(year());
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//Minus
-			if (pressedButton == 0) {
-				if (year() > 2017) {
-					setTime(hour(), minute(), second(), day(), month(),
-						year() - 1);
-					drawCenterElement(year());
-				}
-			}
-			//Plus
-			else if (pressedButton == 1) {
-				if (year() < 2099) {
-					setTime(hour(), minute(), second(), day(), month(),
-						year() + 1);
-					drawCenterElement(year());
-				}
-			}
-			//Back
-			else if (pressedButton == 2) {
-				Teensy3Clock.set(now());
-				dateMenu(firstStart);
-				break;
-			}
-		}
-	}
-}
+} // namespace
 
-/* Calibrate the battery gauge */
+void secondMenu(bool firstStart) { runNumericStepper({"SET SECOND", 0, 59, true, firstStart, []() { return second(); }, setSec, timeMenu}); }
+void minuteMenu(bool firstStart) { runNumericStepper({"SET MINUTE", 0, 59, true, firstStart, []() { return minute(); }, setMin, timeMenu}); }
+void hourMenu(bool firstStart)   { runNumericStepper({"SET HOUR",   0, 23, true, firstStart, []() { return hour(); },   setHr,  timeMenu}); }
+void dayMenu(bool firstStart)    { runNumericStepper({"SET DAY",    1, 31, true, firstStart, []() { return day(); },    setDy,  dateMenu}); }
+void monthMenu(bool firstStart)  { runNumericStepper({"SET MONTH",  1, 12, true, firstStart, []() { return month(); },  setMon, dateMenu}); }
+void yearMenu(bool firstStart)   { runNumericStepper({"SET YEAR", 2016, 2099, false, firstStart, []() { return year(); }, setYr, dateMenu}); }
+
 void batteryGauge()
 {
-	//Title & Background
-	drawTitle((char*) "Battery Gauge", true);
-	display_setColor(VGA_BLACK);
-	display_setFont(smallFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*)"Do you want to calibrate the", CENTER, 75);
-	display_print((char*)"battery gauge? Fully charge the", CENTER, 95);
-	display_print((char*)"battery first (LED green/blue).", CENTER, 115);
-	//Draw the buttons
+	if (ui_confirmDialog("BATTERY GAUGE", "Calibrate battery gauge now?",
+		"Fully charge the battery first", "until the charge LED turns green.", true, false))
+	{
+		checkBattery(false, true);
+		showFullMessage((char*)"Battery gauge calibrated", true);
+		delay(1000);
+	}
+	hardwareMenu();
+}
+
+void dateMenu(bool firstStart)
+{
+	char d[8], m[8], y[8];
+	snprintf(d, sizeof(d), "%02d", day());
+	snprintf(m, sizeof(m), "%02d", month());
+	snprintf(y, sizeof(y), "%04d", year());
+	drawThreeTileSubmenu("DATE", "Day", d, "Month", m, "Year", y, firstStart);
+}
+void dateMenuHandler(bool firstStart) { runThreeTileHandler(firstStart, dateMenu, dayMenu, monthMenu, yearMenu); }
+
+void timeMenu(bool firstStart)
+{
+	char h[8], m[8], s[8];
+	snprintf(h, sizeof(h), "%02d", hour());
+	snprintf(m, sizeof(m), "%02d", minute());
+	snprintf(s, sizeof(s), "%02d", second());
+	drawThreeTileSubmenu("TIME", "Hour", h, "Minute", m, "Second", s, firstStart);
+}
+void timeMenuHandler(bool firstStart) { runThreeTileHandler(firstStart, timeMenu, hourMenu, minuteMenu, secondMenu); }
+
+void visualImageMenu(bool firstStart)
+{
+	if (firstStart) visualEnabled = checkDiagnostic(diag_camera);
+	visualEnabled = runBinaryOptionMenu(
+		"VISUAL JPEG", "Disabled", "Thermal only", "Save JPEG", "Save Visual",
+		visualEnabled, firstStart, checkDiagnostic(diag_camera));
+	EEPROM.write(eeprom_visualEnabled, visualEnabled);
+	if (!firstStart) generalMenu();
+}
+
+void convertImageMenu(bool firstStart)
+{
+	if (firstStart) convertEnabled = false;
+	convertEnabled = runBinaryOptionMenu(
+		"BMP CONVERSION", "Disabled", "RAW .DAT only", "Enabled", ".DAT + .BMP",
+		convertEnabled, firstStart);
+	EEPROM.write(eeprom_convertEnabled, convertEnabled);
+	if (!firstStart) generalMenu();
+}
+
+void generalMenu()
+{
+	char tBuf[12], dBuf[12];
+	snprintf(tBuf, sizeof(tBuf), "%02d:%02d", hour(), minute());
+	snprintf(dBuf, sizeof(dBuf), "%02d.%02d.%02d", day(), month(), year() % 100);
+	ui_beginScreen("GENERAL SETTINGS");
 	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(165, 160, 140, 55, (char*) "Yes");
-	buttons_addButton(15, 160, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	buttons_setTextFont(smallFont);;
-	//Touch handler
-	while (true) {
-		//If touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0) {
-				//Calc the compensation value
-				checkBattery(false, true);
+	buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+	ui_drawCard(12,  46,  142, 62, "Time", tBuf, false);
+	ui_drawCard(166, 46,  142, 62, "Date", dBuf, false);
+	ui_drawCard(12,  118, 142, 62, "BMP Export", convertEnabled ? "ON" : "OFF", convertEnabled);
+	ui_drawCard(166, 118, 142, 62, "Visual JPG",
+		checkDiagnostic(diag_camera) ? (visualEnabled ? "ON" : "OFF") : "No Cam",
+		visualEnabled && checkDiagnostic(diag_camera));
+	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+}
 
-				//Show Message
-				showFullMessage((char*) "Battery gauge calibrated", true);
-				delay(1000);
+void generalMenuHandler()
+{
+	ui_waitTouchRelease();
+	while (true)
+	{
+		if (checkSerial())
+			generalMenu();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) { timeMenu(); timeMenuHandler(); }
+			else if (pressed == 1) { dateMenu(); dateMenuHandler(); }
+			else if (pressed == 2) convertImageMenu();
+			else if (pressed == 3) visualImageMenu();
+			else if (pressed == 4) { settingsMenu(); return; }
+		}
+		delay(5);
+	}
+}
 
-				//Return
-				otherMenu();
+void formatStorage()
+{
+	if (ui_confirmDialog("FORMAT SD CARD", "Format the SD card now?",
+		"This deletes ALL images and", "videos on the internal storage.", false, true))
+	{
+		showFullMessage((char*)"Format storage..", true);
+		formatCard();
+		refreshFreeSpace();
+		showFullMessage((char*)"Formatting finished", true);
+		delay(1000);
+	}
+	hardwareMenu();
+}
+
+void hardwareMenu()
+{
+	const bool isV1 = (teensyVersion == teensyVersion_old);
+	const bool isL35 = (leptonVersion == leptonVersion_3_5_shutter);
+	ui_beginScreen("HARDWARE SETTINGS", isV1 ? "V1" : "V2");
+	buttons_deleteAllButtons();
+	buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+
+	ui_drawCard(12, 46, 142, 62, "Battery Gauge", "Calibrate", false);
+	if (isL35)
+		ui_drawCard(166, 46, 142, 62, "Lepton Gain", (gainMode == lepton_3_5_gain_low) ? "Low 450C" : "High 140C", false);
+	else
+		ui_drawCard(166, 46, 142, 62, "Calibration", lepton_isRadiometric() ? "Factory" : "Run Cal", false);
+
+	ui_drawCard(12, 118, 142, 62, "Format SD", "Erase All", false);
+	if (isV1)
+		ui_drawCard(166, 118, 142, 62, "USB Drive", "Mass Stor", false);
+	else
+		ui_drawCard(166, 118, 142, 62, "HQ Resolution", hqRes ? "320x240" : "160x120", hqRes);
+
+	ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
+}
+
+void hardwareMenuHandler()
+{
+	ui_waitTouchRelease();
+	while (true)
+	{
+		if (checkSerial())
+			hardwareMenu();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) batteryGauge();
+			else if (pressed == 1)
+			{
+				if (leptonVersion == leptonVersion_3_5_shutter)
+					changeGain();
+				else
+					calibration();
+				hardwareMenu();
+			}
+			else if (pressed == 2) formatStorage();
+			else if (pressed == 3)
+			{
+				if (teensyVersion == teensyVersion_old)
+					massStorage();
+				else
+					hqResolutionMenu();
+				hardwareMenu();
+			}
+			else if (pressed == 4) { settingsMenu(); return; }
+		}
+		delay(5);
+	}
+}
+
+void tempFormatMenu(bool firstStart)
+{
+	if (firstStart) tempFormat = tempFormat_celcius;
+	bool isF = runBinaryOptionMenu(
+		"TEMP. FORMAT", "Celsius", "Metric (C)", "Fahrenheit", "Imperial (F)",
+		tempFormat == tempFormat_fahrenheit, firstStart);
+	tempFormat = isF ? tempFormat_fahrenheit : tempFormat_celcius;
+	EEPROM.write(eeprom_tempFormat, tempFormat);
+	if (!firstStart) displayMenu();
+}
+
+void rotateDisplayMenu(bool firstStart)
+{
+	const bool origVert = rotationVert;
+	const bool origHorz = rotationHorizont;
+	int activeIdx = rotationVert ? 0 : (rotationHorizont ? 1 : 2);
+
+	auto drawCards = [&]() {
+		ui_drawCard(12,  46,  142, 62, "Rotate 180", "Upside Down", activeIdx == 0);
+		ui_drawCard(166, 46,  142, 62, "Hor. Flip",  "Mirror",      activeIdx == 1);
+		ui_drawCard(12,  118, 142, 62, "Normal",     "Standard",    activeIdx == 2);
+	};
+	auto redraw = [&]() {
+		ui_beginScreen("DISP. ROTATION", firstStart ? "SETUP" : nullptr, firstStart);
+		buttons_deleteAllButtons();
+		buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+		buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+		buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+		drawCards();
+		if (firstStart)
+		{
+			buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010);
+			ui_drawPill(166, 192, 142, 34, "Set", uiPill_primary);
+		}
+		else
+		{
+			buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+			buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010);
+			ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+			ui_drawPill(166, 192, 142, 34, "Save",   uiPill_primary);
+		}
+	};
+
+	redraw();
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		if (checkSerial())
+			redraw();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed >= 0 && pressed <= 2 && pressed != activeIdx)
+			{
+				activeIdx = pressed;
+				rotationVert = (activeIdx == 0);
+				rotationHorizont = (activeIdx == 1);
+				drawCards();
+			}
+			else if (!firstStart && pressed == 3)
+			{
+				rotationVert = origVert;
+				rotationHorizont = origHorz;
+				displayMenu();
 				return;
 			}
-			//NO
-			else if (pressedButton == 1) {
-				otherMenu();
-				return;
-			}
-		}
-	}
-}
-
-/* Date Menu */
-void dateMenu(bool firstStart) {
-	drawTitle((char*) "Date", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Day");
-	buttons_addButton(170, 60, 130, 70, (char*) "Month");
-	buttons_addButton(20, 150, 130, 70, (char*) "Year");
-	if (firstStart)
-		buttons_addButton(170, 150, 130, 70, (char*) "Save");
-	else
-		buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
-}
-
-/* Date Menu Handler */
-void dateMenuHandler(bool firstStart) {
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Day
-			if (pressedButton == 0) {
-				dayMenu(firstStart);
-			}
-			//Month
-			else if (pressedButton == 1) {
-				monthMenu(firstStart);
-			}
-			//Year
-			else if (pressedButton == 2) {
-				yearMenu(firstStart);
-			}
-			//Back
-			else if (pressedButton == 3) {
-				if (!firstStart)
-					otherMenu();
-				break;
-			}
-		}
-	}
-}
-
-/* Time Menu */
-void timeMenu(bool firstStart) {
-	drawTitle((char*) "Time", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Hour");
-	buttons_addButton(170, 60, 130, 70, (char*) "Minute");
-	buttons_addButton(20, 150, 130, 70, (char*) "Second");
-	if (firstStart)
-		buttons_addButton(170, 150, 130, 70, (char*) "Save");
-	else
-		buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
-}
-
-/* Time Menu Handler */
-void timeMenuHandler(bool firstStart) {
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Hours
-			if (pressedButton == 0) {
-				hourMenu(firstStart);
-			}
-			//Minutes
-			else if (pressedButton == 1) {
-				minuteMenu(firstStart);
-			}
-			//Seconds
-			else if (pressedButton == 2) {
-				secondMenu(firstStart);
-			}
-			//Back
-			else if (pressedButton == 3) {
-				if (!firstStart)
-					otherMenu();
-				break;
-			}
-		}
-	}
-}
-
-/* Time & Date Menu */
-void otherMenu() {
-	drawTitle((char*) "Other Settings");
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Time");
-	buttons_addButton(170, 60, 130, 70, (char*) "Date");
-	buttons_addButton(20, 150, 130, 70, (char*) "Battery Gauge");
-	buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
-}
-
-/* Time & Date Menu Handler */
-void otherMenuHandler() {
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Time
-			if (pressedButton == 0) {
-				timeMenu();
-				timeMenuHandler();
-			}
-			//Date
-			else if (pressedButton == 1) {
-				dateMenu();
-				dateMenuHandler();
-			}
-			//Battery Gauge
-			else if (pressedButton == 2) {
-				batteryGauge();
-			}
-			//Back
-			else if (pressedButton == 3) {
-				settingsMenu();
-				break;
-			}
-		}
-	}
-}
-
-
-
-/* Visual image selection menu */
-void visualImageMenu(bool firstStart) {
-	drawTitle((char*) "Visual image", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Disabled");
-	buttons_addButton(170, 60, 130, 70, (char*) "Save JPEG");
-	if (firstStart) {
-		buttons_addButton(20, 150, 280, 70, (char*) "Set");
-		visualEnabled = true;
-	}
-	else
-		buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	if (!visualEnabled)
-		buttons_setActive(0);
-	else
-		buttons_setActive(1);
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Disabled
-			if (pressedButton == 0) {
-				if (visualEnabled) {
-					visualEnabled = false;
-					buttons_setActive(0);
-					buttons_setInactive(1);
-				}
-			}
-			//Save JPEG, only when visual camera works
-			else if ((pressedButton == 1) && (checkDiagnostic(diag_camera))) {
-				if (!visualEnabled) {
-					visualEnabled = true;
-					buttons_setActive(1);
-					buttons_setInactive(0);
-				}
-			}
-			//Save
-			else if (pressedButton == 2) {
-				//Write new settings to EEPROM
-				EEPROM.write(eeprom_visualEnabled, visualEnabled);
-				if (firstStart)
-					return;
-				else {
-					storageMenu();
-				}
-				break;
-			}
-		}
-	}
-}
-
-/* Convert image selection menu */
-void convertImageMenu(bool firstStart) {
-	drawTitle((char*) "Convert image", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "DAT only");
-	buttons_addButton(170, 60, 130, 70, (char*) "BMP & DAT");
-	if (firstStart) {
-		buttons_addButton(20, 150, 280, 70, (char*) "Set");
-		convertEnabled = false;
-	}
-	else
-		buttons_addButton(20, 150, 280, 70, (char*) "Back");
-	buttons_drawButtons();
-	if (!convertEnabled)
-		buttons_setActive(0);
-	else
-		buttons_setActive(1);
-
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//DAT only
-			if (pressedButton == 0) {
-				if (convertEnabled) {
-					convertEnabled = false;
-					buttons_setActive(0);
-					buttons_setInactive(1);
-				}
-			}
-			//BMP & DAT
-			else if (pressedButton == 1) {
-				if (!convertEnabled) {
-					convertEnabled = true;
-					buttons_setActive(1);
-					buttons_setInactive(0);
-				}
-			}
-
-			//Save
-			else if (pressedButton == 2) {
-				//Write new settings to EEPROM
-				EEPROM.write(eeprom_convertEnabled, convertEnabled);
-				if (firstStart)
-					return;
-				else {
-					storageMenu();
-				}
-				break;
-			}
-		}
-	}
-}
-
-/* Asks the user if he really wants to format */
-void formatStorage() {
-	//ThermocamV4 or DIY-Thermocam V2, check SD card
-	if ((mlx90614Version == mlx90614Version_old) ||
-		(teensyVersion == teensyVersion_new)) {
-		showFullMessage((char*) "Checking SD card..", true);
-		if (!checkSDCard()) {
-			showFullMessage((char*) "Insert SD card", true);
-			delay(1000);
-			storageMenu();
-			return;
-		}
-	}
-	//Title & Background
-	drawTitle((char*) "Storage");
-	display_setColor(VGA_BLACK);
-	display_setFont(smallFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*)"Do you really want to format?", CENTER, 66);
-	display_print((char*)"This will delete all images", CENTER, 105);
-	display_print((char*)"and videos on the internal storage.", CENTER, 125);
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(165, 160, 140, 55, (char*) "Yes");
-	buttons_addButton(15, 160, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	buttons_setTextFont(smallFont);
-	//Touch handler
-	while (true) {
-		//If touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0) {
-				showFullMessage((char*) "Format storage..", true);
-				formatCard();
-				refreshFreeSpace();
-				showFullMessage((char*) "Formatting finished", true);
-				delay(1000);
-				break;
-			}
-			//NO
-			if (pressedButton == 1) {
-				break;
-			}
-		}
-	}
-	//Go back to the storage menu
-	storageMenu();
-}
-
-/* Storage menu handler*/
-void storageMenuHandler() {
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Convert image
-			if (pressedButton == 0) {
-				convertImageMenu();
-			}
-			//Visual image
-			else if (pressedButton == 1) {
-				visualImageMenu();
-			}
-			//Format
-			else if (pressedButton == 2) {
-				formatStorage();
-			}
-			//Back
-			else if (pressedButton == 3) {
-				settingsMenu();
-				break;
-			}
-		}
-	}
-}
-
-/* Storage menu */
-void storageMenu() {
-	drawTitle((char*) "Storage Settings");
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Convert image");
-	buttons_addButton(170, 60, 130, 70, (char*) "Visual image");
-	buttons_addButton(20, 150, 130, 70, (char*) "Format");
-	buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
-}
-
-/* Temperature format menu */
-void tempFormatMenu(bool firstStart) {
-	drawTitle((char*) "Temp. Format", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Celcius");
-	buttons_addButton(170, 60, 130, 70, (char*) "Fahrenheit");
-	buttons_addButton(20, 150, 280, 70, (char*) "Save");
-	if (firstStart) {
-		buttons_relabelButton(2, (char*) "Set", false);
-		tempFormat = tempFormat_celcius;
-	}
-	buttons_drawButtons();
-	if (tempFormat == tempFormat_celcius)
-		buttons_setActive(tempFormat_celcius);
-	else
-		buttons_setActive(tempFormat_fahrenheit);
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Celcius
-			if (pressedButton == 0) {
-				if (tempFormat == tempFormat_fahrenheit) {
-					tempFormat = tempFormat_celcius;
-					buttons_setActive(0);
-					buttons_setInactive(1);
-				}
-			}
-			//Fahrenheit
-			else if (pressedButton == 1) {
-				if (tempFormat == tempFormat_celcius) {
-					tempFormat = tempFormat_fahrenheit;
-					buttons_setActive(1);
-					buttons_setInactive(0);
-				}
-			}
-			//Save
-			else if (pressedButton == 2) {
-				//Write new settings to EEPROM
-				EEPROM.write(eeprom_tempFormat, tempFormat);
-				if (firstStart)
-					return;
-				else {
-					displayMenu();
-				}
-				break;
-			}
-		}
-	}
-}
-
-/* Rotate display menu */
-void rotateDisplayMenu(bool firstStart) {
-	drawTitle((char*) "Disp. rotation", firstStart);
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Rotation");
-	buttons_addButton(170, 60, 130, 70, (char*) "Hor. Flip");
-	buttons_addButton(20, 150, 130, 70, (char*) "Disabled");
-	buttons_addButton(170, 150, 130, 70, (char*) "Save");
-	if (firstStart)
-		buttons_relabelButton(3, (char*) "Set", false);
-	buttons_drawButtons();
-	if (rotationVert)
-		buttons_setActive(0);
-	else if (rotationHorizont)
-		buttons_setActive(1);
-	else
-		buttons_setActive(2);
-	//Touch handler
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Rotate 180�
-			if (pressedButton == 0) {
-				if (!rotationVert) {
-					rotationVert = true;
-					rotationHorizont = false;
-					buttons_setActive(0);
-					buttons_setInactive(1);
-					buttons_setInactive(2);
-				}
-			}
-			//Mirror horizontally
-			else if (pressedButton == 1) {
-				if (!rotationHorizont) {
-					rotationHorizont = true;
-					rotationVert = false;
-					buttons_setActive(1);
-					buttons_setInactive(0);
-					buttons_setInactive(2);
-				}
-			}
-			//Disable
-			else if (pressedButton == 2) {
-				rotationVert = false;
-				rotationHorizont = false;
-				buttons_setActive(2);
-				buttons_setInactive(0);
-				buttons_setInactive(1);
-			}
-			//Save
-			else if (pressedButton == 3) {
-				//Write new settings to EEPROM
+			else if ((firstStart && pressed == 3) || (!firstStart && pressed == 4))
+			{
 				EEPROM.write(eeprom_rotationVert, rotationVert);
 				EEPROM.write(eeprom_rotationHorizont, rotationHorizont);
-				if (firstStart)
-					return;
-				//Set the rotation
+				if (firstStart) return;
 				setDisplayRotation();
-				//Show the display menu
 				displayMenu();
-				break;
+				return;
 			}
 		}
+		delay(5);
 	}
 }
 
-/* Screen timeout menu */
-void screenTimeoutMenu() {
-	drawTitle((char*) "Screen timeout");
-	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Disabled");
-	buttons_addButton(170, 60, 130, 70, (char*) "5 Min.");
-	buttons_addButton(20, 150, 130, 70, (char*) "20 Min.");
-	buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
-	//Set current one active
-	buttons_setActive(screenOffTime);
-	//Touch handler
-	while (true) {
-		//Touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Set to new color
-			if ((pressedButton == 0) || (pressedButton == 1) || (pressedButton == 2)) {
-				buttons_setInactive(screenOffTime);
-				screenOffTime = pressedButton;
-				buttons_setActive(screenOffTime);
+void screenTimeoutMenu()
+{
+	byte sel = screenOffTime;
+	auto drawCards = [&]() {
+		ui_drawCard(12,  46,  142, 62, "Disabled", "Always On",  sel == screenOffTime_disabled);
+		ui_drawCard(166, 46,  142, 62, "5 Min.",   "Power Save", sel == screenOffTime_5min);
+		ui_drawCard(12,  118, 142, 62, "20 Min.",  "Long Idle",  sel == screenOffTime_20min);
+	};
+	auto redraw = [&]() {
+		ui_beginScreen("SCREEN TIMEOUT");
+		buttons_deleteAllButtons();
+		buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+		buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+		buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+		buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+		buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010);
+		drawCards();
+		ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+		ui_drawPill(166, 192, 142, 34, "Save",   uiPill_primary);
+	};
+
+	redraw();
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		if (checkSerial())
+			redraw();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed >= 0 && pressed <= 2 && sel != static_cast<byte>(pressed))
+			{
+				sel = static_cast<byte>(pressed);
+				drawCards();
 			}
-			//Save
-			else if (pressedButton == 3) {
-				//Write new settings to EEPROM
+			else if (pressed == 3)
+			{
+				displayMenu();
+				return;
+			}
+			else if (pressed == 4)
+			{
+				screenOffTime = sel;
 				EEPROM.write(eeprom_screenOffTime, screenOffTime);
-				//Init timer
 				initScreenOffTimer();
-				//Return to display menu
 				displayMenu();
-				break;
+				return;
 			}
 		}
+		delay(5);
 	}
 }
 
-
-/* Display menu handler*/
-void displayMenuHandler() {
-	while (true) {
-		//touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Temp. format
-			if (pressedButton == 0) {
-				tempFormatMenu();
-			}
-			//Rotate display
-			else if (pressedButton == 1) {
-				rotateDisplayMenu();
-			}
-			//Screen timeout
-			else if (pressedButton == 2) {
-				screenTimeoutMenu();
-			}
-			//Back
-			else if (pressedButton == 3) {
-				settingsMenu();
-				break;
-			}
-		}
-	}
-}
-
-/* Display menu */
-void displayMenu() {
-	drawTitle((char*) "Display Settings");
+void drawThemeMenu()
+{
+	ui_beginScreen("UI THEME", ui_themeName(uiThemeMode));
 	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 130, 70, (char*) "Temp. format");
-	buttons_addButton(170, 60, 130, 70, (char*) "Disp. rotation");
-	buttons_addButton(20, 150, 130, 70, (char*) "Screen timeout");
-	buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
-
+	buttons_addButton(12, 44,  296, 42, (char*)"", 0x0010);
+	buttons_addButton(12, 92,  296, 42, (char*)"", 0x0010);
+	buttons_addButton(12, 140, 296, 42, (char*)"", 0x0010);
+	buttons_addButton(12, 192, 142, 34, (char*)"", 0x0010);
+	ui_drawWideCard(12, 44,  296, 42, "Dark",          "Obsidian",  uiThemeMode == uiTheme_dark);
+	ui_drawWideCard(12, 92,  296, 42, "Light",         "Daylight",  uiThemeMode == uiTheme_light);
+	ui_drawWideCard(12, 140, 296, 42, "High-Contrast", "Glove/Sun", uiThemeMode == uiTheme_highContrast);
+	ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
 }
 
-/* Touch handler for the settings menu */
-void settingsMenuHandler() {
-	while (true) {
-		//touch press
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Display
-			if (pressedButton == 0) {
-				displayMenu();
-				displayMenuHandler();
+void themeMenu()
+{
+	drawThemeMenu();
+	ui_waitTouchRelease();
+	while (true)
+	{
+		if (checkSerial())
+			drawThemeMenu();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed >= 0 && pressed <= 2)
+			{
+				ui_setThemeMode(static_cast<uint8_t>(pressed));
+				EEPROM.write(eeprom_uiTheme, uiThemeMode);
+				drawThemeMenu();
 			}
-			//Storage
-			else if (pressedButton == 1) {
-				storageMenu();
-				storageMenuHandler();
+			else if (pressed == 3)
+			{
+				return;
 			}
-			//Other
-			else if (pressedButton == 2) {
-				otherMenu();
-				otherMenuHandler();
-			}
-			//Back
-			else if (pressedButton == 3)
-				break;
 		}
+		delay(5);
 	}
 }
 
-/* Settings menu main screen */
-void settingsMenu() {
-	drawTitle((char*) "Settings");
+void displayMenu()
+{
+	const char* rotSub = rotationVert ? "180 deg" : (rotationHorizont ? "H-Flip" : "Normal");
+	const char* tmoSub = (screenOffTime == screenOffTime_5min) ? "5 Min."
+	                   : ((screenOffTime == screenOffTime_20min) ? "20 Min." : "Off");
+	ui_beginScreen("DISPLAY SETTINGS");
 	buttons_deleteAllButtons();
-	buttons_setTextFont(smallFont);
-	buttons_addButton(20, 60, 130, 70, (char*) "Display");
-	buttons_addButton(170, 60, 130, 70, (char*) "Storage");
-	buttons_addButton(20, 150, 130, 70, (char*) "Other");
-	buttons_addButton(170, 150, 130, 70, (char*) "Back");
-	buttons_drawButtons();
+	buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+	ui_drawCard(12,  46,  142, 62, "Temp. Format", (tempFormat == tempFormat_fahrenheit) ? "Fahrenheit" : "Celsius", false);
+	ui_drawCard(166, 46,  142, 62, "Disp. Rotation", rotSub, false);
+	ui_drawCard(12,  118, 142, 62, "Screen Timeout", tmoSub, false);
+	ui_drawCard(166, 118, 142, 62, "Screen Off", "Sleep Now", false);
+	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+}
+
+void displayMenuHandler()
+{
+	ui_waitTouchRelease();
+	while (true)
+	{
+		if (checkSerial())
+			displayMenu();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) tempFormatMenu();
+			else if (pressed == 1) rotateDisplayMenu();
+			else if (pressed == 2) screenTimeoutMenu();
+			else if (pressed == 3) { toggleDisplay(); displayMenu(); }
+			else if (pressed == 4) { settingsMenu(); return; }
+		}
+		delay(5);
+	}
+}
+
+void settingsMenu()
+{
+	ui_beginScreen("SETTINGS", ui_themeName(uiThemeMode));
+	buttons_deleteAllButtons();
+	buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(166, 118, 142, 62, (char*)"", 0x0010);
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+	ui_drawCard(12,  46,  142, 62, "General",  "Time / BMP",  false);
+	ui_drawCard(166, 46,  142, 62, "Hardware", "Cal / SD",    false);
+	ui_drawCard(12,  118, 142, 62, "Display",  "Units / Rot", false);
+	ui_drawCard(166, 118, 142, 62, "UI Theme", ui_themeName(uiThemeMode), false);
+	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+}
+
+void settingsMenuHandler()
+{
+	ui_waitTouchRelease();
+	while (true)
+	{
+		if (checkSerial())
+			settingsMenu();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) { generalMenu(); generalMenuHandler(); }
+			else if (pressed == 1) { hardwareMenu(); hardwareMenuHandler(); }
+			else if (pressed == 2) { displayMenu(); displayMenuHandler(); }
+			else if (pressed == 3) { themeMenu(); settingsMenu(); }
+			else if (pressed == 4) return;
+		}
+		delay(5);
+	}
 }

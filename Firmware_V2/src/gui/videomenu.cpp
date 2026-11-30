@@ -1,21 +1,14 @@
 /*
-*
-* VIDEO MENU - Record single frames or time interval videos
-*
-* DIY-Thermocam Firmware
-*
-* GNU General Public License v3.0
-*
-* Copyright by Max Ritter
-*
-* http://www.diy-thermocam.net
-* https://github.com/maxritter/DIY-Thermocam
-*
-*/
-
-/*################################# INCLUDES ##################################*/
+ * VIDEO MENU - Modern 2026 Normal & Drift-Free Interval Video Capture (V1 & V2)
+ * Saves lossless PRE-FILTER raw .DAT frames and renders zero-flicker REC pills.
+ *
+ * DIY-Thermocam Firmware — GNU GPL v3.0 — Copyright by Max Ritter
+ * http://www.diy-thermocam.net | https://github.com/maxritter/diy-thermocam
+ */
 
 #include <Arduino.h>
+#include <stdio.h>
+#include <string.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
 #include <display.h>
@@ -25,428 +18,332 @@
 #include <sd.h>
 #include <hardware.h>
 #include <mainmenu.h>
+#include <lepton.h>
+#include <camera.h>
 #include <create.h>
 #include <gui.h>
 #include <livemode.h>
-#include <camera.h>
 #include <fonts.h>
 #include <buttons.h>
+#include <connection.h>
 #include <videomenu.h>
 
-/*######################### STATIC DATA DECLARATIONS ##########################*/
-
-//Video save interval in seconds
 static int16_t videoInterval;
+static uint32_t s_videoStartMs = 0;
 
-/*######################## PUBLIC FUNCTION BODIES #############################*/
-
-/* Switch the video interval string*/
-void videoIntervalString(int pos) {
-	char* text = (char*) "";
-	switch (pos) {
-		//1 second
-	case 0:
-		text = (char*) "1 second";
-		break;
-		//5 seconds
-	case 1:
-		text = (char*) "5 seconds";
-		break;
-		//10 seconds
-	case 2:
-		text = (char*) "10 seconds";
-		break;
-		//20 seconds
-	case 3:
-		text = (char*) "20 seconds";
-		break;
-		//30 seconds
-	case 4:
-		text = (char*) "30 seconds";
-		break;
-		//1 minute
-	case 5:
-		text = (char*) "1 minute";
-		break;
-		//5 minutes
-	case 6:
-		text = (char*) "5 minutes";
-		break;
-		//10 minutes
-	case 7:
-		text = (char*) "10 minutes";
-		break;
-	}
-	//Draws the current selection
-	mainMenuSelection(text);
+void videoIntervalString(int pos)
+{
+	static const char* const kLabels[8] = {
+		"1 second", "5 seconds", "10 seconds", "20 seconds",
+		"30 seconds", "1 minute", "5 minutes", "10 minutes"
+	};
+	const char* text = (pos >= 0 && pos < 8) ? kLabels[pos] : "";
+	mainMenuSelection(const_cast<char*>(text));
 }
 
-/* Touch Handler for the video interval chooser */
-bool videoIntervalHandler(byte* pos) {
-	//Main loop
-	while (true) {
-		//Touch screen pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//SELECT
-			if (pressedButton == 3) {
-				switch (*pos) {
-					//1 second
-				case 0:
-					videoInterval = 1;
-					break;
-					//5 seconds
-				case 1:
-					videoInterval = 5;
-					break;
-					//10 seconds
-				case 2:
-					videoInterval = 10;
-					break;
-					//20 seconds
-				case 3:
-					videoInterval = 20;
-					break;
-					//30 seconds
-				case 4:
-					videoInterval = 30;
-					break;
-					//1 minute
-				case 5:
-					videoInterval = 60;
-					break;
-					//5 minutes
-				case 6:
-					videoInterval = 300;
-					break;
-					//10 minutes
-				case 7:
-					videoInterval = 600;
-					break;
-				}
+bool videoIntervalHandler(byte* pos)
+{
+	static const int16_t kIntervals[8] = {1, 5, 10, 20, 30, 60, 300, 600};
+	ui_waitTouchRelease();
+	while (true)
+	{
+		checkSerial();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 3) {
+				videoInterval = (*pos < 8) ? kIntervals[*pos] : 1;
 				return true;
 			}
-			//BACK
-			else if (pressedButton == 2) {
-				return false;
-			}
-			//BACKWARD
-			else if (pressedButton == 0) {
-				if (*pos > 0)
-					*pos = *pos - 1;
-				else if (*pos == 0)
-					*pos = 7;
-			}
-			//FORWARD
-			else if (pressedButton == 1) {
-				if (*pos < 7)
-					*pos = *pos + 1;
-				else if (*pos == 7)
-					*pos = 0;
-			}
-			//Change the menu name
+			if (pressed == 2) return false;
+			if (pressed == 0) *pos = (*pos > 0) ? (*pos - 1) : 7;
+			else if (pressed == 1) *pos = (*pos < 7) ? (*pos + 1) : 0;
+			else { delay(5); continue; }
 			videoIntervalString(*pos);
 		}
+		delay(5);
 	}
 }
 
-/* Start video menu to choose interval */
-bool videoIntervalChooser() {
-	bool rtn;
+bool videoIntervalChooser()
+{
 	static byte videoIntervalPos = 0;
-	//Background
 	mainMenuBackground();
-	//Title
-	mainMenuTitle((char*) "Choose interval");
-	//Draw the selection menu
+	mainMenuTitle((char*)"CHOOSE INTERVAL");
 	drawSelectionMenu();
-	//Current choice name
 	videoIntervalString(videoIntervalPos);
-	//Touch handler - return true if exit to Main menu, otherwise false
-	rtn = videoIntervalHandler(&videoIntervalPos);
-	//Restore old fonts
+	bool rtn = videoIntervalHandler(&videoIntervalPos);
 	display_setFont(smallFont);
 	buttons_setTextFont(smallFont);
-	//Delete the old buttons
 	buttons_deleteAllButtons();
 	return rtn;
 }
 
-/* Captures video frames in an interval */
-void videoCaptureInterval(int16_t* remainingTime, int* framesCaptured, char* dirname) {
-	char buffer[30];
+/* Drift-free millis() interval capture with PRE-FILTER lossless .DAT + optional visual JPEG */
+static void videoCaptureIntervalDriftFree(uint32_t* nextCaptureMs, int* framesCaptured, char* dirname)
+{
+	char buffer[32];
+	uint32_t nowMs = millis();
+	bool due = (*framesCaptured == 0) || (static_cast<int32_t>(nowMs - *nextCaptureMs) >= 0);
 
-	//Measure time
-	long measure = millis();
+	bool captureVis = due && visualEnabled &&
+		((videoInterval >= 10) || (teensyVersion == teensyVersion_new)) &&
+		checkDiagnostic(diag_camera);
+	if (captureVis)
+		camera_capture();
 
-	//If there is no more time or the first frame
-	if ((*remainingTime <= 0) || (*framesCaptured == 0)) {
+	// Acquire, save PRE-FILTER .DAT if due, then filter/scale/colorize for preview
+	createThermalImgVideo(due, dirname, static_cast<uint16_t>(*framesCaptured));
 
-		//Send capture command to camera if activated and there is enough time
-		if ((visualEnabled && ((videoInterval >= 10) ||
-			teensyVersion == teensyVersion_new) && checkDiagnostic(diag_camera)) &&
-			((*remainingTime == 0) || (*framesCaptured == 0)))
-			camera_capture();
-
-		//Save video raw frame
-		saveRawData(false, dirname, *framesCaptured);
-	}
-
-	//Convert lepton data to RGB565 colors
-	convertColors();
-
-	//Display infos
-	displayInfos();
-
-	//Write to image buffer
-	display_writeToImage = true;
-
-	//Display title
-	if ((teensyVersion == teensyVersion_new) && (hqRes))
-		display_print((char*) "Interval capture", 105, 20);
-	else
-		display_print((char*) "Interval capture", 90, 20);
-
-	//Show saving message
-	if ((*remainingTime <= 0) || (*framesCaptured == 0))
-		sprintf(buffer, "Saving now..");
-	//Show waiting time
-	else
-		sprintf(buffer, "Saving in %ds", *remainingTime);
-
-	//Display message on buffer
-	if ((teensyVersion == teensyVersion_new) && (hqRes))
-		display_print(buffer, 120, 200);
-	else
-		display_print(buffer, 105, 200);
-
-	//Disable image buffer
-	display_writeToImage = false;
-
-	//Draw thermal image on screen
-	displayBuffer();
-
-	//If there is no more time or the first frame
-	if ((*remainingTime <= 0) || (*framesCaptured == 0)) {
-		//Save visual image if activated and camera connected
-		if (visualEnabled && ((videoInterval >= 10) ||
-			teensyVersion == teensyVersion_new) && checkDiagnostic(diag_camera)) {
-
-			//Create filename to save data
-			frameFilename(saveFilename, *framesCaptured);
-
-			//Save visual image
+	if (due) {
+		if (captureVis) {
+			frameFilename(saveFilename, static_cast<uint16_t>(*framesCaptured));
 			camera_get(camera_save, dirname);
-
-			//Reset counter
-			int16_t elapsed = (millis() - measure) / 1000;
-			*remainingTime = videoInterval - elapsed;
 		}
-		else
-			*remainingTime = videoInterval;
-
-		//Raise capture counter
 		*framesCaptured = *framesCaptured + 1;
+		uint32_t intervalMs = static_cast<uint32_t>(videoInterval) * 1000u;
+		if (intervalMs == 0u) intervalMs = 1000u;
+		if (*framesCaptured == 1) {
+			*nextCaptureMs = nowMs + intervalMs;
+		} else {
+			do {
+				*nextCaptureMs += intervalMs;
+			} while (static_cast<int32_t>(millis() - *nextCaptureMs) >= 0);
+		}
 	}
-	else
-	{
-		//Wait rest of the time
-		measure = millis() - measure;
-		if (measure < 1000)
-			delay(1000 - measure);
 
-		//Decrease remaining time by one
-		*remainingTime -= 1;
-	}
-}
-
-/* Normal video capture */
-void videoCaptureNormal(char* dirname, int* framesCaptured) {
-	char buffer[30];
-
-	//Save video raw frame
-	saveRawData(false, dirname, *framesCaptured);
-
-	//Convert the colors
-	convertColors();
-
-	//Display infos
 	displayInfos();
 
-	//Write to image buffer
 	display_writeToImage = true;
+	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
+	display_setFont((uint8_t*)(isHQ ? smallFont : tinyFont));
+	display_setBackColor(VGA_TRANSPARENT);
 
-	//Display title
-	if ((teensyVersion == teensyVersion_new) && (hqRes))
-		display_print((char*) "Video capture", 115, 20);
+	display_blendRect(94, 4, 132, 18, UI_HUD_BG, 6);
+	display_setColor(UI_HUD_ACCENT);
+	display_drawRoundRect(94, 4, 225, 21);
+	display_fillCircle(104, 13, 3);
+	display_setColor(UI_HUD_TEXT);
+	display_print((char*)"INTERVAL REC", 114, 7);
+
+	int32_t remMs = static_cast<int32_t>(*nextCaptureMs - millis());
+	if (remMs < 0) remMs = 0;
+	int32_t remSec = (remMs + 999) / 1000;
+	if (due)
+		snprintf(buffer, sizeof(buffer), "Saved frame #%d", *framesCaptured);
 	else
-		display_print((char*) "Video capture", 100, 20);
+		snprintf(buffer, sizeof(buffer), "Next in %lds | %d FR", static_cast<long>(remSec), *framesCaptured);
 
-	//Raise capture counter
-	*framesCaptured = *framesCaptured + 1;
+	int charW = isHQ ? 8 : 6;
+	int pw = static_cast<int>(strlen(buffer)) * charW + 14;
+	int px = (320 - pw) / 2;
+	if (px < 6) px = 6;
+	display_blendRect(px, 218, pw, 18, UI_HUD_BG, 6);
+	display_setColor(UI_HUD_BORDER);
+	display_drawRoundRect(px, 218, px + pw - 1, 235);
+	display_setColor(UI_HUD_TEXT);
+	display_print(buffer, px + 7, 221);
 
-	//Display current frames captured
-	sprintf(buffer, "Frames captured: %5d", *framesCaptured);
-	if ((teensyVersion == teensyVersion_new) && (hqRes))
-		display_print(buffer, 70, 200);
-	else
-		display_print(buffer, 55, 200);
-
-	//Disable image buffer
 	display_writeToImage = false;
-
-	//Refresh capture
 	displayBuffer();
-
 }
 
-/* This screen is shown during the video capture */
-void videoCapture() {
-	//Help variables
+/* Draw crisp zero-flicker REC MM:SS + frame counter pills into active framebuffer */
+void drawVideoRecordingOverlay(int framesCaptured, uint32_t elapsedSec)
+{
+	char buffer[32];
+	uint32_t mm = elapsedSec / 60u;
+	uint32_t ss = elapsedSec % 60u;
+
+	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
+	display_writeToImage = true;
+	display_setFont((uint8_t*)(isHQ ? smallFont : tinyFont));
+	display_setBackColor(VGA_TRANSPARENT);
+
+	display_blendRect(108, 4, 104, 18, UI_HUD_BG, 6);
+	display_setColor(UI_HUD_ERR);
+	display_drawRoundRect(108, 4, 211, 21);
+	if ((elapsedSec & 1u) == 0u) {
+		display_fillCircle(119, 13, 4);
+	}
+	display_setColor(UI_HUD_TEXT);
+	snprintf(buffer, sizeof(buffer), "REC %02lu:%02lu",
+		static_cast<unsigned long>(mm), static_cast<unsigned long>(ss));
+	display_print(buffer, 129, 7);
+
+	snprintf(buffer, sizeof(buffer), "%d FR", framesCaptured);
+	int charW = isHQ ? 8 : 6;
+	int pw = static_cast<int>(strlen(buffer)) * charW + 14;
+	int px = (320 - pw) / 2;
+	display_blendRect(px, 218, pw, 18, UI_HUD_BG, 6);
+	display_setColor(UI_HUD_BORDER);
+	display_drawRoundRect(px, 218, px + pw - 1, 235);
+	display_setColor(UI_HUD_TEXT);
+	display_print(buffer, px + 7, 221);
+
+	display_writeToImage = false;
+}
+
+/* Normal video capture (saves PRE-FILTER .DAT, renders zero-flicker REC HUD) */
+void videoCaptureNormal(char* dirname, int* framesCaptured)
+{
+	createThermalImgVideo(true, dirname, static_cast<uint16_t>(*framesCaptured));
+	*framesCaptured = *framesCaptured + 1;
+	displayInfos();
+	uint32_t elapsedSec = (millis() - s_videoStartMs) / 1000u;
+	drawVideoRecordingOverlay(*framesCaptured, elapsedSec);
+	displayBuffer();
+}
+
+/* Video capture session */
+void videoCapture()
+{
 	char dirname[20];
-	int16_t delayTime = videoInterval;
+	uint32_t nextCaptureMs = 0;
 	int framesCaptured = 0;
 
-	//Show message
-	showFullMessage((char*)"Touch screen to turn it off");
-	display_print((char*) "Press the button to abort", CENTER, 170);
-	delay(1500);
+	showModalCard(
+		"RECORDING READY",
+		"Touch screen to toggle backlight.",
+		"Press top button to stop capture.",
+		"Starting recording...");
+	delay(1200);
 
-	//Create folder
 	createVideoFolder(dirname);
-
-	//Switch to recording mode
 	videoSave = videoSave_recording;
+	s_videoStartMs = millis();
 
-	//Main loop
-	while (videoSave == videoSave_recording) {
-
-		//Touch - turn display on or off
+	while (videoSave == videoSave_recording)
+	{
 		if (!digitalRead(pin_touch_irq)) {
 			digitalWrite(pin_lcd_backlight, !(checkScreenLight()));
-			while (!digitalRead(pin_touch_irq));
+			ui_waitTouchRelease();
 		}
 
-		//Create the thermal image
-		createThermalImg();
-
-		//Video capture
-		if (videoInterval == 0) {
+		if (videoInterval == 0)
 			videoCaptureNormal(dirname, &framesCaptured);
-		}
-		//Interval capture
-		else {
-			videoCaptureInterval(&delayTime, &framesCaptured, dirname);
-		}
+		else
+			videoCaptureIntervalDriftFree(&nextCaptureMs, &framesCaptured, dirname);
 	}
 
-	//Turn the display on if it was off before
 	if (!checkScreenLight())
 		enableScreenLight();
 
-	//Post processing for interval videos if enabled and wished
-	if ((framesCaptured > 0) && (convertPrompt()))
+	if ((framesCaptured > 0) && convertPrompt())
 		processVideoFrames(framesCaptured, dirname);
-
-	//Show finished message
 	else {
-		showFullMessage((char*) "Video capture finished");
+		showFullMessage((char*)"Video capture finished");
 		delay(1000);
 	}
 
-	//Refresh free space
 	refreshFreeSpace();
-
-	//Disable mode
 	videoSave = videoSave_disabled;
 }
 
-/* Video mode, choose intervall or normal */
-void videoMode() {
+/* Draw sleek 2026 Video Mode chooser */
+void drawVideoModeMenu()
+{
+	ui_beginScreen("VIDEO MODE", "REC");
 
-	//Show message that video is only possible in thermal mode
+	buttons_deleteAllButtons();
+	buttons_addButton(12,  38,  142, 136, (char*)"", 0x0010); // 0: Normal
+	buttons_addButton(166, 38,  142, 136, (char*)"", 0x0010); // 1: Interval
+	buttons_addButton(12,  192, 142, 34,  (char*)"", 0x0010); // 2: < Back
+
+	// Normal card
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(12, 38, 154, 174);
+	display_setColor(UI_ACCENT);
+	display_drawRoundRect(12, 38, 154, 174);
+	display_setColor(UI_TEXT);
+	display_drawCircle(83, 80, 15);
+	display_setColor(UI_ERR);
+	display_fillCircle(83, 80, 8);
+	display_setBackColor(UI_SURFACE);
+	display_setFont(bigFont);
+	display_setColor(UI_TEXT);
+	display_print((char*)"Normal", 35, 114);
+	display_setFont(smallFont);
+	display_setColor(UI_TEXT_MUTED);
+	display_print((char*)"Continuous RAW", 27, 144);
+
+	// Interval card
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(166, 38, 308, 174);
+	display_setColor(UI_BORDER);
+	display_drawRoundRect(166, 38, 308, 174);
+	display_setColor(UI_TEXT);
+	display_drawCircle(237, 80, 15);
+	display_setColor(UI_ACCENT);
+	display_drawVLine(237, 70, 11);
+	display_drawHLine(237, 80, 9);
+	display_setBackColor(UI_SURFACE);
+	display_setFont(bigFont);
+	display_setColor(UI_TEXT);
+	display_print((char*)"Interval", 173, 114);
+	display_setFont(smallFont);
+	display_setColor(UI_TEXT_MUTED);
+	display_print((char*)"Time-Lapse RAW", 181, 144);
+
+	ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
+	display_setBackColor(UI_BG_DARK);
+	display_setColor(UI_TEXT_MUTED);
+	display_print((char*)"Raw .DAT Clips", 180, 203);
+}
+
+/* Video mode entry point */
+void videoMode()
+{
 	if (displayMode != displayMode_thermal) {
-		//Show message
-		showFullMessage((char*) "Works only in thermal mode");
+		showFullMessage((char*)"Works only in thermal mode");
 		delay(1000);
-
-		//Disable mode and return
 		videoSave = videoSave_disabled;
 		return;
 	}
 
-	//ThermocamV4 or DIY-Thermocam V2 - check SD card
 	if (!checkSDCard()) {
-		//Show message
-		showFullMessage((char*) "Waiting for card..");
-
-		//Wait for SD card
-		while (!checkSDCard());
-
-		//Redraw the last screen content
+		showFullMessage((char*)"Waiting for SD card..");
+		while (!checkSDCard()) {
+			checkSerial();
+			delay(100);
+		}
 		displayBuffer();
 	}
 
-	//Check if there is at least 1MB of space left
 	if (getSDSpace() < 1000) {
-		//Show message
-		showFullMessage((char*) "The SD card is full");
+		showFullMessage((char*)"The SD card is full");
 		delay(1000);
-
-		//Disable mode and return
 		videoSave = videoSave_disabled;
 		return;
 	}
 
-	//Border
-	drawMainMenuBorder();
-
 redraw:
-	//Title & Background
-	mainMenuBackground();
-	mainMenuTitle((char*)"Video Mode");
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 47, 140, 120, (char*) "Normal");
-	buttons_addButton(165, 47, 140, 120, (char*) "Interval");
-	buttons_addButton(15, 188, 140, 40, (char*) "Back");
-	buttons_drawButtons();
+	drawVideoModeMenu();
+	ui_waitTouchRelease();
 
-	//Touch handler
-	while (true) {
-
-		//If touch pressed
-		if (touch_touched() == true) {
-			//Check which button has been pressed
-			int pressedButton = buttons_checkButtons(true);
-
-			//Normal
-			if (pressedButton == 0) {
-				//Set video interval to zero, means normal
+	while (true)
+	{
+		if (checkSerial())
+			drawVideoModeMenu();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			if (pressed == 0) {
 				videoInterval = 0;
-				//Start capturing a video
 				videoCapture();
 				break;
 			}
-
-			//Interval
-			if (pressedButton == 1) {
-				//Choose the time interval
+			if (pressed == 1) {
 				if (!videoIntervalChooser())
-					//Redraw video mode if user pressed back
 					goto redraw;
-				//Start capturing a video
 				videoCapture();
 				break;
 			}
-
-			//Back
-			if (pressedButton == 2) {
-				//Disable mode and return
+			if (pressed == 2) {
 				videoSave = videoSave_disabled;
 				return;
 			}
 		}
+		delay(5);
 	}
 }

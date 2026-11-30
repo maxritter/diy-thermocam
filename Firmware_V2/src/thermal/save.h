@@ -18,7 +18,7 @@
 
 /*########################## PUBLIC PROCEDURES ################################*/
 
-void createBMPFile(char* filename);
+bool createBMPFile(char* filename);
 void createJPEGFile(char* dirname);
 void createSDName(char* filename, boolean folder = false);
 void createVideoFolder(char* dirname);

@@ -74,7 +74,7 @@
 void buttonHandler();
 void checkForUpdater();
 bool checkNoDisplay();
-void checkSerial();
+bool checkSerial();
 int getInt(String text);
 void saveFrame();
 void sendBatteryStatus();

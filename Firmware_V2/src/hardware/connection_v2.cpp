@@ -4,7 +4,7 @@
  */
 
 #include <Arduino.h>
-#include <Time.h>
+#include <TimeLib.h>
 #include <EEPROM.h>
 #include <SdFat.h>
 #include <FreeStack.h>
@@ -205,7 +205,7 @@ static void fill_perf_telemetry(PerfTelemetry& pt) {
 	pt.vospi_crc_errors = vospiCrcErrorCount;
 	pt.usb_rx_errors = s_parser.rx_errors();
 	pt.usb_crc_errors = s_parser.crc_errors();
-	pt.live_fps_x100 = s_perf.live_fps_x100;
+	pt.live_fps_x100 = (s_perf.live_fps_x100 > 0) ? s_perf.live_fps_x100 : liveFpsX100;
 	pt.video_fps_x100 = 0;
 	pt.stream_fps_x100 = s_perf.stream_fps_x100;
 	pt.perf_mode = s_perf.perf_mode;
@@ -251,8 +251,7 @@ static void populate_device_config(DeviceConfig& c) {
 	c.manual_min_raw = minValue;
 	c.manual_max_raw = maxValue;
 	c.hot_cold_level_c10 = static_cast<int16_t>(hotColdLevel * 10);
-	byte preset = EEPROM.read(eeprom_minMaxPreset);
-	c.min_max_preset = (preset <= 3) ? preset : 0;
+	c.min_max_preset = (minMaxPresetCache <= 3) ? minMaxPresetCache : 0;
 }
 
 static void apply_device_config(const DeviceConfig& c, bool persist) {
@@ -323,6 +322,7 @@ static void apply_device_config(const DeviceConfig& c, bool persist) {
 		EEPROM.write(eeprom_storageEnabled, storageEnabled);
 		EEPROM.write(eeprom_convertEnabled, convertEnabled);
 		EEPROM.write(eeprom_minMaxPreset, c.min_max_preset);
+		minMaxPresetCache = (c.min_max_preset <= 3) ? c.min_max_preset : 0;
 	}
 }
 

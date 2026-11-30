@@ -55,8 +55,8 @@ int getLipoPerc(float vol) {
 
 /* Measure the battery voltage and convert it to percent */
 void checkBattery(bool start, bool calibrate) {
-	//Read battery voltage
-	float vBat = (batMeasure->analogRead(pin_bat_measure) * 1.5 * 3.3) / batMeasure->getMaxValue(ADC_0);
+	//Read battery voltage (Teensyduino 1.62.0 ADC API)
+	float vBat = (batMeasure->analogRead(pin_bat_measure) * 1.5 * 3.3) / batMeasure->adc0->getMaxValue();
 
 	//Check if the device is charging
 	int vUSB = analogRead(pin_usb_measure);

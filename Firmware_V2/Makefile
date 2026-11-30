@@ -1,4 +1,5 @@
-# Reproducible build for DIY-Thermocam V1 (Teensy 3.1/3.2) and V2 (Teensy 3.6) Firmware 2.50
+# Reproducible build for DIY-Thermocam V1 (Teensy 3.1/3.2) and V2 (Teensy 3.6) Firmware 2.51
+# Uses Teensyduino 1.62.0 core & its bundled ADC, Bounce, EEPROM, i2c_t3, Metro, SPI, and Time libraries.
 ROOT := $(CURDIR)
 BUILD_V1 := $(ROOT)/build/v1
 BUILD_V2 := $(ROOT)/build/v2
@@ -12,32 +13,26 @@ INC_FLAGS := \
 	-I$(ROOT)/src/hardware/display \
 	-I$(ROOT)/src/hardware/touchscreen \
 	-I$(ROOT)/src/thermal \
-	-I$(ROOT)/src/libraries/ADC \
-	-I$(ROOT)/src/libraries/Bounce \
-	-I$(ROOT)/src/libraries/EEPROM \
-	-I$(ROOT)/src/libraries/I2C \
-	-I$(ROOT)/src/libraries/Metro \
-	-I$(ROOT)/src/libraries/SPI \
 	-I$(ROOT)/src/libraries/SdFat \
-	-I$(ROOT)/src/libraries/Time \
 	-I$(ROOT)/src/libraries/tjpgd
 
 BASE_COMMON := -g -Wall -ffunction-sections -fdata-sections -nostdlib -mno-unaligned-access
 NM := $(shell ls -1 $$HOME/Library/Arduino15/packages/teensy/tools/teensy-compile/*/arm/bin/arm-none-eabi-nm 2>/dev/null | head -n 1)
 
-.PHONY: all v1 v2 test release clean
+.PHONY: all v1 v2 test sim release clean
 
-all: test v1 v2
+all: test sim v1 v2
 
 release: all
 	cp $(ROOT)/Changelog.txt $(DIST)/Changelog.txt
-	cd $(DIST) && rm -f DIYThermocam_2.50.zip && zip -q DIYThermocam_2.50.zip Firmware_V1.hex Firmware_V2.hex Changelog.txt
-	@ls -lh $(DIST)/Firmware_V1.hex $(DIST)/Firmware_V2.hex $(DIST)/Changelog.txt $(DIST)/DIYThermocam_2.50.zip
+	cd $(DIST) && rm -f DIYThermocam_2.51.zip && zip -q DIYThermocam_2.51.zip Firmware_V1.hex Firmware_V2.hex Changelog.txt
+	cd $(DIST) && shasum -a 256 Firmware_V1.hex Firmware_V2.hex DIYThermocam_2.51.zip Changelog.txt > SHA256SUMS.txt
+	@ls -lh $(DIST)/Firmware_V1.hex $(DIST)/Firmware_V2.hex $(DIST)/Changelog.txt $(DIST)/DIYThermocam_2.51.zip $(DIST)/SHA256SUMS.txt
 
 v1:
 	@mkdir -p $(BUILD_V1) $(DIST)
 	arduino-cli compile \
-		--fqbn teensy:avr:teensy31:usb=serial,speed=96,opt=osstd \
+		--profile v1 \
 		--build-property "build.flags.common=$(BASE_COMMON) $(INC_FLAGS)" \
 		--output-dir $(BUILD_V1) \
 		.
@@ -48,7 +43,7 @@ v1:
 v2:
 	@mkdir -p $(BUILD_V2) $(DIST)
 	arduino-cli compile \
-		--fqbn teensy:avr:teensy36:usb=serial,speed=144,opt=o2std \
+		--profile v2 \
 		--build-property "build.flags.common=$(BASE_COMMON) $(INC_FLAGS)" \
 		--output-dir $(BUILD_V2) \
 		.
@@ -70,5 +65,9 @@ test:
 		-o $(ROOT)/tests_host/test_tc_proto_v2 -lm
 	$(ROOT)/tests_host/test_tc_proto_v2
 
+sim:
+	$(MAKE) -C $(ROOT)/sim test
+
 clean:
 	rm -rf $(BUILD_V1) $(BUILD_V2) $(DIST) $(ROOT)/tests_host/test_v2_core $(ROOT)/tests_host/test_tc_proto_v2
+	$(MAKE) -C $(ROOT)/sim clean || true

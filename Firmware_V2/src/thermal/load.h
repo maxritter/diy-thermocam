@@ -25,6 +25,7 @@ void chooseFile(char* filename);
 void clearData();
 void copyIntoBuffers(char* filename);
 bool dayChoose(bool* days, char* filename);
+void renderRawDataToBuffer();
 void displayRawData();
 bool findFile(char* filename, bool next, bool restart, int* position = 0, char* compare = NULL);
 bool hourChoose(bool* hours, char* filename);

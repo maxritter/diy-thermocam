@@ -1,15 +1,15 @@
 /*
 *
-* VIDEO MENU - Record single frames or time interval videos
+* VIDEO MENU - Record continuous or time-lapse thermal videos
 *
-* DIY-Thermocam Firmware
+* DIY-Thermocam Firmware (V1 & V2)
 *
 * GNU General Public License v3.0
 *
 * Copyright by Max Ritter
 *
 * http://www.diy-thermocam.net
-* https://github.com/maxritter/DIY-Thermocam
+* https://github.com/maxritter/diy-thermocam
 *
 */
 
@@ -18,7 +18,8 @@
 
 /*########################## PUBLIC PROCEDURES ################################*/
 
-void videoCaptureInterval(int16_t* remainingTime, int* framesCaptured, char* dirname);
+void drawVideoModeMenu();
+void drawVideoRecordingOverlay(int framesCaptured, uint32_t elapsedSec);
 void videoCaptureNormal(char* dirname, int* framesCaptured);
 void videoCapture();
 bool videoIntervalChooser();

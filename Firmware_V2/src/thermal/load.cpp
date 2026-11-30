@@ -30,6 +30,8 @@
 #include <buttons.h>
 #include <fonts.h>
 #include <sd.h>
+#include <connection.h>
+#include <v2_core.h>
 #include <load.h>
 
 /*################# DATA TYPES, CONSTANTS & MACRO DEFINITIONS #################*/
@@ -103,8 +105,8 @@ void clearData() {
 	clearTempPoints();
 }
 
-/* Display the image on the screen */
-void displayRawData() {
+/* Render loaded raw data into framebuffer without flushing to display yet */
+void renderRawDataToBuffer() {
 	//Select Color Scheme
 	selectColorScheme();
 
@@ -118,8 +120,8 @@ void displayRawData() {
 	if (minMaxPoints != minMaxPoints_disabled)
 		refreshMinMax();
 
-	//Teensy 3.6 - Resize to big buffer
-	if (teensyVersion == teensyVersion_new)
+	//Teensy 3.6 - Resize to big buffer when HQRes is active
+	if ((teensyVersion == teensyVersion_new) && hqRes && bigBuffer)
 		smallToBigBuffer();
 
 	//Convert lepton data to RGB565 colors
@@ -127,35 +129,42 @@ void displayRawData() {
 
 	//Display additional information
 	displayInfos();
+}
 
-	//Display on screen
+/* Display the image on the screen */
+void displayRawData() {
+	renderRawDataToBuffer();
 	displayBuffer();
 }
 
-/* Loads a 640x480 BMP image from the SDCard and prints it on screen */
+/* Loads a 640x480 BMP image from the SDCard and prints it on screen (bulk row reads) */
 void loadBMPImage(char* filename) {
-	//Help variables
-	byte low, high;
 	//Switch Clock to Alternative
 	startAltClockline();
 	// Open the file for reading
-	sdFile.open(filename, O_READ);
+	if (!sdFile.open(filename, O_READ)) {
+		endAltClockline();
+		return;
+	}
 
 	//Skip the 66 bytes BMP header
-	for (int i = 0; i < 66; i++)
-		sdFile.read();
+	sdFile.seekSet(66);
 
-	//For Teensy 3.1 / 3.2, repeat the procedure 4 times to fill all the buffers
-	if (teensyVersion == teensyVersion_old)
+	uint8_t rowBuf[1280];
+
+	//For Teensy 3.1 / 3.2 (or V2 without bigBuffer), read 4 bands of 120 BMP rows -> 60 screen rows each
+	if ((teensyVersion == teensyVersion_old) || (!bigBuffer))
 	{
 		for (int i = 3; i >= 0; i--) {
-			//Save those 20 lines to the SD card. Ascending to mirror vertically
 			for (int y = 119; y >= 0; y--) {
-				for (int x = 0; x < 640; x++) {
-					low = sdFile.read();
-					high = sdFile.read();
-					//Get the image color
-					smallBuffer[(x / 2) + ((y / 2) * 320)] = (high << 8) | low;
+				if (sdFile.read(rowBuf, 1280) != 1280) break;
+				//Only keep every second row (120 -> 60) and every second pixel (640 -> 320)
+				if ((y & 1) == 0) {
+					uint16_t* dst = &smallBuffer[(y >> 1) * 320];
+					for (int x = 0; x < 320; x++) {
+						dst[x] = static_cast<uint16_t>(rowBuf[x * 4])
+							| (static_cast<uint16_t>(rowBuf[x * 4 + 1]) << 8);
+					}
 				}
 			}
 			//End alternative clock line
@@ -170,16 +179,18 @@ void loadBMPImage(char* filename) {
 		//Switch clock back
 		endAltClockline();
 	}
-	//For Teensy 3.6, use the big buffer
+	//For Teensy 3.6, use the big buffer (bulk 1280-byte row reads)
 	else
 	{
 		for (int y = 479; y >= 0; y--)
 		{
-			for (int x = 0; x < 640; x++) {
-				low = sdFile.read();
-				high = sdFile.read();
-				//Get the image color
-				bigBuffer[(x/2) + ((y / 2) * 320)] = (high << 8) | low;
+			if (sdFile.read(rowBuf, 1280) != 1280) break;
+			if ((y & 1) == 0) {
+				uint16_t* dst = &bigBuffer[(y >> 1) * 320];
+				for (int x = 0; x < 320; x++) {
+					dst[x] = static_cast<uint16_t>(rowBuf[x * 4])
+						| (static_cast<uint16_t>(rowBuf[x * 4 + 1]) << 8);
+				}
 			}
 		}
 		//Close data file
@@ -218,18 +229,20 @@ bool isImage(char* filename) {
 	return isImg;
 }
 
-/* Read the temperature points from the file, new or old format */
+/* Read the temperature points from the file, new or old format (bulk read) */
 void readTempPoints()
 {
+	uint8_t raw[384];
 	uint16_t tempArray[192];
 	bool oldFormat = false;
 
-	//Read the array
+	if (sdFile.read(raw, sizeof(raw)) != static_cast<int>(sizeof(raw)))
+		return;
+
+	//Unpack 192 big-endian uint16 entries
+	v2_core::unpack_be16_row(raw, tempArray, 192u);
 	for (byte i = 0; i < 192; i++)
 	{
-		//Read from SD file
-		tempArray[i] = (sdFile.read() << 8) + sdFile.read();
-
 		//Correct old not_set marker
 		if (tempArray[i] == 65535)
 			tempArray[i] = 0;
@@ -290,10 +303,8 @@ void readTempPoints()
 	}
 }
 
-/* Loads raw data from the internal storage*/
+/* Loads raw data from the internal storage (bulk sector-buffered reads) */
 void loadRawData(char* filename, char* dirname) {
-	byte msb, lsb;
-	uint16_t result;
 	uint32_t fileSize;
 
 	//Switch Clock to Alternative
@@ -302,34 +313,41 @@ void loadRawData(char* filename, char* dirname) {
 	//Go into the video folder if video
 	if (dirname != NULL)
 		sd.chdir(dirname);
+	else
+		sd.chdir("/");
 
 	// Open the file for reading
-	sdFile.open(filename, O_READ);
+	if (!sdFile.open(filename, O_READ)) {
+		endAltClockline();
+		return;
+	}
 
 	//Get file size
 	fileSize = sdFile.fileSize();
 
-	//For the Lepton2 sensor, read 4800 raw values
+	uint8_t ioBuf[640];
+
+	//For the Lepton2 sensor, read 4800 raw values (60 rows x 80 cols x 2 B)
 	if ((fileSize == lepton2_small) || (fileSize == lepton2_big)) {
 		for (int line = 0; line < 60; line++) {
+			if (sdFile.read(ioBuf, 160) != 160) break;
+			uint16_t* rowA = &smallBuffer[(line * 2) * 160];
+			uint16_t* rowB = rowA + 160;
 			for (int column = 0; column < 80; column++) {
-				msb = sdFile.read();
-				lsb = sdFile.read();
-				result = (((msb) << 8) + lsb);
-				smallBuffer[(line * 2 * 160) + (column * 2)] = result;
-				smallBuffer[(line * 2 * 160) + (column * 2) + 1] = result;
-				smallBuffer[(line * 2 * 160) + 160 + (column * 2)] = result;
-				smallBuffer[(line * 2 * 160) + 160 + (column * 2) + 1] = result;
+				uint16_t result = static_cast<uint16_t>(
+					(static_cast<uint16_t>(ioBuf[column * 2]) << 8) | ioBuf[column * 2 + 1]);
+				rowA[column * 2] = result;
+				rowA[column * 2 + 1] = result;
+				rowB[column * 2] = result;
+				rowB[column * 2 + 1] = result;
 			}
 		}
 	}
-
-	//For the Lepton3 sensor, read 19200 raw values
+	//For the Lepton3 sensor, read 19200 raw values in 640-byte (2-row) chunks
 	else if ((fileSize == lepton3_small) || (fileSize == lepton3_big)) {
-		for (int i = 0; i < 19200; i++) {
-			msb = sdFile.read();
-			lsb = sdFile.read();
-			smallBuffer[i] = (((msb) << 8) + lsb);
+		for (int i = 0; i < 19200; i += 320) {
+			if (sdFile.read(ioBuf, 640) != 640) break;
+			v2_core::unpack_be16_row(ioBuf, &smallBuffer[i], 320u);
 		}
 	}
 	//Invalid data
@@ -341,40 +359,20 @@ void loadRawData(char* filename, char* dirname) {
 		return;
 	}
 
-	//Read Min
-	msb = sdFile.read();
-	lsb = sdFile.read();
-	minValue = (((msb) << 8) + lsb);
-	//Read Max
-	msb = sdFile.read();
-	lsb = sdFile.read();
-	maxValue = (((msb) << 8) + lsb);
-
-	//Read object temperature
-	uint8_t farray[4];
-	for (int i = 0; i < 4; i++)
-		farray[i] = sdFile.read();
-	spotTemp = bytesToFloat(farray);
-
-	//Read color scheme
-	colorScheme = sdFile.read();
-	//Read temp format
-	tempFormat = sdFile.read();
-	//Read spot enabled
-	spotEnabled = sdFile.read();
-	//Read colorbar enabled
-	colorbarEnabled = sdFile.read();
-	//Read min max enabled
-	minMaxPoints = sdFile.read();
-
-	//Read calibration offset
-	for (int i = 0; i < 4; i++)
-		farray[i] = sdFile.read();
-	calOffset = bytesToFloat(farray);
-	//Read calibration slope
-	for (int i = 0; i < 4; i++)
-		farray[i] = sdFile.read();
-	calSlope = bytesToFloat(farray);
+	//Read 21-byte metadata trailer in one single read
+	uint8_t meta[21];
+	if (sdFile.read(meta, sizeof(meta)) == static_cast<int>(sizeof(meta))) {
+		minValue = static_cast<uint16_t>((static_cast<uint16_t>(meta[0]) << 8) | meta[1]);
+		maxValue = static_cast<uint16_t>((static_cast<uint16_t>(meta[2]) << 8) | meta[3]);
+		spotTemp = bytesToFloat(&meta[4]);
+		colorScheme = (meta[8] < colorSchemeTotal) ? meta[8] : colorScheme_rainbow;
+		tempFormat = meta[9] != 0;
+		spotEnabled = meta[10] != 0;
+		colorbarEnabled = meta[11] != 0;
+		minMaxPoints = (meta[12] <= minMaxPoints_both) ? meta[12] : minMaxPoints_disabled;
+		calOffset = bytesToFloat(&meta[13]);
+		calSlope = bytesToFloat(&meta[17]);
+	}
 
 	//Lepton2.x
 	if ((fileSize == lepton2_small) || (fileSize == lepton2_big)) {
@@ -474,8 +472,17 @@ bool yearChoose(char* filename) {
 		}
 	}
 	//Copy the chosen yearStorage to the filename
-	strncpy(&filename[0], yearBuf, 4);
+	memcpy(&filename[0], yearBuf, 4);
 	return false;
+}
+
+/* Write a 1- or 2-digit numeric string zero-padded into a 2-char filename field */
+static void writeTwoDigitField(char* dst, const char* numStr) {
+	int v = atoi(numStr);
+	if (v < 0) v = 0;
+	if (v > 99) v = 99;
+	dst[0] = static_cast<char>('0' + (v / 10));
+	dst[1] = static_cast<char>('0' + (v % 10));
 }
 
 /* A method to choose the right monthStorage */
@@ -484,40 +491,22 @@ bool monthChoose(bool* months, char* filename) {
 		if (months[i])
 			monthnum = monthnum + 1;
 	}
-	//Add them to the array in descending order
 	int Months[monthnum];
 	monthnum = 0;
 	for (int i = 11; i >= 0; i--) {
 		if (months[i]) {
-			//Add one as monthStorage start with January
 			Months[monthnum] = 1 + i;
 			monthnum = monthnum + 1;
 		}
 	}
-	//If there is only one, chose it directly
 	if (monthnum == 1) {
 		itoa(Months[0], monthBuf, 10);
+	} else {
+		int res = loadMenu((char*) "LOAD FILE: MONTH", Months, monthnum);
+		if (res == -1) return true;
+		itoa(Months[res], monthBuf, 10);
 	}
-	//If not, open the image chooser
-	else {
-		int res = loadMenu((char*) "Load file: Month", Months,
-			monthnum);
-		//the user wants to go back to the years
-		if (res == -1) {
-			return true;
-		}
-		else {
-			itoa(Months[res], monthBuf, 10);
-		}
-	}
-	//Add a zero if monthStorage is smaller than 10
-	if (atoi(monthBuf) < 10) {
-		filename[4] = '0';
-		strncpy(&filename[5], monthBuf, 1);
-	}
-	//Else copy those two digits
-	else
-		strncpy(&filename[4], monthBuf, 2);
+	writeTwoDigitField(&filename[4], monthBuf);
 	return false;
 }
 
@@ -527,7 +516,6 @@ bool dayChoose(bool* days, char* filename) {
 		if (days[i])
 			daynum = daynum + 1;
 	}
-	//Sort them descending
 	int Days[daynum];
 	daynum = 0;
 	for (int i = 30; i >= 0; i--) {
@@ -536,28 +524,14 @@ bool dayChoose(bool* days, char* filename) {
 			daynum = daynum + 1;
 		}
 	}
-	//We only have one
 	if (daynum == 1) {
 		itoa(Days[0], dayBuf, 10);
-
+	} else {
+		int res = loadMenu((char*) "LOAD FILE: DAY", Days, daynum);
+		if (res == -1) return true;
+		itoa(Days[res], dayBuf, 10);
 	}
-	//Choose dayStorage
-	else {
-		int res = loadMenu((char*) "Load file: Day", Days, daynum);
-		if (res == -1) {
-			return true;
-		}
-		else {
-			itoa(Days[res], dayBuf, 10);
-		}
-	}
-	//Add dayStorage to the filename
-	if (atoi(dayBuf) < 10) {
-		filename[6] = '0';
-		strncpy(&filename[7], dayBuf, 1);
-	}
-	else
-		strncpy(&filename[6], dayBuf, 2);
+	writeTwoDigitField(&filename[6], dayBuf);
 	return false;
 }
 
@@ -567,7 +541,6 @@ bool hourChoose(bool* hours, char* filename) {
 		if (hours[i])
 			hournum = hournum + 1;
 	}
-	//Sort them descending
 	int Hours[hournum];
 	hournum = 0;
 	for (int i = 23; i >= 0; i--) {
@@ -576,28 +549,14 @@ bool hourChoose(bool* hours, char* filename) {
 			hournum = hournum + 1;
 		}
 	}
-	//If there is only one
 	if (hournum == 1) {
 		itoa(Hours[0], hourBuf, 10);
-
+	} else {
+		int res = loadMenu((char*) "LOAD FILE: HOUR", Hours, hournum);
+		if (res == -1) return true;
+		itoa(Hours[res], hourBuf, 10);
 	}
-	//Otherwise choose
-	else {
-		int res = loadMenu((char*) "Load file: Hour", Hours, hournum);
-		if (res == -1) {
-			return true;
-		}
-		else {
-			itoa(Hours[res], hourBuf, 10);
-		}
-	}
-	//Add hourStorage to the filename
-	if (atoi(hourBuf) < 10) {
-		filename[8] = '0';
-		strncpy(&filename[9], hourBuf, 1);
-	}
-	else
-		strncpy(&filename[8], hourBuf, 2);
+	writeTwoDigitField(&filename[8], hourBuf);
 	return false;
 }
 
@@ -607,7 +566,6 @@ bool minuteChoose(bool* minutes, char* filename) {
 		if (minutes[i])
 			minutenum = minutenum + 1;
 	}
-	//Sort them descending
 	int Minutes[minutenum];
 	minutenum = 0;
 	for (int i = 59; i >= 0; i--) {
@@ -616,29 +574,14 @@ bool minuteChoose(bool* minutes, char* filename) {
 			minutenum = minutenum + 1;
 		}
 	}
-	//if there is only one
 	if (minutenum == 1) {
 		itoa(Minutes[0], minuteBuf, 10);
-
+	} else {
+		int res = loadMenu((char*) "LOAD FILE: MINUTE", Minutes, minutenum);
+		if (res == -1) return true;
+		itoa(Minutes[res], minuteBuf, 10);
 	}
-	//Otherwise choose
-	else {
-		int res = loadMenu((char*) "Load file: Minute", Minutes,
-			minutenum);
-		if (res == -1) {
-			return true;
-		}
-		else {
-			itoa(Minutes[res], minuteBuf, 10);
-		}
-	}
-	//Copy minutes to the filename
-	if (atoi(minuteBuf) < 10) {
-		filename[10] = '0';
-		strncpy(&filename[11], minuteBuf, 1);
-	}
-	else
-		strncpy(&filename[10], minuteBuf, 2);
+	writeTwoDigitField(&filename[10], minuteBuf);
 	return false;
 }
 
@@ -648,7 +591,6 @@ bool secondChoose(bool* seconds, char* filename) {
 		if (seconds[i])
 			secondnum = secondnum + 1;
 	}
-	//Sort them descending
 	int Seconds[secondnum];
 	secondnum = 0;
 	for (int i = 59; i >= 0; i--) {
@@ -657,28 +599,14 @@ bool secondChoose(bool* seconds, char* filename) {
 			secondnum = secondnum + 1;
 		}
 	}
-	//if there is only one
 	if (secondnum == 1) {
 		itoa(Seconds[0], secondBuf, 10);
+	} else {
+		int res = loadMenu((char*) "LOAD FILE: SECOND", Seconds, secondnum);
+		if (res == -1) return true;
+		itoa(Seconds[res], secondBuf, 10);
 	}
-	//Otherwise choose the right
-	else {
-		int res = loadMenu((char*) "Load file: Second", Seconds,
-			secondnum);
-		if (res == -1) {
-			return true;
-		}
-		else {
-			itoa(Seconds[res], secondBuf, 10);
-		}
-	}
-	//Add secondStorage to the filename
-	if (atoi(secondBuf) < 10) {
-		filename[12] = '0';
-		strncpy(&filename[13], secondBuf, 1);
-	}
-	else
-		strncpy(&filename[12], secondBuf, 2);
+	writeTwoDigitField(&filename[12], secondBuf);
 	return false;
 }
 
@@ -1049,13 +977,13 @@ void loadFind(char* filename, int* pos) {
 	clearData();
 	//Search files
 	searchFiles();
-	//Fill screen
-	display_fillScr(200, 200, 200);
+	//Fill screen with active theme backdrop
+	display_fillScr(UI_BG_DARK);
 	//Let the user choose a new file
 	chooseFile(filename);
 	//Copy the filename for a compare value
 	char compare[20];
-	strncpy(compare, filename, 20);
+	snprintf(compare, sizeof(compare), "%s", filename);
 	//Find the new file position
 	findFile(filename, false, true, pos, compare);
 }
@@ -1130,9 +1058,8 @@ void loadTouchIRQ() {
 		loadTouch = loadTouch_middle;
 }
 
-/* Main entry point for loading images/videos*/
+/* Main entry point for loading images/videos */
 void loadFiles() {
-	//Old hardware
 	//ThermocamV4 or DIY-Thermocam V2, check SD card
 	if ((mlx90614Version == mlx90614Version_old) ||
 		(teensyVersion == teensyVersion_new)) {
@@ -1140,24 +1067,17 @@ void loadFiles() {
 		if (!checkSDCard()) {
 			showFullMessage((char*) "Insert SD card", true);
 			delay(1000);
-			mainMenu();
 			return;
 		}
 	}
 
 redraw:
-	//Title & Background
-	mainMenuBackground();
-	mainMenuTitle((char*)"Load Menu");
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 47, 140, 120, (char*) "Images");
-	buttons_addButton(165, 47, 140, 120, (char*) "Videos");
-	buttons_addButton(15, 188, 140, 40, (char*) "Back");
-	buttons_drawButtons();
+	drawLoadMenu();
+	ui_waitTouchRelease();
 	//Touch handler
 	while (true) {
+		if (checkSerial())
+			drawLoadMenu();
 		//If touch pressed
 		if (touch_touched() == true) {
 			int pressedButton = buttons_checkButtons(true);
@@ -1175,6 +1095,7 @@ redraw:
 			if (pressedButton == 2)
 				return;
 		}
+		delay(5);
 	}
 
 	//Store the filename
@@ -1312,8 +1233,9 @@ redraw:
 	calOffset = old_calOffset;
 	calSlope = old_calSlope;
 
-	//Restore the rest from EEPROM
+	//Restore the rest from EEPROM and rebuild active RGB565 LUT
 	readEEPROM();
+	selectColorScheme();
 
 	//Refresh SD space
 	refreshFreeSpace();

@@ -25,6 +25,7 @@
 #include <calibration.h>
 #include <create.h>
 #include <display.h>
+#include <fonts.h>
 #include <colorschemes.h>
 #include <camera.h>
 #include <connection.h>
@@ -38,195 +39,123 @@
 
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
-/* Touch interrupt handler */
-void touchIRQ() {
-	//When not in menu, video save, image save, serial mode or lock/release limits
-	if ((!showMenu) && (!videoSave) && (!longTouch) && (!imgSave) && (!serialMode)) {
-		//Count the time to choose selection
-		long startTime = millis();
-		delay(10);
-		long endTime = millis() - startTime;
-
-		//Wait for touch release, but not longer than a second
-		if (touch_capacitive) {
-			while ((touch_touched()) && (endTime <= 1000))
-				endTime = millis() - startTime;
-		}
-		else {
-			while ((!digitalRead(pin_touch_irq)) && (endTime <= 1000))
-				endTime = millis() - startTime;
-		}
-		endTime = millis() - startTime;
-
-		//Short press - show menu
-		if (endTime < 1000)
-		{
-			if (showMenu == showMenu_disabled)
-				showMenu = showMenu_desired;
-		}
-		//Long press not in visual - lock or release limits
-		else if (displayMode != displayMode_visual)
-			longTouch = true;
-	}
+static bool isLiveModeAcceptingInput() {
+	return !showMenu && !videoSave && !longTouch && !imgSave && !serialMode;
 }
 
-/* Button interrupt handler */
+/* Non-blocking Touch ISR: only latches edge flag & honors post-menu lockout */
+void touchIRQ() {
+	if (touchLockoutUntilMs != 0 && static_cast<int32_t>(millis() - touchLockoutUntilMs) < 0)
+		return;
+	if (isLiveModeAcceptingInput())
+		touchIrqFlag = true;
+}
+
+/* Non-blocking Button ISR: only latches edge flag (zero busy-wait in ISR!) */
 void buttonIRQ() {
-	//When not in menu, video save, image save, serial mode or lock/release limits
-	if ((!showMenu) && (!videoSave) && (!longTouch) && (!imgSave) && (!serialMode)) {
-		//Count the time to choose selection
-		long startTime = millis();
-		delay(10);
-		long endTime = millis() - startTime;
+	if (videoSave == videoSave_recording) {
+		videoSave = videoSave_processing;
+		return;
+	}
+	if (videoSave == videoSave_processing) {
+		videoSave = videoSave_menu;
+		return;
+	}
+	if (isLiveModeAcceptingInput())
+		buttonIrqFlag = true;
+}
 
-		//As long as the button is pressed
-		while (extButtonPressed() && (endTime <= 1000))
-			endTime = millis() - startTime;
+/* Poll deferred touch / button presses in main loop without blocking IRQs */
+static void pollLiveInputs() {
+	if (touchLockoutUntilMs != 0) {
+		if (static_cast<int32_t>(millis() - touchLockoutUntilMs) < 0) {
+			touchIrqFlag = false;
+		} else {
+			touchLockoutUntilMs = 0;
+		}
+	}
 
-		//Short press - save image to SD Card
-		if (endTime < 1000)
-			//Prepare image save but let screen refresh first
+	if (touchIrqFlag) {
+		touchIrqFlag = false;
+		screenPressed = true;
+		uint32_t startTime = millis();
+		while ((millis() - startTime) < 1000u) {
+			bool stillPressed = touch_capacitive ? touch_touched() : (!digitalRead(pin_touch_irq));
+			if (!stillPressed) break;
+			if (Serial.available() > 0) return; // yield immediately to USB host
+			delay(2);
+		}
+		if ((millis() - startTime) < 1000u) {
+			if (showMenu == showMenu_disabled)
+				showMenu = showMenu_desired;
+		} else if (displayMode != displayMode_visual) {
+			longTouch = true;
+		}
+	}
+
+	if (buttonIrqFlag) {
+		buttonIrqFlag = false;
+		screenPressed = true;
+		uint32_t startTime = millis();
+		while (extButtonPressed() && ((millis() - startTime) < 1000u)) {
+			if (Serial.available() > 0) return;
+			delay(2);
+		}
+		if ((millis() - startTime) < 1000u)
 			imgSave = imgSave_set;
-
-		//Enable video mode
 		else
 			videoSave = videoSave_menu;
 	}
+}
 
-	//When in video save recording mode, go to processing
-	if (videoSave == videoSave_recording) {
-		videoSave = videoSave_processing;
-		while (extButtonPressed());
-	}
+static void cycleManualTempPreset() {
+	static const uint16_t kSetFlags[3] = {eeprom_minMax1Set, eeprom_minMax2Set, eeprom_minMax3Set};
+	static const byte kPresetIds[3] = {minMax_preset1, minMax_preset2, minMax_preset3};
+	static const char* const kMessages[3] = {"Switch to Preset 1", "Switch to Preset 2", "Switch to Preset 3"};
 
-	//When in video save processing, end it
-	else if (videoSave == videoSave_processing) {
-		videoSave = videoSave_menu;
-		while (extButtonPressed());
+	byte current = minMaxPresetCache;
+	int startIdx = (current >= minMax_preset1 && current <= minMax_preset3) ? (current - minMax_preset1) : -1;
+
+	for (int step = 1; step <= 3; ++step) {
+		int cand = (startIdx + step) % 3;
+		if (cand == startIdx) continue;
+		if (EEPROM.read(kSetFlags[cand]) == eeprom_setValue) {
+			showTransMessage(const_cast<char*>(kMessages[cand]));
+			EEPROM.write(eeprom_minMaxPreset, kPresetIds[cand]);
+			minMaxPresetCache = kPresetIds[cand];
+			readTempLimits();
+			return;
+		}
 	}
+	showTransMessage((char*) "No other Preset");
 }
 
 /* Handler for a long touch press */
 void longTouchHandler() {
-	//When in auto mode, toggle between locked & unlocked
 	if (autoMode) {
-		//Unlock limits and enable auto FFC
-		if (limitsLocked) {
-			showTransMessage((char*) "Limits unlocked");
-			limitsLocked = false;
-			lepton_ffcMode(true);
-		}
-
-		//Lock limits and disable auto FFC
-		else {
-			lepton_ffcMode(false);
-			showTransMessage((char*) "Limits locked");
-			limitsLocked = true;
-		}
+		limitsLocked = !limitsLocked;
+		lepton_ffcMode(!limitsLocked);
+		showTransMessage(limitsLocked ? (char*) "Limits locked" : (char*) "Limits unlocked");
+	} else {
+		cycleManualTempPreset();
 	}
 
-	//When in manual mode, toggle between presets
-	else {
-		//Read preset from EEPROM
-		byte minMaxPreset = EEPROM.read(eeprom_minMaxPreset);
-
-		//When in temporary limits
-		if (minMaxPreset == minMax_temporary) {
-			if (EEPROM.read(eeprom_minMax1Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 1");
-				minMaxPreset = minMax_preset1;
-			}
-			else if (EEPROM.read(eeprom_minMax2Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 2");
-				minMaxPreset = minMax_preset2;
-			}
-			else if (EEPROM.read(eeprom_minMax3Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 3");
-				minMaxPreset = minMax_preset3;
-			}
-			else
-				showTransMessage((char*) "No other Preset");
-		}
-
-		//When in preset 1
-		else if (minMaxPreset == minMax_preset1) {
-			if (EEPROM.read(eeprom_minMax2Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 2");
-				minMaxPreset = minMax_preset2;
-			}
-			else if (EEPROM.read(eeprom_minMax3Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 3");
-				minMaxPreset = minMax_preset3;
-			}
-			else
-				showTransMessage((char*) "No other Preset");
-		}
-
-		//When in preset 2
-		else if (minMaxPreset == minMax_preset2) {
-			if (EEPROM.read(eeprom_minMax3Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 3");
-				minMaxPreset = minMax_preset3;
-			}
-			else if (EEPROM.read(eeprom_minMax1Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 1");
-				minMaxPreset = minMax_preset1;
-			}
-			else
-				showTransMessage((char*) "No other Preset");
-		}
-
-		//When in preset 3
-		else if (minMaxPreset == minMax_preset3) {
-			if (EEPROM.read(eeprom_minMax1Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 1");
-				minMaxPreset = minMax_preset1;
-			}
-			else if (EEPROM.read(eeprom_minMax2Set) == eeprom_setValue)
-			{
-				showTransMessage((char*) "Switch to Preset 2");
-				minMaxPreset = minMax_preset2;
-			}
-			else
-				showTransMessage((char*) "No other Preset");
-		}
-
-		//When not using temporary preset
-		if (minMaxPreset != minMax_temporary)
-		{
-			//Save new preset to EEPROM
-			EEPROM.write(eeprom_minMaxPreset, minMaxPreset);
-
-			//Load the new limits
-			readTempLimits();
-		}
-	}
-
-	//Disable lock limits menu
 	longTouch = false;
+	ui_waitTouchReleaseAndLockout(250u);
 }
 
-/* Show the color bar on screen */
+/* Show the color bar on screen (framed with translucent label backdrop on V2 HQ) */
 void showColorBar() {
-	//Help variables
 	char buffer[12];
 	byte red, green, blue, fac;
 	byte count = 0;
 
+	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
+
 	//Calculate color bar height corresponding on color elements
 	byte height;
-	//For 320x240
-	if (teensyVersion == teensyVersion_new)
+	if (isHQ)
 		height = 240 - ((240 - (colorElements / 2)) / 2);
-	//For 160x120
 	else
 		height = 120 - ((120 - (colorElements / 4)) / 2);
 
@@ -235,58 +164,50 @@ void showColorBar() {
 	if ((hotColdMode != hotColdMode_disabled) && (displayMode != displayMode_combined) && (maxValue > minValue))
 		colorLevel = (tempToRaw(hotColdLevel) * 1.0f - minValue) / (maxValue * 1.0f - minValue);
 
+	int barRows = isHQ ? (colorElements / 2) : (colorElements / 4);
+	int yTopScreen = isHQ ? (static_cast<int>(height) - barRows + 1) : ((static_cast<int>(height) - barRows + 1) * 2);
+	int yBotScreen = isHQ ? static_cast<int>(height) : (static_cast<int>(height) * 2);
+
+	//Subtle 1px dark slate frame outside colorbar
+	display_setColor(15, 23, 42);
+	display_drawHLine(297, yTopScreen - 1, 19);
+	display_drawHLine(297, yBotScreen + 1, 19);
+	display_drawVLine(297, yTopScreen, yBotScreen - yTopScreen + 1);
+	display_drawVLine(315, yTopScreen, yBotScreen - yTopScreen + 1);
+
 	//Display color bar
+	fac = isHQ ? 2 : 4;
 	for (int i = 0; i < (colorElements - 1); i++) {
-		//For 320x240, use every second
-		if (teensyVersion == teensyVersion_new)
-			fac = 2;
-		//For 160x120, use every forth
-		else
-			fac = 4;
 		if ((i % fac) == 0) {
-			//Hot
 			if ((hotColdMode == hotColdMode_hot) && (i >= (colorLevel * colorElements)) && (calStatus != cal_warmup) && (displayMode != displayMode_combined))
 				getHotColdColors(&red, &green, &blue);
-			//Cold
 			else if ((hotColdMode == hotColdMode_cold) && (i <= (colorLevel * colorElements)) && (calStatus != cal_warmup) && (displayMode != displayMode_combined))
 				getHotColdColors(&red, &green, &blue);
-			//Other
 			else {
 				red = colorMap[i * 3];
 				green = colorMap[(i * 3) + 1];
 				blue = colorMap[(i * 3) + 2];
 			}
-			//Draw the line
 			display_setColor(red, green, blue);
-			//For 320x240
-			if (teensyVersion == teensyVersion_new)
-				display_drawLine(298, height - count, 314, height - count);
-			//For 160x120
-			else
-				display_drawLine(298, (height - count) * 2, 314, (height - count) * 2);
-			//Raise counter
+			int rowY = isHQ ? (height - count) : ((height - count) * 2);
+			display_drawHLine(298, rowY, 17);
 			count++;
 		}
 	}
 
+	//Translucent dark backdrop behind tick labels for razor-sharp contrast
+	display_blendRect(262, yTopScreen - 6, 33, (yBotScreen - yTopScreen) + 14, UI_HUD_BG, 4);
+
 	//Set text color
 	changeTextColor();
 
-	//Calculate min and max temp in celcius/fahrenheit
+	//Calculate min and max temp in celsius/fahrenheit
 	float min = calFunction(minValue);
 	float max = calFunction(maxValue);
-	//Calculate step
 	float step = (max - min) / 3.0f;
 
-	//For 320x240, set fac to one
-	if (teensyVersion == teensyVersion_new)
-		fac = 1;
-	//For 160x120, set fac to two
-	else
-		fac = 2;
-
-	//Right-align labels neatly left of the colorbar so wide numbers never wrap off-screen
-	const int charW = ((teensyVersion == teensyVersion_new) && hqRes) ? 8 : 6;
+	fac = isHQ ? 1 : 2;
+	const int charW = 8;
 	auto printBarLabel = [&](float val, int y) {
 		v2_core::format_temp_int(buffer, sizeof(buffer), val);
 		int x = 294 - static_cast<int>(strlen(buffer)) * charW;
@@ -294,15 +215,10 @@ void showColorBar() {
 		display_print(buffer, x, y);
 	};
 
-	//Draw min temp
 	printBarLabel(min, (height * fac) - 5);
-
-	//Draw temperatures after min before max
 	for (int i = 2; i >= 1; i--) {
 		printBarLabel(min + (i * step), (height * fac) - 5 - (i * (colorElements / 6)));
 	}
-
-	//Draw max temp
 	printBarLabel(max, (height * fac) - 5 - (3 * (colorElements / 6)));
 }
 
@@ -521,13 +437,28 @@ void changeColorScheme(byte* pos) {
 
 /* Show the thermal/visual/combined image on the screen */
 void showImage() {
-	//Draw thermal image on screen if created previously and not in menu nor in video save
-	if ((!imgSave) && (!showMenu) && (!videoSave))
+	//Draw clean thermal image on screen if not in menu nor in video save
+	if ((!showMenu) && (!videoSave))
 		displayBuffer();
 
-	//If the image has been created, set to save
-	if (imgSave == imgSave_create)
+	//If an image is being saved, draw SAVING card directly to LCD (never into buffer/.BMP!)
+	if (imgSave == imgSave_create) {
+		if (!serialMode) {
+			display_writeToImage = false;
+			int by = spotEnabled ? 62 : 104;
+			display_setColor(UI_SURFACE);
+			display_fillRoundRect(94, by - 6, 226, by + 22);
+			display_setColor(UI_ACCENT);
+			display_drawRoundRect(94, by - 6, 226, by + 22);
+			display_setBackColor(UI_SURFACE);
+			display_setColor(UI_TEXT);
+			display_setFont(bigFont);
+			display_print((char*) "SAVING", CENTER, by);
+			display_setFont((uint8_t*) smallFont);
+			changeTextColor();
+		}
 		imgSave = imgSave_save;
+	}
 }
 
 /* Init procedure for the live mode */
@@ -539,17 +470,19 @@ void liveModeInit() {
 	//Select color scheme
 	selectColorScheme();
 
-	//For visual / combined, change cam res and take firts shot
+	//For visual / combined, change cam res and take first shot
 	if (displayMode != displayMode_thermal)
 		camera_setDisplayRes();
 
-	//Attach the Button interrupt
+	//Attach non-blocking edge-flag interrupts
 	attachInterrupt(pin_button, buttonIRQ, RISING);
-	//Attach the Touch interrupt
 	attachInterrupt(pin_touch_irq, touchIRQ, FALLING);
 
-	//Disable showmenu
+	//Disable showmenu & clear edge flags
 	showMenu = showMenu_disabled;
+	longTouch = false;
+	touchIrqFlag = false;
+	buttonIrqFlag = false;
 
 	//Clear temperature points array
 	clearTempPoints();
@@ -560,21 +493,42 @@ void liveMode() {
 	//Init
 	liveModeInit();
 
+	uint32_t lastFrameUs = micros();
+
 	//Main Loop
 	while (true) {
 		//Check for serial connection
 		checkSerial();
 
+		//Poll deferred touch & button interrupts safely outside ISR context
+		pollLiveInputs();
+
 		//Check for screen sleep
 		screenOffCheck();
 
 		//If touch IRQ has been triggered, open menu
-		if (showMenu == showMenu_desired)
+		if (showMenu == showMenu_desired) {
 			mainMenu();
+			lastFrameUs = micros();
+		}
 
 		//Start the image save procedure
 		if (imgSave == imgSave_set)
 			imgSaveStart();
+
+		//Go into video mode
+		if (videoSave == videoSave_menu) {
+			videoMode();
+			lastFrameUs = micros();
+		}
+
+		//Long touch handler
+		if ((longTouch) && (calStatus == cal_standard)) {
+			longTouchHandler();
+			lastFrameUs = micros();
+		}
+
+		uint32_t loopT0 = micros();
 
 		//Create thermal image
 		if (displayMode == displayMode_thermal)
@@ -593,12 +547,17 @@ void liveMode() {
 		if (imgSave == imgSave_save)
 			imgSaveEnd();
 
-		//Go into video mode
-		if (videoSave == videoSave_menu)
-			videoMode();
-
-		//Long touch handler
-		if ((longTouch) && (calStatus == cal_standard))
-			longTouchHandler();
+		//Record live frame rate & loop time for Status screen and Protocol v2 telemetry
+		uint32_t nowUs = micros();
+		liveLoopUs = nowUs - loopT0;
+		uint32_t period = nowUs - lastFrameUs;
+		lastFrameUs = nowUs;
+		if (period > 0u) {
+			uint32_t fps = 100000000u / period;
+			if (fps > 6000u) fps = 6000u;
+			liveFpsX100 = (liveFpsX100 == 0u)
+				? static_cast<uint16_t>(fps)
+				: static_cast<uint16_t>((static_cast<uint32_t>(liveFpsX100) * 3u + fps) >> 2);
+		}
 	}
 }

@@ -31,7 +31,7 @@ unsigned short* bigBuffer;
 unsigned short* smallBuffer;
 
 //Timer
-Metro screenOff;
+Metro screenOff(0);
 boolean screenPressed;
 byte screenOffTime;
 
@@ -105,6 +105,9 @@ char leptonPartNum[32];
 float leptonFpaTempC;
 uint32_t vospiResyncCount;
 uint32_t vospiCrcErrorCount;
+uint16_t liveFpsX100;
+uint32_t liveLoopUs;
+byte minMaxPresetCache;
 
 //MLX90614 sensor version
 boolean mlx90614Version;
@@ -177,3 +180,7 @@ volatile bool longTouch;
 volatile bool serialMode;
 //Load touch decision marker
 volatile byte loadTouch;
+//Non-blocking ISR edge flags & post-menu touch lockout
+volatile bool touchIrqFlag;
+volatile bool buttonIrqFlag;
+volatile uint32_t touchLockoutUntilMs;

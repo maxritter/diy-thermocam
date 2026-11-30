@@ -68,6 +68,9 @@ extern char leptonPartNum[32];
 extern float leptonFpaTempC;
 extern uint32_t vospiResyncCount;
 extern uint32_t vospiCrcErrorCount;
+extern uint16_t liveFpsX100;
+extern uint32_t liveLoopUs;
+extern byte minMaxPresetCache;
 extern boolean mlx90614Version;
 extern byte teensyVersion;
 extern byte diagnostic;
@@ -104,5 +107,8 @@ extern volatile byte showMenu;
 extern volatile bool longTouch;
 extern volatile bool serialMode;
 extern volatile byte loadTouch;
+extern volatile bool touchIrqFlag;
+extern volatile bool buttonIrqFlag;
+extern volatile uint32_t touchLockoutUntilMs;
 
 #endif /* GLOBALVARIABLES_H */

@@ -18,7 +18,7 @@
 #include <Arduino.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
-#include <Time.h>
+#include <TimeLib.h>
 #include <hardware.h>
 #include <gui.h>
 #include <sd.h>
@@ -28,6 +28,7 @@
 #include <create.h>
 #include <livemode.h>
 #include <camera.h>
+#include <v2_core.h>
 #include <save.h>
 
 /*######################### STATIC DATA DECLARATIONS ##########################*/
@@ -63,70 +64,22 @@ static const char bmp_header_large[66] = { 0x42, 0x4D, 0x36, 0x60, 0x09, 0x00, 0
 
 /* Creates a filename from the current time & date */
 void createSDName(char* filename, boolean folder) {
-	char buffer[5];
-	//Year
-	itoa(year(), buffer, 10);
-	strncpy(&filename[0], buffer, 4);
-	//Month
-	itoa(month(), buffer, 10);
-	if (month() < 10) {
-		filename[4] = '0';
-		strncpy(&filename[5], buffer, 1);
-	}
-	else {
-		strncpy(&filename[4], buffer, 2);
-	}
-	//Day
-	itoa(day(), buffer, 10);
-	if (day() < 10) {
-		filename[6] = '0';
-		strncpy(&filename[7], buffer, 1);
-	}
-	else {
-		strncpy(&filename[6], buffer, 2);
-	}
-	//Hour
-	itoa(hour(), buffer, 10);
-	if (hour() < 10) {
-		filename[8] = '0';
-		strncpy(&filename[9], buffer, 1);
-	}
-	else {
-		strncpy(&filename[8], buffer, 2);
-	}
-	//Minute
-	itoa(minute(), buffer, 10);
-	if (minute() < 10) {
-		filename[10] = '0';
-		strncpy(&filename[11], buffer, 1);
-	}
-	else {
-		strncpy(&filename[10], buffer, 2);
-	}
-	//Second
-	itoa(second(), buffer, 10);
-	if (second() < 10) {
-		filename[12] = '0';
-		if (!folder)
-			strncpy(&filename[13], buffer, 1);
-		else
-			strcpy(&filename[13], buffer);
-	}
-	else {
-		if (!folder)
-			strncpy(&filename[12], buffer, 2);
-		else
-			strcpy(&filename[12], buffer);
-	}
+	char tmp[15];
+	snprintf(tmp, sizeof(tmp), "%04d%02d%02d%02d%02d%02d",
+		year(), month(), day(), hour(), minute(), second());
+	memcpy(filename, tmp, 14);
+	if (folder)
+		filename[14] = '\0';
 }
 
 /* Creates a bmp file for the thermal image */
-void createBMPFile(char* filename) {
-	//File extension and open
+bool createBMPFile(char* filename) {
+	//File extension and open (O_TRUNC avoids appending corrupt data on same-second overwrite)
 	strcpy(&filename[14], ".BMP");
-	sdFile.open(filename, O_RDWR | O_CREAT | O_AT_END);
+	if (!sdFile.open(filename, O_RDWR | O_CREAT | O_TRUNC))
+		return false;
 	//Write the BMP header
-	sdFile.write((uint8_t*)bmp_header_large, 66);
+	return sdFile.write((const uint8_t*)bmp_header_large, 66) == 66;
 }
 
 /* Creates a JPEG file for the visual image */
@@ -244,7 +197,7 @@ void frameFilename(char* filename, uint16_t count) {
 	filename[4] = '0' + count % 10;
 }
 
-/* Save video frame to image file */
+/* Save video frame to image file (bulk sector-buffered 160x120 BMP) */
 void saveVideoFrame(char* filename, char* dirname) {
 	//Begin SD Transmission
 	startAltClockline();
@@ -252,16 +205,27 @@ void saveVideoFrame(char* filename, char* dirname) {
 	//Switch to video folder
 	sd.chdir(dirname);
 	// Open the file for writing
-	sdFile.open(filename, O_RDWR | O_CREAT | O_AT_END);
+	if (!sdFile.open(filename, O_RDWR | O_CREAT | O_TRUNC)) {
+		endAltClockline();
+		return;
+	}
 
 	//Write 160x120 BMP header
-	sdFile.write((uint8_t*)bmp_header_small, 66);
+	bool ok = (sdFile.write((const uint8_t*)bmp_header_small, 66) == 66);
 
-	//Write 160x120 data
-	for (int i = 0; i < 19200; i++) {
-		sdFile.write(smallBuffer[i] & 0x00FF);
-		sdFile.write((smallBuffer[i] & 0xFF00) >> 8);
+	//Write 160x120 RGB565 data in 640-byte chunks (2 rows per bulk write)
+	uint8_t rowBuf[640];
+	size_t off = 0;
+	for (int i = 0; ok && i < 19200; i++) {
+		uint16_t v = smallBuffer[i];
+		rowBuf[off++] = static_cast<uint8_t>(v & 0x00FFu);
+		rowBuf[off++] = static_cast<uint8_t>((v & 0xFF00u) >> 8);
+		if (off == sizeof(rowBuf)) {
+			if (sdFile.write(rowBuf, off) != off) ok = false;
+			off = 0;
+		}
 	}
+	if (ok && off > 0 && sdFile.write(rowBuf, off) != off) ok = false;
 
 	//Close the file
 	sdFile.close();
@@ -269,30 +233,48 @@ void saveVideoFrame(char* filename, char* dirname) {
 	endAltClockline();
 }
 
-/* Proccess video frames */
+/* Process video frames with modern 2026 themed progress card */
 void processVideoFrames(int framesCaptured, char* dirname) {
-	char buffer[30];
+	char buffer[40];
 	char filename[] = "00000.DAT";
 	int framesConverted = 0;
 
-	//Display title
-	display_fillScr(200, 200, 200);
-	display_setBackColor(200, 200, 200);
-	display_setFont(bigFont);
-	display_setColor(VGA_BLUE);
-	display_print((char*)"Video conversion", CENTER, 30);
+	auto drawProgress = [&](int done) {
+		display_setColor(UI_SURFACE);
+		display_fillRoundRect(12, 46, 308, 196);
+		display_setColor(UI_BORDER);
+		display_drawRoundRect(12, 46, 308, 196);
+		display_setFont(smallFont);
+		display_setBackColor(UI_SURFACE);
+		display_setColor(UI_TEXT);
+		display_print((char*)"Converting .DAT -> .BMP frames", CENTER, 60);
+		display_setColor(UI_TEXT_MUTED);
+		snprintf(buffer, sizeof(buffer), "Folder: %s", dirname);
+		display_print(buffer, CENTER, 84);
 
-	//Display info
-	display_setFont(smallFont);
-	display_setColor(VGA_BLACK);
-	display_print((char*)"Converts all .DAT to .BMP frames", CENTER, 80);
-	display_print((char*)"Press button to abort the process", CENTER, 120);
+		// Progress bar (x=28..292, w=264)
+		display_setColor(UI_ELEVATED);
+		display_fillRoundRect(28, 114, 292, 134);
+		display_setColor(UI_BORDER);
+		display_drawRoundRect(28, 114, 292, 134);
+		if (framesCaptured > 0 && done > 0) {
+			uint32_t fillW = (static_cast<uint32_t>(done) * 260u) / static_cast<uint32_t>(framesCaptured);
+			if (fillW > 260u) fillW = 260u;
+			if (fillW > 4u) {
+				display_setColor(UI_ACCENT);
+				display_fillRoundRect(30, 116, 30 + static_cast<int>(fillW), 132);
+			}
+		}
 
-	//Display content
-	sprintf(buffer, "Frames converted: %5d / %5d", framesConverted, framesCaptured);
-	display_print(buffer, CENTER, 160);
-	sprintf(buffer, "Folder name: %s", dirname);
-	display_print(buffer, CENTER, 200);
+		display_setColor(UI_ACCENT);
+		snprintf(buffer, sizeof(buffer), "%d / %d frames", done, framesCaptured);
+		display_print(buffer, CENTER, 148);
+		display_setColor(UI_TEXT_MUTED);
+		display_print((char*)"Press top button to abort", CENTER, 174);
+	};
+
+	drawTitle((char*)"VIDEO CONVERSION");
+	drawProgress(0);
 
 	//Switch to processing mode
 	videoSave = videoSave_processing;
@@ -333,14 +315,8 @@ void processVideoFrames(int framesCaptured, char* dirname) {
 		strcpy(&filename[5], ".BMP");
 		saveVideoFrame(filename, dirname);
 
-		//Font color
-		display_setBackColor(200, 200, 200);
-		display_setFont(smallFont);
-		display_setColor(VGA_BLACK);
-
-		//Update screen content
-		sprintf(buffer, "Frames converted: %5d / %5d", framesConverted + 1, framesCaptured);
-		display_print(buffer, CENTER, 160);
+		//Update themed progress card
+		drawProgress(framesConverted + 1);
 	}
 
 	//All images converted!
@@ -348,95 +324,119 @@ void processVideoFrames(int framesCaptured, char* dirname) {
 	delay(1000);
 }
 
-/* Saves raw data for an image or an video frame */
+/* Saves raw data for an image or a video frame (bulk-buffered, 100% V1/V2/V3/V4 .DAT compatible) */
 void saveRawData(bool isImage, char* name, uint16_t framesCaptured) {
-	uint16_t result;
-
 	//Start SD
 	startAltClockline();
 
+	bool opened = false;
 	//Create filename for image
 	if (isImage) {
+		sd.chdir("/");
 		strcpy(&name[14], ".DAT");
-		sdFile.open(name, O_RDWR | O_CREAT | O_AT_END);
+		opened = sdFile.open(name, O_RDWR | O_CREAT | O_TRUNC);
 	}
-
 	//Create filename for video frame
 	else {
 		char filename[] = "00000.DAT";
 		frameFilename(filename, framesCaptured);
 		sd.chdir(name);
-		sdFile.open(filename, O_RDWR | O_CREAT | O_AT_END);
+		opened = sdFile.open(filename, O_RDWR | O_CREAT | O_TRUNC);
 	}
+
+	if (!opened) {
+		endAltClockline();
+		if (!isImage && videoSave == videoSave_recording)
+			videoSave = videoSave_processing;
+		if (!serialMode) {
+			showFullMessage((char*)"Error saving .DAT!");
+			delay(1000);
+		}
+		return;
+	}
+
+	// 1024-byte (2-sector) stack write buffer: reduces 38,805 single-byte writes to 38 bulk writes!
+	uint8_t ioBuf[1024];
+	size_t off = 0;
+	bool writeOk = true;
+	auto flushBuf = [&]() {
+		if (off > 0) {
+			if (writeOk && sdFile.write(ioBuf, off) != off)
+				writeOk = false;
+			off = 0;
+		}
+	};
+	auto putU8 = [&](uint8_t b) {
+		if (off == sizeof(ioBuf)) flushBuf();
+		ioBuf[off++] = b;
+	};
+	auto putBE16 = [&](uint16_t v) {
+		if (off + 2 > sizeof(ioBuf)) flushBuf();
+		ioBuf[off++] = static_cast<uint8_t>(v >> 8);
+		ioBuf[off++] = static_cast<uint8_t>(v & 0xFFu);
+	};
 
 	//For the Lepton2 sensor, write 4800 raw values
 	if ((leptonVersion != leptonVersion_3_0_shutter) && (leptonVersion != leptonVersion_3_5_shutter)) {
-		for (int line = 0; line < 60; line++) {
+		for (int line = 0; writeOk && line < 60; line++) {
+			const uint16_t* row = &smallBuffer[line * 2 * 160];
 			for (int column = 0; column < 80; column++) {
-				result = smallBuffer[(line * 2 * 160) + (column * 2)];
-				sdFile.write((result & 0xFF00) >> 8);
-				sdFile.write(result & 0x00FF);
+				putBE16(row[column * 2]);
 			}
 		}
 	}
-
 	//For the Lepton3 sensor, write 19200 raw values
 	else {
-		for (int i = 0; i < 19200; i++) {
-			sdFile.write((smallBuffer[i] & 0xFF00) >> 8);
-			sdFile.write(smallBuffer[i] & 0x00FF);
+		for (int i = 0; writeOk && i < 19200; i += 512) {
+			size_t chunk = (19200 - i >= 512) ? 512u : static_cast<size_t>(19200 - i);
+			flushBuf();
+			v2_core::pack_be16_row(&smallBuffer[i], ioBuf, chunk);
+			if (sdFile.write(ioBuf, chunk * 2u) != (chunk * 2u))
+				writeOk = false;
 		}
 	}
 
 	//Write min and max
-	sdFile.write((minValue & 0xFF00) >> 8);
-	sdFile.write(minValue & 0x00FF);
-	sdFile.write((maxValue & 0xFF00) >> 8);
-	sdFile.write(maxValue & 0x00FF);
+	putBE16(minValue);
+	putBE16(maxValue);
 
 	//Write the object temp
 	uint8_t farray[4];
 	floatToBytes(farray, spotTemp);
-	for (int i = 0; i < 4; i++)
-		sdFile.write(farray[i]);
+	for (int i = 0; i < 4; i++) putU8(farray[i]);
 
-	//Write the color scheme
-	sdFile.write(colorScheme);
-	//Write the temperature format
-	sdFile.write(tempFormat);
-	//Write the show spot attribute
-	sdFile.write(spotEnabled);
-	//Write the show colorbar attribute
-	if (calStatus == cal_warmup)
-		sdFile.write((byte)0);
-	else
-		sdFile.write(colorbarEnabled);
-	//Write the show hottest / coldest attribute
-	sdFile.write(minMaxPoints);
+	//Write the color scheme, temp format, spot, colorbar, minMaxPoints
+	putU8(colorScheme);
+	putU8(tempFormat);
+	putU8(spotEnabled);
+	putU8((calStatus == cal_warmup) ? 0u : static_cast<uint8_t>(colorbarEnabled));
+	putU8(minMaxPoints);
 
-	//Write calibration offset
+	//Write calibration offset and slope
 	floatToBytes(farray, (float)calOffset);
-	for (int i = 0; i < 4; i++)
-		sdFile.write(farray[i]);
-	//Write calibration slope
+	for (int i = 0; i < 4; i++) putU8(farray[i]);
 	floatToBytes(farray, (float)calSlope);
-	for (int i = 0; i < 4; i++)
-		sdFile.write(farray[i]);
+	for (int i = 0; i < 4; i++) putU8(farray[i]);
 
 	//Write temperature points
 	for (byte i = 0; i < 96; i++) {
-		//Write index
-		sdFile.write((tempPoints[i][0] & 0xFF00) >> 8);
-		sdFile.write(tempPoints[i][0] & 0x00FF);
-		//Write value
-		sdFile.write((tempPoints[i][1] & 0xFF00) >> 8);
-		sdFile.write(tempPoints[i][1] & 0x00FF);
+		putBE16(tempPoints[i][0]);
+		putBE16(tempPoints[i][1]);
 	}
 
-	//Close the file
-	sdFile.close();
+	flushBuf();
+	if (!sdFile.close()) writeOk = false;
 	//Switch Clock back to Standard
 	endAltClockline();
+
+	if (!writeOk) {
+		if (!isImage && videoSave == videoSave_recording)
+			videoSave = videoSave_processing;
+		if (!serialMode) {
+			showFullMessage((char*)"Error writing SD card!");
+			delay(1000);
+		}
+	}
 }
 
 /* End the image save procedure */
@@ -452,69 +452,53 @@ void imgSaveEnd() {
 	imgSave = imgSave_disabled;
 }
 
-/* Saves the content of the screen buffer to the sd card */
+/* Saves the content of the screen buffer to the sd card (bulk-buffered 640x480 BMP) */
 void saveBuffer(char* filename) {
-	unsigned short pixel;
-
-	//Otherwise switch to clockline
+	//Switch to alternative clockline
 	startAltClockline();
+	sd.chdir("/");
 
 	//Create file
-	createBMPFile(filename);
-
-	//Teensy 3.1/3.2 - Save the 160x120 array as 640x480
-	if (teensyVersion == teensyVersion_old)
-	{
-		//Allocate space for sd buffer
-		uint8_t* sdBuffer = (uint8_t*)calloc(320, sizeof(uint8_t));
-		//Save 640x480 pixels
-		for (int16_t y = 119; y >= 0; y--) {
-			//Write them into the sd buffer
-			for (uint8_t x = 0; x < 160; x++) {
-				pixel = smallBuffer[(y * 160) + x];
-				sdBuffer[x * 2] = pixel & 0x00FF;
-				sdBuffer[(x * 2) + 1] = (pixel & 0xFF00) >> 8;
-			}
-			//Write them to the sd card with 640x480 resolution
-			for (uint8_t i = 0; i < 4; i++) {
-				for (uint8_t x = 0; x < 160; x++) {
-					for (uint8_t j = 0; j < 4; j++) {
-						sdFile.write(sdBuffer[x * 2]);
-						sdFile.write(sdBuffer[(x * 2) + 1]);
-					}
-				}
-			}
+	if (!createBMPFile(filename)) {
+		endAltClockline();
+		if (!serialMode) {
+			showFullMessage((char*)"Error saving BMP!");
+			delay(1000);
 		}
-		//De-allocate space
-		free(sdBuffer);
+		return;
 	}
 
-	//Teensy 3.6 - Save the 320x240 array as 640x480
-	else
-	{
-		//Allocate space for sd buffer
-		uint8_t* sdBuffer = (uint8_t*)calloc(1280, sizeof(uint8_t));
-		//Save 640x480 pixels
-		for (int16_t y = 239; y >= 0; y--) {
-			//Write them into the sd buffer
-			for (uint16_t x = 0; x < 320; x++) {
-				pixel = bigBuffer[(y * 320) + x];
-				sdBuffer[x * 4] = pixel & 0x00FF;
-				sdBuffer[(x * 4) + 1] = (pixel & 0xFF00) >> 8;
-				sdBuffer[(x * 4) + 2] = pixel & 0x00FF;
-				sdBuffer[(x * 4) + 3] = (pixel & 0xFF00) >> 8;
-			}
-			//Write them to the sd card with 640x480 resolution
-			sdFile.write(sdBuffer, 1280);
-			sdFile.write(sdBuffer, 1280);
+	// Single 1280-byte row buffer (640 RGB565 pixels = 1 BMP scanline):
+	// Reduces V1 BMP save from 614,400 single-byte writes to 480 bulk writes!
+	uint8_t rowBuf[1280];
+	bool ok = true;
+
+	//Use 320x240 bigBuffer only on Teensy 3.6 when hqRes is active and bigBuffer is allocated
+	if ((teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL)) {
+		for (int16_t y = 239; ok && y >= 0; y--) {
+			v2_core::bmp_expand_row_320_to_640(&bigBuffer[y * 320], rowBuf);
+			if (sdFile.write(rowBuf, 1280) != 1280) ok = false;
+			if (ok && sdFile.write(rowBuf, 1280) != 1280) ok = false;
 		}
-		//De-allocate space
-		free(sdBuffer);
+	}
+	//Teensy 3.1/3.2 (or Teensy 3.6 with hqRes disabled) - expand 160x120 smallBuffer to 640x480
+	else {
+		for (int16_t y = 119; ok && y >= 0; y--) {
+			v2_core::bmp_expand_row_160_to_640(&smallBuffer[y * 160], rowBuf);
+			for (uint8_t dup = 0; ok && dup < 4; dup++) {
+				if (sdFile.write(rowBuf, 1280) != 1280) ok = false;
+			}
+		}
 	}
 
 	//Close file
-	sdFile.close();
+	if (!sdFile.close()) ok = false;
 
 	//End SD Transmission
 	endAltClockline();
+
+	if (!ok && !serialMode) {
+		showFullMessage((char*)"Error writing BMP!");
+		delay(1000);
+	}
 }

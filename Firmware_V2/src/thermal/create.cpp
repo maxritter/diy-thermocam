@@ -27,6 +27,7 @@
 #include <camera.h>
 #include <lepton.h>
 #include <save.h>
+#include <connection.h>
 #include <v2_core.h>
 #include <create.h>
 
@@ -42,80 +43,25 @@ void boxFilter() {
 	v2_core::box_filter_160x120(smallBuffer);
 }
 
-//Resize the pixels of thermal smallBuffer
-void resizePixels(unsigned short* pixels, int w1, int h1, int w2, int h2) {
-	//Calculate the ratio
-	int x_ratio = (int)((w1 << 16) / w2) + 1;
-	int y_ratio = (int)((h1 << 16) / h2) + 1;
-	int x2, y2;
-	for (int i = 0; i < h2; i++) {
-		for (int j = 0; j < w2; j++) {
-			x2 = ((j * x_ratio) >> 16);
-			y2 = ((i * y_ratio) >> 16);
-			pixels[(i * w1) + j] = pixels[(y2 * w1) + x2];
-		}
-	}
-	//Set the other pixels to zero
-	for (int j = 0; j < h2; j++) {
-		for (int i = w2; i < w1; i++) {
-			pixels[i + (j * w1)] = 65535;
-		}
-	}
-	for (int j = h2; j < h1; j++) {
-		for (int i = 0; i < w1; i++) {
-			pixels[i + (j * w1)] = 65535;
-		}
-	}
-}
-
-/* Resize the thermal smallBuffer */
+/* Resize and center the thermal/visual framebuffer in O(W*H) using memmove */
 void resizeImage() {
-	uint16_t  xmax, ymax;
+	int xmax, ymax;
 	unsigned short* pixelBuffer;
 
 	//For 160x120
-	if ((teensyVersion == teensyVersion_old) || (!hqRes))
-	{
+	if ((teensyVersion == teensyVersion_old) || (!hqRes)) {
 		xmax = 160;
 		ymax = 120;
 		pixelBuffer = smallBuffer;
 	}
 	//For 320x240
-	else
-	{
+	else {
 		xmax = 320;
 		ymax = 240;
 		pixelBuffer = bigBuffer;
 	}
 
-	uint16_t newWidth = round(adjCombFactor * xmax);
-	uint16_t newHeight = round(adjCombFactor * ymax);
-
-	//Resize pixels
-	resizePixels(pixelBuffer, xmax, ymax, newWidth, newHeight);
-
-	//Move the smallBuffer right
-	uint16_t rightMove = round((xmax - newWidth) / 2.0);
-	for (int i = 0; i < rightMove; i++) {
-		//First for all pixels
-		for (int col = (xmax - 1); col > 0; col--)
-			for (int row = 0; row < ymax; row++)
-				pixelBuffer[col + (row * xmax)] = pixelBuffer[col - 1 + (row * xmax)];
-		//And then fill the last one with white
-		for (int row = 0; row < ymax; row++)
-			pixelBuffer[row * xmax] = 65535;
-	}
-	//Move the smallBuffer down
-	uint16_t downMove = round((ymax - newHeight) / 2.0);
-	for (int i = 0; i < downMove; i++) {
-		//First for all pixels
-		for (int col = 0; col < xmax; col++)
-			for (int row = (ymax - 1); row > 0; row--)
-				pixelBuffer[col + (row * xmax)] = pixelBuffer[col + ((row - 1) * xmax)];
-		//And then fill the last one with white
-		for (int col = 0; col < xmax; col++)
-			pixelBuffer[col] = 65535;
-	}
+	v2_core::resize_and_center_u16(pixelBuffer, xmax, ymax, adjCombFactor, 65535u);
 }
 
 /* Calculates the fill pixel for visual/combined */
@@ -289,16 +235,20 @@ void showTemperatures() {
 	}
 }
 
-/* Read the x and y coordinates when touch screen is pressed for Add Point */
+/* Read the x and y coordinates when touch screen is pressed for Add/Remove Point */
 void getTouchPos(uint16_t* x, uint16_t* y) {
 	int iter = 0;
 	TS_Point point;
 	unsigned long tx = 0;
 	unsigned long ty = 0;
 	//Wait for touch press
-	while (!touch_touched());
-	//While touch pressed, iterate over readings
-	while (touch_touched() == true) {
+	while (!touch_touched()) {
+		checkSerial();
+		delay(5);
+	}
+	//While touch pressed, iterate over readings (bounded to 1500 ms)
+	uint32_t t0 = millis();
+	while (touch_touched() && (millis() - t0) < 1500u) {
 		point = touch_getPoint();
 		if ((point.x >= 0) && (point.x <= 320) && (point.y >= 0)
 			&& (point.y <= 240)) {
@@ -307,8 +257,14 @@ void getTouchPos(uint16_t* x, uint16_t* y) {
 			iter++;
 		}
 	}
-	*x = tx / iter;
-	*y = ty / iter;
+	if (iter > 0) {
+		*x = static_cast<uint16_t>(tx / iter);
+		*y = static_cast<uint16_t>(ty / iter);
+	} else {
+		point = touch_getPoint();
+		*x = (point.x >= 0 && point.x <= 320) ? static_cast<uint16_t>(point.x) : 160u;
+		*y = (point.y >= 0 && point.y <= 240) ? static_cast<uint16_t>(point.y) : 120u;
+	}
 }
 
 /* Function to add or remove a measurement point */
@@ -381,41 +337,37 @@ redraw:
 	//Get touched coordinates
 	getTouchPos(&xpos, &ypos);
 
-	//Divide through 2 to match array size
-	xpos /= 2;
-	ypos /= 2;
+	//Divide through 2 to match 160x120 array size & clamp safely
+	int sx = static_cast<int>(xpos / 2);
+	int sy = static_cast<int>(ypos / 2);
+	if (sx < 0) sx = 0;
+	if (sx > 159) sx = 159;
+	if (sy < 0) sy = 0;
+	if (sy > 119) sy = 119;
 
 	//Remove point
 	if (remove) {
 		//Set marker to false
 		removed = false;
 
-		//Check for 10 pixels around the touch position
-		for (uint16_t x = xpos - 10; x <= xpos + 10; x++) {
-			for (uint16_t y = ypos - 10; y <= ypos + 10; y++) {
-				//Calculate index number
-				uint16_t index = x + (y * 160) + 1;
-				//If index is valid
-				if ((index >= 1) && (index <= 19200)) {
-					//Check for all 96 points
-					for (byte i = 0; i < 96; i++)
-					{
-						//We found a valid temperature point
-						if (tempPoints[i][0] == index)
-						{
-							//Set to invalid
-							tempPoints[i][0] = 0;
-							//Reset value
-							tempPoints[i][1] = 0;
-							//Set markter to true
-							removed = true;
-						}
+		//Check for 10 pixels around the touch position (signed bounds prevent uint16 underflow near edges)
+		int x0 = (sx > 10) ? (sx - 10) : 0;
+		int x1 = (sx + 10 < 160) ? (sx + 10) : 159;
+		int y0 = (sy > 10) ? (sy - 10) : 0;
+		int y1 = (sy + 10 < 120) ? (sy + 10) : 119;
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				//Calculate index number (1-based)
+				uint16_t index = static_cast<uint16_t>(x + (y * 160) + 1);
+				for (byte i = 0; i < 96; i++) {
+					if (tempPoints[i][0] == index) {
+						tempPoints[i][0] = 0;
+						tempPoints[i][1] = 0;
+						removed = true;
 					}
 				}
 			}
 		}
-		//Show border
-		drawMainMenuBorder();
 		//Show removed message
 		if (removed)
 			showFullMessage((char*) "Point removed", true);
@@ -430,11 +382,9 @@ redraw:
 	//Add point
 	else {
 		//Add index
-		tempPoints[pos][0] = xpos + (ypos * 160) + 1;
+		tempPoints[pos][0] = static_cast<uint16_t>(sx + (sy * 160) + 1);
 		//Set raw value to zero
 		tempPoints[pos][1] = 0;
-		//Show border
-		drawMainMenuBorder();
 		//Show message
 		showFullMessage((char*) "Point added", true);
 	}
@@ -443,21 +393,16 @@ redraw:
 	delay(1000);
 }
 
-/* Go through the array of temperatures and find min and max temp */
+/* Go through the array of temperatures and find min and max temp (single-pass) */
 void limitValues() {
-	maxValue = 0;
-	minValue = 65535;
-	uint16_t temp;
-	for (int i = 0; i < 19200; i++) {
-		//Get value
-		temp = smallBuffer[i];
-		//Find maximum temp
-		if (temp > maxValue)
-			maxValue = temp;
-		//Find minimum temp
-		if (temp < minValue)
-			minValue = temp;
-	}
+	v2_core::MinMaxStats st;
+	v2_core::scan_min_max(smallBuffer, 19200u, st);
+	minValue = st.min_val;
+	maxValue = st.max_val;
+	minTempPos = st.min_pos;
+	minTempVal = st.min_val;
+	maxTempPos = st.max_pos;
+	maxTempVal = st.max_val;
 }
 
 /* Get the colors for hot / cold mode selection */
@@ -552,31 +497,15 @@ void convertColors(bool small) {
 	}
 }
 
-/* Refresh the position and value of the min / max value */
+/* Refresh the position and value of the min / max value (single-pass) */
 void refreshMinMax()
 {
-	//Reset values
-	minTempVal = 65535;
-	maxTempVal = 0;
-
-	//Go through the smallBuffer
-	for (int i = 0; i < 19200; i++)
-	{
-		//We found a new min
-		if (smallBuffer[i] < minTempVal)
-		{
-			//Save position and value
-			minTempPos = i;
-			minTempVal = smallBuffer[i];
-		}
-
-		//We found a new max
-		if (smallBuffer[i] > maxTempVal)
-		{
-			maxTempPos = i;
-			maxTempVal = smallBuffer[i];
-		}
-	}
+	v2_core::MinMaxStats st;
+	v2_core::scan_min_max(smallBuffer, 19200u, st);
+	minTempPos = st.min_pos;
+	minTempVal = st.min_val;
+	maxTempPos = st.max_pos;
+	maxTempVal = st.max_val;
 }
 
 /* Refresh the temperature points*/
@@ -622,9 +551,12 @@ void createThermalImg(bool small) {
 	//Get the spot temperature (and ambient temp once per frame)
 	getSpotTemp();
 
-	//Find min and max BEFORE compensating calibration so minValue/maxValue are always valid
-	if ((autoMode) && (!limitsLocked))
+	//Single-pass min/max + position scan (avoids scanning smallBuffer twice per frame!)
+	if ((autoMode) && (!limitsLocked)) {
 		limitValues();
+	} else if (minMaxPoints != minMaxPoints_disabled) {
+		refreshMinMax();
+	}
 
 	//Compensate calibration with MLX90614 for non-radiometric Lepton
 	if ((leptonVersion != leptonVersion_2_5_shutter) && (leptonVersion != leptonVersion_3_5_shutter))
@@ -633,11 +565,7 @@ void createThermalImg(bool small) {
 	//Refresh the temp points if required
 	refreshTempPoints();
 
-	//Find min / max position
-	if (minMaxPoints != minMaxPoints_disabled)
-		refreshMinMax();
-
-	//If smallBuffer save, save the raw data
+	//If image save, save the PRE-FILTER raw data
 	if (imgSave == imgSave_create)
 		saveRawData(true, saveFilename);
 
@@ -656,6 +584,46 @@ void createThermalImg(bool small) {
 		convertColors(small);
 }
 
+/* Video capture pipeline: acquires frame, saves PRE-FILTER lossless .DAT when due, then filters/scales/colorizes for preview */
+void createThermalImgVideo(bool saveFrame, char* dirName, uint16_t framesCaptured) {
+	//Receive the temperatures over SPI
+	lepton_getRawValues();
+
+	//Get the spot temperature (and ambient temp once per frame)
+	getSpotTemp();
+
+	//Single-pass min/max + position scan
+	if ((autoMode) && (!limitsLocked)) {
+		limitValues();
+	} else if (minMaxPoints != minMaxPoints_disabled) {
+		refreshMinMax();
+	}
+
+	//Compensate calibration with MLX90614 for non-radiometric Lepton
+	if ((leptonVersion != leptonVersion_2_5_shutter) && (leptonVersion != leptonVersion_3_5_shutter))
+		compensateCalib();
+
+	//Refresh the temp points if required
+	refreshTempPoints();
+
+	//Save PRE-FILTER raw .DAT frame so recorded videos preserve exact sensor values
+	if (saveFrame)
+		saveRawData(false, dirName, framesCaptured);
+
+	//Apply low-pass filter for live preview
+	if (filterType == filterType_box)
+		boxFilter();
+	else if (filterType == filterType_gaussian)
+		gaussianFilter();
+
+	//Teensy 3.6 - Resize to big buffer when HQRes
+	if ((teensyVersion == teensyVersion_new) && (hqRes))
+		smallToBigBuffer();
+
+	//Convert lepton data to RGB565 colors for live preview
+	convertColors(false);
+}
+
 /* Create the visual or combined smallBuffer display */
 void createVisCombImg() {
 	//Capture new frame from camera
@@ -667,9 +635,12 @@ void createVisCombImg() {
 	//Get the spot temperature (and ambient temp once per frame)
 	getSpotTemp();
 
-	//Find min and max BEFORE compensating calibration so minValue/maxValue are always valid
-	if ((autoMode) && (!limitsLocked))
+	//Single-pass min/max + position scan
+	if ((autoMode) && (!limitsLocked)) {
 		limitValues();
+	} else if (minMaxPoints != minMaxPoints_disabled) {
+		refreshMinMax();
+	}
 
 	//Compensate calibration with MLX90614 for non-radiometric Lepton
 	if ((leptonVersion != leptonVersion_2_5_shutter) && (leptonVersion != leptonVersion_3_5_shutter))
@@ -677,10 +648,6 @@ void createVisCombImg() {
 
 	//Refresh the temp points if required
 	refreshTempPoints();
-
-	//Find min / max position
-	if (minMaxPoints != minMaxPoints_disabled)
-		refreshMinMax();
 
 	//For 320x240 resolution, decompress visual image before thermal
 	if ((teensyVersion == teensyVersion_new) && (hqRes))

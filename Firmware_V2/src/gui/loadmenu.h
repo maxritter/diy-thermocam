@@ -1,6 +1,6 @@
 /*
 *
-* LOAD MENU - Display the menu to load images and videos
+* LOAD MENU - Modern 2026 Gallery & Media Viewer (DIY-Thermocam V1 & V2)
 *
 * DIY-Thermocam Firmware
 *
@@ -9,7 +9,7 @@
 * Copyright by Max Ritter
 *
 * http://www.diy-thermocam.net
-* https://github.com/maxritter/DIY-Thermocam
+* https://github.com/maxritter/diy-thermocam
 *
 */
 
@@ -18,6 +18,7 @@
 
 /*########################## PUBLIC PROCEDURES ################################*/
 
+void drawLoadMenu();
 void convertImage(char* filename);
 bool convertPrompt();
 void convertVideo(char* dirname);

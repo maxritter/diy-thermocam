@@ -1,15 +1,15 @@
 /*
 *
-* SETTINGS MENU - Adjust different on-device settings
+* SETTINGS MENU - Modern 2026 On-Device General, Hardware, Display & Theme Settings
 *
-* DIY-Thermocam Firmware
+* DIY-Thermocam Firmware (V1 & V2)
 *
 * GNU General Public License v3.0
 *
 * Copyright by Max Ritter
 *
 * http://www.diy-thermocam.net
-* https://github.com/maxritter/DIY-Thermocam
+* https://github.com/maxritter/diy-thermocam
 *
 */
 
@@ -34,20 +34,22 @@ void dateMenu(bool firstStart = false);
 void dayMenu(bool firstStart);
 void displayMenuHandler();
 void displayMenu();
+void drawThemeMenu();
 void formatStorage();
+void generalMenu();
+void generalMenuHandler();
+void hardwareMenu();
+void hardwareMenuHandler();
 void hourMenu(bool firstStart);
 void minuteMenu(bool firstStart);
 void monthMenu(bool firstStart);
-void otherMenuHandler();
-void otherMenu();
 void rotateDisplayMenu(bool firstStart = false);
 void screenTimeoutMenu();
 void secondMenu(bool firstStart);
 void settingsMenuHandler();
 void settingsMenu();
-void storageMenuHandler();
-void storageMenu();
 void tempFormatMenu(bool firstStart = false);
+void themeMenu();
 void timeMenuHandler(bool firstStart = false);
 void timeMenu(bool firstStart = false);
 void visualImageMenu(bool firstStart = false);

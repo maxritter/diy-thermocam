@@ -20,7 +20,10 @@ static void test_lepton_version_constants_distinct() {
 	assert(leptonVersion_2_5_shutter != leptonVersion_3_5_shutter);
 	assert(leptonVersion_2_5_shutter == 3);
 	assert(leptonVersion_3_5_shutter == 4);
-	assert(fwVersion == 250);
+	assert(fwVersion == 251);
+	assert(eeprom_uiTheme == 202);
+	assert(eeprom_uiTheme > eeprom_radParamsData + 15);
+	assert(eeprom_uiTheme < eeprom_fwVersion);
 }
 
 static void test_compensate_calib_stability_fahrenheit_and_celsius() {
@@ -186,8 +189,85 @@ static void test_formatting_safety() {
 	assert(strcmp(buf, "---") == 0);
 }
 
+static void test_scan_min_max_single_pass() {
+	uint16_t frame[160 * 120];
+	for (size_t i = 0; i < 19200; ++i) frame[i] = 29500u;
+	frame[1234] = 27100u;
+	frame[18000] = 34567u;
+
+	v2_core::MinMaxStats st;
+	v2_core::scan_min_max(frame, 19200u, st);
+	assert(st.min_val == 27100u);
+	assert(st.min_pos == 1234u);
+	assert(st.max_val == 34567u);
+	assert(st.max_pos == 18000u);
+}
+
+static void test_blend_rgb565_bounds_and_midpoint() {
+	// alpha 0 -> background unchanged; alpha 8 -> foreground exact
+	assert(v2_core::blend_rgb565(0xF800u, 0x001Fu, 0u) == 0xF800u);
+	assert(v2_core::blend_rgb565(0xF800u, 0x001Fu, 8u) == 0x001Fu);
+	assert(v2_core::blend_rgb565(0xF800u, 0x001Fu, 99u) == 0x001Fu);
+	// 50/50 white over black
+	uint16_t mid = v2_core::blend_rgb565(0x0000u, 0xFFFFu, 4u);
+	assert(((mid >> 11) & 0x1Fu) == 15u);
+	assert(((mid >> 5) & 0x3Fu) == 31u);
+	assert((mid & 0x1Fu) == 15u);
+}
+
+static void test_resize_and_center_fast_matches_expected() {
+	uint16_t buf[160 * 120];
+	for (int y = 0; y < 120; ++y)
+		for (int x = 0; x < 160; ++x)
+			buf[y * 160 + x] = static_cast<uint16_t>(1000 + y * 10 + (x / 10));
+
+	v2_core::resize_and_center_u16(buf, 160, 120, 0.8f, 0xFFFFu);
+	// Corners must be filled with 0xFFFF (16px border left/right, 12px border top/bottom)
+	assert(buf[0] == 0xFFFFu);
+	assert(buf[159] == 0xFFFFu);
+	assert(buf[119 * 160] == 0xFFFFu);
+	assert(buf[119 * 160 + 159] == 0xFFFFu);
+	// Center pixel must contain valid downscaled image data (not fill pixel)
+	assert(buf[60 * 160 + 80] != 0xFFFFu);
+	assert(buf[60 * 160 + 80] >= 1000u && buf[60 * 160 + 80] < 3000u);
+
+	// Factor 1.0 is a safe no-op
+	uint16_t orig = buf[60 * 160 + 80];
+	v2_core::resize_and_center_u16(buf, 160, 120, 1.0f, 0xFFFFu);
+	assert(buf[60 * 160 + 80] == orig);
+}
+
+static void test_bmp_row_expansion_and_be16_roundtrip() {
+	uint16_t row160[160];
+	for (int i = 0; i < 160; ++i) row160[i] = static_cast<uint16_t>(0x1200u + i);
+	uint8_t bmp1280[1280];
+	v2_core::bmp_expand_row_160_to_640(row160, bmp1280);
+	// Pixel 5 repeated 4 times in little-endian at bytes 40..47
+	for (int rep = 0; rep < 4; ++rep) {
+		assert(bmp1280[5 * 8 + rep * 2] == 0x05u);
+		assert(bmp1280[5 * 8 + rep * 2 + 1] == 0x12u);
+	}
+
+	uint16_t row320[320];
+	for (int i = 0; i < 320; ++i) row320[i] = static_cast<uint16_t>(0xA500u + (i & 0xFF));
+	v2_core::bmp_expand_row_320_to_640(row320, bmp1280);
+	for (int rep = 0; rep < 2; ++rep) {
+		assert(bmp1280[10 * 4 + rep * 2] == 0x0Au);
+		assert(bmp1280[10 * 4 + rep * 2 + 1] == 0xA5u);
+	}
+
+	// Big-endian .DAT pack/unpack roundtrip
+	uint8_t be[320];
+	uint16_t out[160];
+	v2_core::pack_be16_row(row160, be, 160u);
+	assert(be[0] == 0x12u && be[1] == 0x00u);
+	assert(be[10] == 0x12u && be[11] == 0x05u);
+	v2_core::unpack_be16_row(be, out, 160u);
+	assert(memcmp(row160, out, sizeof(row160)) == 0);
+}
+
 int main() {
-	printf("Running Firmware 2.50 host tests...\n");
+	printf("Running Firmware 2.51 host tests...\n");
 	RUN_TEST(test_lepton_version_constants_distinct);
 	RUN_TEST(test_compensate_calib_stability_fahrenheit_and_celsius);
 	RUN_TEST(test_preset_and_calibration_validation);
@@ -196,6 +276,10 @@ int main() {
 	RUN_TEST(test_integer_filters_symmetric_and_no_overflow);
 	RUN_TEST(test_lut_mapping_and_divide_by_zero_safety);
 	RUN_TEST(test_formatting_safety);
+	RUN_TEST(test_scan_min_max_single_pass);
+	RUN_TEST(test_blend_rgb565_bounds_and_midpoint);
+	RUN_TEST(test_resize_and_center_fast_matches_expected);
+	RUN_TEST(test_bmp_row_expansion_and_be16_roundtrip);
 	printf("All %d tests passed!\n", g_passed);
 	return 0;
 }

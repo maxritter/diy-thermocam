@@ -1,21 +1,14 @@
 /*
-*
-* LOAD MENU - Display the menu to load images and videos
-*
-* DIY-Thermocam Firmware
-*
-* GNU General Public License v3.0
-*
-* Copyright by Max Ritter
-*
-* http://www.diy-thermocam.net
-* https://github.com/maxritter/DIY-Thermocam
-*
-*/
-
-/*################################# INCLUDES ##################################*/
+ * LOAD MENU - Modern 2026 Gallery Chooser, Image/Video Viewer & Converter (V1 & V2)
+ *
+ * DIY-Thermocam Firmware — GNU GPL v3.0 — Copyright by Max Ritter
+ * http://www.diy-thermocam.net | https://github.com/maxritter/diy-thermocam
+ */
 
 #include <Arduino.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
 #include <display.h>
@@ -25,506 +18,459 @@
 #include <touchscreen.h>
 #include <hardware.h>
 #include <buttons.h>
+#include <connection.h>
+#include <sd.h>
 #include <load.h>
 #include <loadmenu.h>
 
-/*######################## PUBLIC FUNCTION BODIES #############################*/
+/* Draw sleek 2026 Gallery (Load Menu) screen with bezel-safe >=12px margins */
+void drawLoadMenu()
+{
+	ui_beginScreen("GALLERY", sdInfo.c_str());
 
-/* Display the GUI elements for the load menu */
-void displayGUI(int imgCount, char* infoText) {
-	//Set text color
-	changeTextColor();
-	//set Background transparent
-	display_setBackColor(VGA_TRANSPARENT);
+	buttons_deleteAllButtons();
+	buttons_addButton(12,  38,  142, 136, (char*)"", 0x0010); // 0: Images
+	buttons_addButton(166, 38,  142, 136, (char*)"", 0x0010); // 1: Videos
+	buttons_addButton(12,  192, 142, 34,  (char*)"", 0x0010); // 2: < Back
+
+	// Left card: Images (vector photo frame icon)
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(12, 38, 154, 174);
+	display_setColor(UI_ACCENT);
+	display_drawRoundRect(12, 38, 154, 174);
+	const int lcx = 83, lcy = 80;
+	display_setColor(UI_TEXT);
+	display_drawRoundRect(lcx - 22, lcy - 14, lcx + 22, lcy + 14);
+	display_setColor(UI_ACCENT);
+	display_fillCircle(lcx - 9, lcy - 4, 4);
+	display_setColor(UI_TEXT);
+	display_drawLine(lcx - 16, lcy + 11, lcx - 2, lcy - 3);
+	display_drawLine(lcx - 2,  lcy - 3,  lcx + 6, lcy + 5);
+	display_drawLine(lcx + 6,  lcy + 5,  lcx + 15, lcy - 4);
+	display_setBackColor(UI_SURFACE);
 	display_setFont(bigFont);
-	//Delete image or video from internal storage
-	display_print((char*) "Delete", 220, 10);
-	//Find image by time and date
-	display_print((char*) "Find", 5, 10);
-	//Display prev/next if there is more than one image
+	display_setColor(UI_TEXT);
+	display_print((char*)"Images", 35, 114);
+	display_setFont(smallFont);
+	display_setColor(UI_TEXT_MUTED);
+	display_print((char*)".DAT / .BMP", 39, 144);
+
+	// Right card: Videos (vector play triangle icon)
+	display_setColor(UI_SURFACE);
+	display_fillRoundRect(166, 38, 308, 174);
+	display_setColor(UI_BORDER);
+	display_drawRoundRect(166, 38, 308, 174);
+	const int rcx = 237, rcy = 80;
+	display_setColor(UI_TEXT);
+	display_drawRoundRect(rcx - 22, rcy - 14, rcx + 22, rcy + 14);
+	display_setColor(UI_ACCENT);
+	for (int d = -9; d <= 9; ++d) {
+		int len = 14 - (abs(d) * 14) / 10;
+		if (len > 0) display_drawHLine(rcx - 5, rcy + d, len);
+	}
+	display_setBackColor(UI_SURFACE);
+	display_setFont(bigFont);
+	display_setColor(UI_TEXT);
+	display_print((char*)"Videos", 189, 114);
+	display_setFont(smallFont);
+	display_setColor(UI_TEXT_MUTED);
+	display_print((char*)"Recorded Clips", 181, 144);
+
+	ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
+	display_setBackColor(UI_BG_DARK);
+	display_setColor(UI_TEXT_MUTED);
+	display_print((char*)"SD Card Media", 184, 203);
+}
+
+/* Draw sleek Gallery viewer HUD pills (translucent in RAM on V2 HQ, clean solid on direct LCD) */
+void displayGUI(int imgCount, char* infoText)
+{
+	const bool inBuf = display_writeToImage;
+
+	auto drawHudAction = [&](int x, int y, int w, const char* label, bool accent = false) {
+		if (inBuf) {
+			display_blendRect(x, y, w, 22, UI_HUD_BG, 6);
+			display_setBackColor(VGA_TRANSPARENT);
+		} else {
+			display_setColor(UI_HUD_BG);
+			display_fillRoundRect(x, y, x + w - 1, y + 21);
+			display_setBackColor(UI_HUD_BG);
+		}
+		display_setColor(accent ? UI_HUD_ACCENT : UI_HUD_BORDER);
+		display_drawRect(x, y, x + w - 1, y + 21);
+		display_setFont(smallFont);
+		display_setColor(accent ? UI_HUD_ACCENT : UI_HUD_TEXT);
+		int tx = x + (w - static_cast<int>(strlen(label)) * 8) / 2;
+		display_print(const_cast<char*>(label), tx, y + 5);
+	};
+
+	drawHudAction(12, 10, 56, "Find");
+	drawHudAction(240, 10, 68, "Delete");
 	if (imgCount != 1) {
-		display_print((char*) "<", 10, 110);
-		display_print((char*) ">", 295, 110);
+		drawHudAction(12, 109, 26, "<");
+		drawHudAction(282, 109, 26, ">");
 	}
-	//Convert image to bitmap
-	display_print((char*) "Convert", 5, 210);
-	//Exit to main menu
-	display_print((char*) "Exit", 250, 210);
-	display_setFont(smallFont);
-	//Display either frame number or image date and time
-	display_print(infoText, 80, 12);
-}
+	drawHudAction(12, 206, 76, "Convert");
+	drawHudAction(228, 206, 80, "< Back", true);
 
-/* Asks the user if he wants to delete the video */
-void deleteVideo(char* dirname) {
-	//Title & Background
-	drawTitle((char*) "Delete Video", true);
-	display_setColor(VGA_BLACK);
-	display_setFont(smallFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*)"Do you want to delete this video?", CENTER, 66);
-	display_print((char*)"This will also remove the", CENTER, 105);
-	display_print((char*)"other related files to it. ", CENTER, 125);
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(15, 160, 140, 55, (char*) "Yes");
-	buttons_addButton(165, 160, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	buttons_setTextFont(smallFont);
-	//Touch handler
-	while (true) {
-		//If touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0) {
-				showFullMessage((char*) "Delete video..");
-				//Start SD
-				startAltClockline();
-
-				//Delete the ending for a video
-				dirname[14] = '\0';
-
-				//Go into the video folder
-				sd.chdir("/");
-				sd.chdir(dirname);
-				//Delete all files
-				uint16_t videoCounter = 0;
-				bool exists;
-				char filename[] = "00000.DAT";
-				//Go through the frames
-				while (1) {
-					//Get the frame name
-					frameFilename(filename, videoCounter);
-					//Check frame existance
-					exists = sd.exists(filename);
-					//If the frame does not exists, end remove
-					if (!exists)
-						break;
-					//Otherwise remove file
-					else
-						sd.remove(filename);
-					//Remove Bitmap if there
-					strcpy(&filename[5], ".BMP");
-					if (sd.exists(filename))
-						sd.remove(filename);
-					//Remove Jpeg if there
-					strcpy(&filename[5], ".JPG");
-					if (sd.exists(filename))
-						sd.remove(filename);
-					//Reset ending
-					strcpy(&filename[5], ".DAT");
-					//Raise counter
-					videoCounter++;
-				}
-				//Switch back to the root
-				sd.chdir("/");
-				//Remove the folder itself
-				sd.rmdir(dirname);
-				//End SD
-				endAltClockline();
-				showFullMessage((char*) "Video deleted");
-				delay(1000);
-				return;
-			}
-			//NO
-			else if (pressedButton == 1) {
-				//Start SD
-				startAltClockline();
-				sd.chdir("/");
-				endAltClockline();
-				return;
-			}
+	int iw = static_cast<int>(strlen(infoText)) * 8 + 12;
+	int ix = (320 - iw) / 2;
+	if (ix < 72) ix = 72;
+	if (ix + iw > 236) iw = 236 - ix;
+	if (iw > 8) {
+		if (inBuf) {
+			display_blendRect(ix, 10, iw, 22, UI_HUD_BG, 6);
+			display_setBackColor(VGA_TRANSPARENT);
+		} else {
+			display_setColor(UI_HUD_BG);
+			display_fillRect(ix, 10, ix + iw - 1, 31);
+			display_setBackColor(UI_HUD_BG);
 		}
+		display_setColor(UI_HUD_BORDER);
+		display_drawRect(ix, 10, ix + iw - 1, 31);
+		display_setFont(smallFont);
+		display_setColor(UI_HUD_TEXT);
+		int tx = ix + (iw - static_cast<int>(strlen(infoText)) * 8) / 2;
+		display_print(infoText, tx, 15);
 	}
+	changeTextColor();
 }
 
-/* Asks the user if he wants to delete the image */
-void deleteImage(char* filename) {
-	//Title & Background
-	drawTitle((char*) "Delete Image", true);
-	display_setColor(VGA_BLACK);
+static void drawPlayPill()
+{
+	int py = spotEnabled ? 66 : 104;
+	if (display_writeToImage) {
+		display_blendRect(108, py, 105, 33, UI_HUD_BG, 6);
+		display_setBackColor(VGA_TRANSPARENT);
+	} else {
+		display_setColor(UI_HUD_BG);
+		display_fillRoundRect(108, py, 212, py + 32);
+		display_setBackColor(UI_HUD_BG);
+	}
+	display_setColor(UI_ACCENT);
+	display_drawRoundRect(108, py, 212, py + 32);
+	display_setColor(UI_HUD_TEXT);
+	display_setFont(bigFont);
+	display_print((char*)"Play", CENTER, py + 8);
 	display_setFont(smallFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*)"Do you want to delete this image?", CENTER, 66);
-	display_print((char*)"This will also remove the", CENTER, 105);
-	display_print((char*)"other related files to it. ", CENTER, 125);
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(165, 160, 140, 55, (char*) "Yes");
-	buttons_addButton(15, 160, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	buttons_setTextFont(smallFont);;
-	//Touch handler
-	while (true) {
-		//If touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0) {
-				showFullMessage((char*) "Delete image..");
-				//Start SD
-				startAltClockline();
-				//Delete .DAT file
-				sd.remove(filename);
-				//Delete .JPG file
-				strcpy(&filename[14], ".JPG");
-				if (sd.exists(filename))
-					sd.remove(filename);
-				//Delete .BMP file
-				strcpy(&filename[14], ".BMP");
-				if (sd.exists(filename))
-					sd.remove(filename);
-				endAltClockline();
-				showFullMessage((char*) "Image deleted");
-				delay(1000);
-				return;
-			}
-			//NO
-			else if (pressedButton == 1) {
-				return;
-			}
-		}
-	}
+	changeTextColor();
 }
 
-/* Asks the user if he really wants to convert the image/video */
-bool convertPrompt() {
-	//Title & Background
-	drawTitle((char*) "Conversion Prompt", true);
-	display_setColor(VGA_BLACK);
-	display_setFont(smallFont);
-	display_setBackColor(200, 200, 200);
-	display_print((char*)"Do you want to convert?", CENTER, 66);
-	display_print((char*)"That process will create", CENTER, 105);
-	display_print((char*)"bitmap(s) out of the raw data.", CENTER, 125);
-	//Draw the buttons
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(165, 160, 140, 55, (char*) "Yes");
-	buttons_addButton(15, 160, 140, 55, (char*) "No");
-	buttons_drawButtons();
-	buttons_setTextFont(smallFont);
-	//Wait for touch release
-	while (touch_touched());
-	//Touch handler
-	while (true) {
-		//If touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons(true);
-			//YES
-			if (pressedButton == 0) {
-				return true;
-			}
-			//NO
-			else if (pressedButton == 1) {
-				return false;
-			}
-		}
+/* Confirm and delete a recorded video folder and all of its frames. */
+void deleteVideo(char* dirname)
+{
+	if (!ui_confirmDialog("DELETE VIDEO", "Delete this recorded video?",
+		"This removes all .DAT / .BMP", "frames in this recording folder.", false, true)) {
+		startAltClockline();
+		sd.chdir("/");
+		endAltClockline();
+		return;
 	}
+	showFullMessage((char*)"Delete video..");
+	startAltClockline();
+	dirname[14] = '\0';
+	sd.chdir("/");
+	sd.chdir(dirname);
+	uint16_t videoCounter = 0;
+	char filename[] = "00000.DAT";
+	while (true) {
+		frameFilename(filename, videoCounter);
+		if (!sd.exists(filename))
+			break;
+		sd.remove(filename);
+		strcpy(&filename[5], ".BMP");
+		if (sd.exists(filename)) sd.remove(filename);
+		strcpy(&filename[5], ".JPG");
+		if (sd.exists(filename)) sd.remove(filename);
+		strcpy(&filename[5], ".DAT");
+		videoCounter++;
+	}
+	sd.chdir("/");
+	sd.rmdir(dirname);
+	endAltClockline();
+	showFullMessage((char*)"Video deleted");
+	delay(1000);
 }
 
-/* Convert a raw image lately to BMP */
-void convertImage(char* filename) {
+/* Confirm and delete a thermal image and any companion .BMP/.JPG files. */
+void deleteImage(char* filename)
+{
+	if (!ui_confirmDialog("DELETE IMAGE", "Delete this thermal image?",
+		"This also removes any matching", ".BMP or .JPG companion file.", false, true)) {
+		return;
+	}
+	showFullMessage((char*)"Delete image..");
+	startAltClockline();
+	sd.chdir("/");
+	sd.remove(filename);
+	strcpy(&filename[14], ".JPG");
+	if (sd.exists(filename)) sd.remove(filename);
+	strcpy(&filename[14], ".BMP");
+	if (sd.exists(filename)) sd.remove(filename);
+	endAltClockline();
+	showFullMessage((char*)"Image deleted");
+	delay(1000);
+}
 
-	//Check if image is a bitmap
+/* Confirm converting raw .DAT image/video data into 640x480 .BMP bitmaps. */
+bool convertPrompt()
+{
+	return ui_confirmDialog("CONVERT TO BMP", "Convert raw thermal data?",
+		"Creates 640x480 .BMP bitmap(s)", "alongside the original .DAT.", true, false);
+}
+
+/* Convert a raw image cleanly to BMP (re-renders without Gallery HUD overlay!) */
+void convertImage(char* filename)
+{
 	if (filename[15] == 'B') {
-		showFullMessage((char*) "Image is already converted");
+		showFullMessage((char*)"Image is already converted");
 		delay(500);
 		return;
 	}
 
-	//Check if the image is already there
 	strcpy(&filename[14], ".BMP");
 	startAltClockline();
+	sd.chdir("/");
 	bool exists = sd.exists(filename);
 	endAltClockline();
 
-	//If image is already converted, return
 	if (exists) {
-		showFullMessage((char*) "Image is already converted");
+		showFullMessage((char*)"Image is already converted");
 		delay(500);
 		strcpy(&filename[14], ".DAT");
 		return;
 	}
 
-	//If the user does not want to convert, return
 	if (!convertPrompt()) {
 		strcpy(&filename[14], ".DAT");
 		return;
 	}
 
-	//Show convert message
-	showFullMessage((char*) "Converting image to BMP..");
-
-	//Save image
+	showFullMessage((char*)"Converting image to BMP..");
+	strcpy(&filename[14], ".DAT");
+	loadRawData(filename);
+	renderRawDataToBuffer();
 	saveBuffer(filename);
 
-	//Show finish message
-	showFullMessage((char*) "Image converted");
+	showFullMessage((char*)"Image converted");
 	delay(1000);
 	strcpy(&filename[14], ".DAT");
 }
 
-/* Convert a raw video lately to BMP frames */
-void convertVideo(char* dirname) {
+/* Convert a raw video to BMP frames */
+void convertVideo(char* dirname)
+{
 	uint16_t frames = getVideoFrameNumber(dirname);
 	char filename[] = "00000.BMP";
 
-	//Switch Clock to Alternative
 	startAltClockline();
-
-	//Delete the ending for a video
 	dirname[14] = '\0';
-
-	//Go into the folder
+	sd.chdir("/");
 	sd.chdir(dirname);
-
-	//Get the frame name of the first frame
 	frameFilename(filename, 0);
 	bool exists = sd.exists(filename);
 	endAltClockline();
 
-	//If video is already converted, return
 	if (exists) {
-		showFullMessage((char*) "Video is already converted");
+		showFullMessage((char*)"Video is already converted");
 		delay(500);
 		return;
 	}
 
-	//If the user does not want to convert the video, return
 	if (!convertPrompt())
 		return;
 
-	//Show convert message
-	showFullMessage((char*) "Converting video to BMP..");
-	delay(1000);
-
-	//Convert video
+	showFullMessage((char*)"Converting video to BMP..");
+	delay(600);
 	processVideoFrames(frames, dirname);
 	videoSave = videoSave_disabled;
 }
 
 /* Loads an image from the SDCard and prints it on screen */
-void openImage(char* filename, int imgCount) {
-	//Show message on screen
-	showFullMessage((char*) "Please wait, image is loading..");
+void openImage(char* filename, int imgCount)
+{
+	showFullMessage((char*)"Please wait, image is loading..");
 
-	//Display raw data
+	char nameStr[20] = {
+		filename[6], filename[7], '.',
+		filename[4], filename[5], '.',
+		filename[2], filename[3], ' ',
+		filename[8], filename[9], ':',
+		filename[10], filename[11], ':',
+		filename[12], filename[13], '\0'
+	};
+
+	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
 	if (filename[15] == 'D') {
-		//Load Raw data
 		loadRawData(filename);
-		//Display Raw Data
-		displayRawData();
-	}
-
-	//Load bitmap
-	else if (filename[15] == 'B') {
+		renderRawDataToBuffer();
+		if (isHQ) {
+			display_writeToImage = true;
+			displayGUI(imgCount, nameStr);
+			display_writeToImage = false;
+			displayBuffer();
+		} else {
+			displayBuffer();
+			displayGUI(imgCount, nameStr);
+		}
+	} else if (filename[15] == 'B') {
 		loadBMPImage(filename);
-	}
-
-	//Unsupported file type
-	else {
-		showFullMessage((char*) "Unsupported file type");
+		displayGUI(imgCount, nameStr);
+	} else {
+		showFullMessage((char*)"Unsupported file type");
 		delay(1000);
 		return;
 	}
 
-	//Create string for time and date
-	char nameStr[20] = {
-		//Day
-		filename[6], filename[7], '.',
-		//Month
-		filename[4], filename[5], '.',
-		//Year
-		filename[2], filename[3], ' ',
-		//Hour
-		filename[8], filename[9], ':',
-		//Minute
-		filename[10], filename[11], ':',
-		//Second
-		filename[12], filename[13], '\0'
-	};
-
-	//Display GUI
-	displayGUI(imgCount, nameStr);
-
-	//Attach interrupt
 	attachInterrupt(pin_touch_irq, loadTouchIRQ, FALLING);
-
-	//Wait for touch press
-	while (loadTouch == loadTouch_none);
-
-	//Disable touch handler
+	while (loadTouch == loadTouch_none) {
+		checkSerial();
+		delay(5);
+	}
 	detachInterrupt(pin_touch_irq);
 }
 
-/* Get the number of frames in the video */
-uint16_t getVideoFrameNumber(char* dirname) {
+uint16_t getVideoFrameNumber(char* dirname)
+{
 	uint16_t videoCounter = 0;
-	bool exists;
 	char filename[] = "00000.DAT";
-	//Switch Clock to Alternative
 	startAltClockline();
-	//Go into the folder
+	sd.chdir("/");
 	sd.chdir(dirname);
-	//Look how many frames we have
 	while (true) {
-		//Get the frame name
 		frameFilename(filename, videoCounter);
-		//Check frame existance
-		exists = sd.exists(filename);
-		//Raise counter
-		if (exists)
+		if (sd.exists(filename))
 			videoCounter++;
-		//Leave
 		else
 			break;
 	}
-	//Switch Clock back to Standard
 	endAltClockline();
 	return videoCounter;
 }
 
-/* Display the selected video frame */
 void displayVideoFrame(int i, char* dirname)
 {
 	char filename[] = "00000.DAT";
-
-	//Get the frame name
 	frameFilename(filename, i);
-
-	//Load Raw data
 	loadRawData(filename, dirname);
-
-	//Display Raw Data
-	displayRawData();
+	renderRawDataToBuffer();
 }
 
-/* Play a video from the internal storage */
-void playVideo(char* dirname, int imgCount) {
-	char buffer[14];
-	//Save the current frame number
+/* Play a video from the internal storage (zero-flicker HUD on V2 HQ + serial polling) */
+void playVideo(char* dirname, int imgCount)
+{
+	char buffer[16];
 	int frameNumber = 0;
-
-	//Get the total number of frames in the dir
 	uint16_t numberOfFrames = getVideoFrameNumber(dirname);
+	if (numberOfFrames == 0) {
+		showFullMessage((char*)"Empty video folder");
+		delay(1000);
+		loadTouch = loadTouch_exit;
+		return;
+	}
+	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
 
-	//Jump here when pausing a video
 showFrame:
-	//Display frame
 	displayVideoFrame(frameNumber, dirname);
-	//Create string
-	sprintf(buffer, "%5d / %-5d", frameNumber + 1, numberOfFrames);
-	//Display GUI
-	displayGUI(imgCount, buffer);
-	//Display play message
-	display_setFont(bigFont);
-	if (spotEnabled)
-		display_print((char*) "Play", CENTER, 70);
-	else
-		display_print((char*) "Play", CENTER, 110);
-	display_setFont(smallFont);
+	snprintf(buffer, sizeof(buffer), "%d / %u", frameNumber + 1, static_cast<unsigned>(numberOfFrames));
+	if (isHQ) {
+		display_writeToImage = true;
+		displayGUI(imgCount, buffer);
+		drawPlayPill();
+		display_writeToImage = false;
+		displayBuffer();
+	} else {
+		displayBuffer();
+		displayGUI(imgCount, buffer);
+		drawPlayPill();
+	}
 
-	//Repeat until we get a valid touch
 	do {
-		//Wait for touch press
-		while (!touch_touched());
-		//Interpret touch coordinates
+		while (!touch_touched()) {
+			checkSerial();
+			delay(5);
+		}
 		loadTouchIRQ();
 	} while (loadTouch == loadTouch_none);
 
-	//Wait for touch to release
-	while (touch_touched());
-
-	//Check if we play the video
+	ui_waitTouchRelease();
 	if (loadTouch != loadTouch_middle)
 		return;
 	loadTouch = loadTouch_none;
 
-	//Play forever
 	while (true) {
-		//Go through the frames
 		for (; frameNumber < numberOfFrames; frameNumber++) {
-			//Check for touch press
+			checkSerial();
 			if (touch_touched())
-				//Get touch function
 				loadTouchIRQ();
-			//Pause the video
-			if (loadTouch == loadTouch_middle)
-			{
-				//Wait for touch release
-				while (touch_touched());
-				//Display the static frame
+			if (loadTouch == loadTouch_middle) {
+				ui_waitTouchRelease();
 				goto showFrame;
 			}
-			//Any other action
 			if (loadTouch != loadTouch_none)
 				return;
 
-			//Display frame
 			displayVideoFrame(frameNumber, dirname);
-			//Create string
-			sprintf(buffer, "%5d / %-5d", frameNumber + 1, numberOfFrames);
-			//Display GUI
-			displayGUI(imgCount, buffer);
+			snprintf(buffer, sizeof(buffer), "%d / %u", frameNumber + 1, static_cast<unsigned>(numberOfFrames));
+			if (isHQ) {
+				display_writeToImage = true;
+				displayGUI(imgCount, buffer);
+				display_writeToImage = false;
+				displayBuffer();
+			} else {
+				displayBuffer();
+				displayGUI(imgCount, buffer);
+			}
 		}
-		//Reset frame number for next play
 		frameNumber = 0;
 	}
 }
 
-/* Shows a menu where the user can choose the time & date items for the image */
-int loadMenu(char* title, int* array, int length) {
-	//Draw the title on screen
-	drawTitle(title);
-	//Draw the Buttons
+/* Date/Time Find picker (fixed - / + button mapping + modern 2026 stepper + checkSerial) */
+int loadMenu(char* title, int* array, int length)
+{
+	ui_beginScreen(title, "FIND");
 	buttons_deleteAllButtons();
-	buttons_addButton(20, 60, 70, 70, (char*) "-");
-	buttons_addButton(230, 60, 70, 70, (char*) "+");
-	buttons_addButton(20, 150, 130, 70, (char*) "Back");
-	buttons_addButton(170, 150, 130, 70, (char*) "Choose");
-	buttons_drawButtons();
+	buttons_setTextFont(bigFont);
+	buttons_addButton(12,  66,  72,  80, (char*)"-");
+	buttons_addButton(236, 66,  72,  80, (char*)"+");
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010); // 2: < Back
+	buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010); // 3: Choose
+	buttons_drawButton(0);
+	buttons_drawButton(1);
+	buttons_setTextFont(smallFont);
+	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+	ui_drawPill(166, 192, 142, 34, "Choose", uiPill_primary);
+
 	int currentPos = 0;
-	//Display the first element for the array
 	drawCenterElement(array[currentPos]);
-	//Touch handler
-	while (true) {
-		//Touch pressed
-		if (touch_touched() == true) {
-			int pressedButton = buttons_checkButtons();
-			//Minus
-			if (pressedButton == 1) {
-				//Decrease element by one
-				if (currentPos > 0)
-					currentPos--;
-				//Go from lowest to highest element
-				else if (currentPos == 0)
-					currentPos = length - 1;
-				//Draw it on screen
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		checkSerial();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true);
+			// Minus (button 0) -> previous element
+			if (pressed == 0) {
+				currentPos = (currentPos > 0) ? (currentPos - 1) : (length - 1);
 				drawCenterElement(array[currentPos]);
 			}
-			//Plus
-			else if (pressedButton == 0) {
-				//Increase element by one
-				if (currentPos < (length - 1))
-					currentPos++;
-				//Go from highest to lowest element
-				else if (currentPos == (length - 1))
-					currentPos = 0;
-				//Draw it on screen
+			// Plus (button 1) -> next element
+			else if (pressed == 1) {
+				currentPos = (currentPos + 1 < length) ? (currentPos + 1) : 0;
 				drawCenterElement(array[currentPos]);
 			}
-			//Back - return minus 1
-			else if (pressedButton == 2) {
+			// Back
+			else if (pressed == 2) {
 				return -1;
 			}
-			//Set - return element's position
-			else if (pressedButton == 3) {
+			// Choose
+			else if (pressed == 3) {
 				return currentPos;
 			}
 		}
+		delay(5);
 	}
 }

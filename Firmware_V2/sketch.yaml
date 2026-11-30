@@ -1,0 +1,13 @@
+profiles:
+  v1:
+    fqbn: teensy:avr:teensy31:usb=serial,speed=96,opt=osstd
+    platforms:
+      - platform: teensy:avr (1.62.0)
+        platform_index_url: https://www.pjrc.com/teensy/package_teensy_index.json
+  v2:
+    fqbn: teensy:avr:teensy36:usb=serial,speed=144,opt=o2std
+    platforms:
+      - platform: teensy:avr (1.62.0)
+        platform_index_url: https://www.pjrc.com/teensy/package_teensy_index.json
+
+default_profile: v2
