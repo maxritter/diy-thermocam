@@ -21,8 +21,8 @@ use thermocam_core::card::{list_card_dir, read_card_file};
 
 use thermocam_core::dat::{ThermalDat, ThermoSidecar};
 use thermocam_core::flasher::{
-    parse_teensy41_hex, run_flash_update, trigger_legacy_134_baud, FirmwareImage, FlashFailure,
-    FlashFailureKind, FlashUpdateOptions, RealHalfKayDevice,
+    parse_teensy_hex, run_flash_update, trigger_legacy_134_baud, FirmwareImage, FlashError,
+    FlashEvent, FlashFailure, FlashFailureKind, FlashUpdateOptions, RealHalfKayDevice, TeensyBoard,
 };
 use thermocam_core::palettes::{
     builtin_palettes, parse_custom_palette_png, parse_custom_palette_text, Palette,
@@ -92,6 +92,7 @@ pub async fn cmd_connect(
     let stream_lifecycle = Arc::clone(&state.stream_lifecycle);
     let stream_thread = Arc::clone(&state.stream_thread);
     let serial_slot = Arc::clone(&state.camera_serial);
+    let hw_slot = Arc::clone(&state.camera_hw_version);
     tauri::async_runtime::spawn_blocking(move || {
         let _lifecycle = stream_lifecycle.lock().map_err(|e| other(e.to_string()))?;
         stop_stream_and_join(&streaming, &stream_gen, &stream_thread);
@@ -113,6 +114,9 @@ pub async fn cmd_connect(
         if let Ok(mut s) = serial_slot.lock() {
             *s = Some(format!("{:016x}", hello.teensy_uid));
         }
+        if let Ok(mut hw) = hw_slot.lock() {
+            *hw = Some(hello.hw_version);
+        }
         Ok(hello)
     })
     .await
@@ -130,10 +134,14 @@ pub async fn cmd_disconnect(
     let stream_gen = Arc::clone(&state.stream_gen);
     let stream_lifecycle = Arc::clone(&state.stream_lifecycle);
     let stream_thread = Arc::clone(&state.stream_thread);
+    let hw_slot = Arc::clone(&state.camera_hw_version);
     tauri::async_runtime::spawn_blocking(move || {
         let _lifecycle = stream_lifecycle.lock().map_err(|e| e.to_string())?;
         stop_stream_and_join(&streaming, &stream_gen, &stream_thread);
         release_client(&client_arc);
+        if let Ok(mut hw) = hw_slot.lock() {
+            *hw = None;
+        }
         Ok::<(), String>(())
     })
     .await
@@ -536,7 +544,7 @@ pub fn cmd_verify_hex(
     hex_text: String,
     expected_sha256: Option<String>,
 ) -> Result<FirmwareImage, String> {
-    parse_teensy41_hex(&hex_text, expected_sha256.as_deref()).map_err(|e| e.to_string())
+    parse_teensy_hex(&hex_text, expected_sha256.as_deref()).map_err(|e| e.to_string())
 }
 
 /// A firmware file and its text: the one at `path` (Finish update reopens the last chosen
@@ -607,6 +615,7 @@ pub async fn cmd_flash_firmware(
     let stream_lifecycle = Arc::clone(&state.stream_lifecycle);
     let stream_thread = Arc::clone(&state.stream_thread);
     let serial_slot = Arc::clone(&state.camera_serial);
+    let hw_slot = Arc::clone(&state.camera_hw_version);
     let failed = |detail: String| FlashFailure {
         kind: FlashFailureKind::NotFound,
         detail,
@@ -614,6 +623,31 @@ pub async fn cmd_flash_firmware(
 
     tauri::async_runtime::spawn_blocking(move || {
         let _lifecycle = stream_lifecycle.lock().map_err(|e| failed(e.to_string()))?;
+        // Refuse board mismatch BEFORE asking the camera to reboot into HalfKay.
+        if let Ok(img) = parse_teensy_hex(&hex_text, expected_sha256.as_deref()) {
+            let connected_board = hw_slot
+                .lock()
+                .ok()
+                .and_then(|g| *g)
+                .and_then(TeensyBoard::from_hw_version);
+            if let Some(device_board) = connected_board {
+                if device_board != img.board {
+                    let failure: FlashFailure = FlashError::BoardMismatch {
+                        image_board: img.board,
+                        device_board,
+                    }
+                    .into();
+                    let _ = app.emit(
+                        "flash-progress",
+                        FlashEvent::Error {
+                            kind: failure.kind,
+                            detail: failure.detail.clone(),
+                        },
+                    );
+                    return Err(failure);
+                }
+            }
+        }
         let before_wait = || {
             // Stop the live stream and release the serial port after asking for update mode.
             stop_stream_and_join(&streaming, &stream_gen, &stream_thread);
@@ -629,6 +663,9 @@ pub async fn cmd_flash_firmware(
             }
             if let Ok(mut s) = serial_slot.lock() {
                 *s = None;
+            }
+            if let Ok(mut hw) = hw_slot.lock() {
+                *hw = None;
             }
             if let Some(p) = &legacy_port {
                 if !p.starts_with("sim://") {

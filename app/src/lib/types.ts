@@ -249,7 +249,11 @@ export interface SdListing {
   entries: FsEntry[];
 }
 
+export type TeensyBoard = "teensy32" | "teensy36" | "teensy41";
+
 export interface FirmwareImageInfo {
+  board?: TeensyBoard;
+  board_label?: string;
   sha256_hex: string;
   total_bytes: number;
   block_count: number;

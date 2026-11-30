@@ -129,6 +129,8 @@ pub struct AppState {
     pub client: Arc<Mutex<Option<ActiveTransport>>>,
     /// `teensy_uid` of the connected camera as 16 hex digits (`sim` cameras included).
     pub camera_serial: Arc<Mutex<Option<String>>>,
+    /// Protocol v2 `hw_version` of the connected camera (1=V1, 2=V2, 3/4=V3/V4).
+    pub camera_hw_version: Arc<Mutex<Option<u8>>>,
     pub streaming: Arc<AtomicBool>,
     pub stream_gen: Arc<AtomicU64>,
     pub stream_lifecycle: Arc<Mutex<()>>,
@@ -150,6 +152,7 @@ impl Default for AppState {
         Self {
             client: Arc::new(Mutex::new(None)),
             camera_serial: Arc::new(Mutex::new(None)),
+            camera_hw_version: Arc::new(Mutex::new(None)),
             streaming: Arc::new(AtomicBool::new(false)),
             stream_gen: Arc::new(AtomicU64::new(0)),
             stream_lifecycle: Arc::new(Mutex::new(())),

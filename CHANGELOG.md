@@ -4,6 +4,11 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [4.0.1] - 2026-11-30
+
+### Added
+- **Universal V1, V2, V3 & V4 firmware flashing in Studio (`app/`):** Native HalfKay updater now flashes DIY-Thermocam V1 (`Teensy 3.1/3.2`), V2 (`Teensy 3.6`), and V3/V4 (`Teensy 4.1`) `.hex` files directly from **Camera › Update firmware…**, with automatic board detection and dual-layer board-mismatch protection (before rebooting via Protocol v2 `hw_version` and against the HalfKay HID usage ID).
+
 ## [4.0.0] - 2026-11-25
 
 Major release unifying firmware, desktop software, KiCad 10 hardware, parametric enclosures, single-source BOM, and documentation into one repository.
@@ -42,6 +47,15 @@ Major release unifying firmware, desktop software, KiCad 10 hardware, parametric
 
 ## [3.0.0] - 2021-06-04
 - Initial DIY-Thermocam V3 (Teensy 4.1) firmware release ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/3.0.0)).
+
+## [2.5.1] - 2026-11-30 (V1 & V2 — Teensy 3.2 / 3.6)
+- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Can now be flashed directly from DIY-Thermocam Studio 4.0.1+.
+- Ported the modern 2026 UI from Firmware 4.0 (Dark/Light/High-Contrast themes, vector Ironbow boot splash, crisp Monaco/Menlo fonts, 2-page vector tile Main Menu, Visual LUT Palette Picker, 1-tap 3×3 Overlays Grid, modern Gallery/Video choosers, and System Status screen), reclaiming >24 KB of flash on both V1 and V2.
+- Upgraded to Teensyduino 1.62.0 (GCC 15.2) and its bundled `ADC`, `Bounce`, `EEPROM`, `i2c_t3`, `Metro`, `SPI`, and `Time` libraries with pinned `sketch.yaml` profiles and zero firmware compiler warnings.
+- Added bulk sector-buffered SD card I/O (5×–20× faster `.DAT`/`.BMP` save and load), non-blocking touch/button ISRs with touch-release lockout, fused single-pass min/max scan, `memmove` combined-mode resize, pre-filter lossless `.DAT` video capture with drift-free `millis()` intervals, universal `checkSerial()` polling from every menu, and a native V1/V2 host UI simulator (`sim/`).
+
+## [2.5.0] - 2026-11-27 (V1 & V2 — Teensy 3.2 / 3.6)
+- Added full USB Protocol v2.0 (`TC2\0`) support for DIY-Thermocam Studio on V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.0)).
 
 ## [2.4.9] - 2026-11-27 (V1 & V2 — Teensy 3.2 / 3.6)
 - Latest maintenance release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.4.9), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). V3 and V4 cameras (Teensy 4.1) use `4.0.0`.

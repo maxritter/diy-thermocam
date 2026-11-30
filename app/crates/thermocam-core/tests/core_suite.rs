@@ -619,6 +619,98 @@ fn halfkay_hex_parse_sha256_and_mock_hid_flash() {
 }
 
 #[test]
+fn halfkay_multi_board_v1_v2_v4_detection_and_mismatch_protection() {
+    use thermocam_core::flasher::{
+        flash_firmware, parse_teensy_hex, FlashError, MockHalfKayDevice, TeensyBoard,
+        HALFKAY_REPORT_SIZE,
+    };
+
+    // Real V1 (Teensy 3.1/3.2) vector table: SP=0x20008000, PC=0x000001BD at 0x00000000
+    let v1_hex = ":020000040000FA\n:1000000000800020BD01000079B8010045B8010062\n:00000001FF\n";
+    let v1_img = parse_teensy_hex(v1_hex, None).unwrap();
+    assert_eq!(v1_img.board, TeensyBoard::Teensy32);
+    assert_eq!(v1_img.board_label, "V1 (Teensy 3.1/3.2)");
+    assert_eq!(v1_img.min_addr, 0);
+    assert_eq!(v1_img.block_count, 1);
+
+    // Real V2 (Teensy 3.6) vector table: SP=0x20030000, PC=0x000001D1 at 0x00000000
+    let v2_hex = ":1000000000000320D1010000392E0200F52D02006E\n:00000001FF\n";
+    let v2_img = parse_teensy_hex(v2_hex, None).unwrap();
+    assert_eq!(v2_img.board, TeensyBoard::Teensy36);
+    assert_eq!(v2_img.board_label, "V2 (Teensy 3.6)");
+    assert_eq!(v2_img.min_addr, 0);
+    assert_eq!(v2_img.block_count, 1);
+
+    // Real V3/V4 (Teensy 4.1) FlexSPI FCFB at 0x60000000
+    let v4_hex = ":0200000460009A\n:100000004643464200000156000000000000000088\n:00000001FF\n";
+    let v4_img = parse_teensy_hex(v4_hex, None).unwrap();
+    assert_eq!(v4_img.board, TeensyBoard::Teensy41);
+    assert_eq!(v4_img.board_label, "V3/V4 (Teensy 4.1)");
+
+    // HalfKay HID usage IDs & Protocol v2 hw_version mappings
+    assert_eq!(
+        TeensyBoard::from_halfkay_usage(0x1E),
+        Some(TeensyBoard::Teensy32)
+    );
+    assert_eq!(
+        TeensyBoard::from_halfkay_usage(0x21),
+        Some(TeensyBoard::Teensy32)
+    );
+    assert_eq!(
+        TeensyBoard::from_halfkay_usage(0x22),
+        Some(TeensyBoard::Teensy36)
+    );
+    assert_eq!(
+        TeensyBoard::from_halfkay_usage(0x25),
+        Some(TeensyBoard::Teensy41)
+    );
+    assert_eq!(TeensyBoard::from_hw_version(1), Some(TeensyBoard::Teensy32));
+    assert_eq!(TeensyBoard::from_hw_version(2), Some(TeensyBoard::Teensy36));
+    assert_eq!(TeensyBoard::from_hw_version(3), Some(TeensyBoard::Teensy41));
+    assert_eq!(TeensyBoard::from_hw_version(4), Some(TeensyBoard::Teensy41));
+
+    // Flashing V1 HEX to matching V1 HalfKay succeeds and emits valid 1088-byte packets
+    let mut mock_v1 = MockHalfKayDevice::default();
+    mock_v1.board = Some(TeensyBoard::Teensy32);
+    flash_firmware(&mut mock_v1, &v1_img, |_, _| {}).unwrap();
+    assert_eq!(mock_v1.packets.len(), 2);
+    assert_eq!(mock_v1.packets[0].len(), HALFKAY_REPORT_SIZE);
+    assert_eq!(&mock_v1.packets[0][0..3], &[0, 0, 0]);
+    assert_eq!(&mock_v1.packets[0][64..68], &[0x00, 0x80, 0x00, 0x20]);
+    assert_eq!(&mock_v1.packets[1][0..3], &[0xFF, 0xFF, 0xFF]);
+
+    // Flashing V2 HEX to matching V2 HalfKay succeeds
+    let mut mock_v2 = MockHalfKayDevice::default();
+    mock_v2.board = Some(TeensyBoard::Teensy36);
+    flash_firmware(&mut mock_v2, &v2_img, |_, _| {}).unwrap();
+    assert_eq!(mock_v2.packets.len(), 2);
+    assert_eq!(&mock_v2.packets[0][64..68], &[0x00, 0x00, 0x03, 0x20]);
+
+    // Board mismatch MUST refuse before sending a single packet!
+    let mut mock_wrong = MockHalfKayDevice::default();
+    mock_wrong.board = Some(TeensyBoard::Teensy41);
+    assert!(matches!(
+        flash_firmware(&mut mock_wrong, &v1_img, |_, _| {}),
+        Err(FlashError::BoardMismatch {
+            image_board: TeensyBoard::Teensy32,
+            device_board: TeensyBoard::Teensy41
+        })
+    ));
+    assert!(mock_wrong.packets.is_empty());
+
+    let mut mock_wrong_v2 = MockHalfKayDevice::default();
+    mock_wrong_v2.board = Some(TeensyBoard::Teensy32);
+    assert!(matches!(
+        flash_firmware(&mut mock_wrong_v2, &v2_img, |_, _| {}),
+        Err(FlashError::BoardMismatch {
+            image_board: TeensyBoard::Teensy36,
+            device_board: TeensyBoard::Teensy32
+        })
+    ));
+    assert!(mock_wrong_v2.packets.is_empty());
+}
+
+#[test]
 fn circle_polygon_delta_rois_and_uhd_4k_resolutions() {
     let frame = generate_demo_frame(7, 160, 120);
     let rad = RadiometryParams {

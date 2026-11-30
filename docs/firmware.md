@@ -2,7 +2,7 @@
 
 Firmware 4.0.0 is open-source C++17 (GPL v3.0) for DIY-Thermocam V3 and V4 (Teensy 4.1). The source is in [`firmware/`](https://github.com/maxritter/diy-thermocam/tree/master/firmware).
 
-> **V1 or V2 camera (Teensy 3.2 / 3.6)?** Use [firmware 2.5.0](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.0) (source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). `.DAT` files work across all hardware versions.
+> **V1 or V2 camera (Teensy 3.2 / 3.6)?** Use [firmware 2.5.1](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1) (source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Studio 4.0.1+ flashes `Firmware_V1.hex`, `Firmware_V2.hex`, and V3/V4 `firmware.hex` with automatic board verification. `.DAT` files work across all hardware versions.
 
 | Live view | Main menu | Gallery | System status |
 | --- | --- | --- | --- |
@@ -34,11 +34,11 @@ Studio also needs your user in the `dialout` group; see [Linux USB permissions](
 
 1. Connect the camera over USB and switch it on.
 2. In Studio, choose **Camera › Update firmware…**.
-3. Choose `firmware.hex` from [GitHub Releases](https://github.com/maxritter/diy-thermocam/releases).
+3. Choose `firmware.hex` (V3/V4) or `Firmware_V1.hex` / `Firmware_V2.hex` (V1/V2) from [GitHub Releases](https://github.com/maxritter/diy-thermocam/releases).
 4. Click **Install**. The camera restarts with the new firmware.
 
-- Camera on firmware 3.0.x? First turn on **Camera with V3.0 firmware** under **Advanced**.
-- Studio refuses a damaged file and says why.
+- Camera on older `2.4.x` or `3.0.x` firmware? First turn on **Older firmware (2.4.x / 3.0.x)** under **Advanced**.
+- Studio detects the target board (V1, V2, or V3/V4) automatically and refuses a damaged or wrong-board file before touching the camera.
 - To require a matching checksum, paste the release's SHA-256 under **Advanced**.
 - No update mode after 10 seconds? Press the Teensy's **Program** button, or click **Try again**.
 - It also works with no camera connected, such as a blank Teensy 4.1.

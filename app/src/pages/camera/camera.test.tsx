@@ -198,11 +198,13 @@ describe("the Camera page", () => {
       dispatchFirmwareEvent({ type: "choose", file: { name: "blink-test.hex", text: "x" } });
       dispatchFirmwareEvent({
         type: "check_failed",
-        reason: "Not firmware for a Teensy 4.1 camera",
+        reason: "Not valid DIY-Thermocam firmware (V1, V2, V3 or V4)",
       });
     });
     const dlg = await findByRole("dialog", { name: "Update firmware" });
-    expect(within(dlg).getByText("Not firmware for a Teensy 4.1 camera")).toBeTruthy();
+    expect(
+      within(dlg).getByText("Not valid DIY-Thermocam firmware (V1, V2, V3 or V4)"),
+    ).toBeTruthy();
     expect(
       within(dlg).getByText(
         "Nothing was sent to the camera. Get its firmware from the releases page.",

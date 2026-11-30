@@ -64,9 +64,12 @@ export function initialFlow(): Flow {
 }
 
 export function refusedReason(detail: string): string {
+  if (/board mismatch/i.test(detail)) {
+    return detail.replace(/^board mismatch:\s*/i, "");
+  }
   return /sha|checksum|match/i.test(detail)
     ? "Doesn’t match the expected SHA-256"
-    : "Not firmware for a Teensy 4.1 camera";
+    : "Not valid DIY-Thermocam firmware (V1, V2, V3 or V4)";
 }
 
 export function writePercent(view: FlowView): number {

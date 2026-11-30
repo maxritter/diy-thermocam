@@ -434,6 +434,15 @@ function Body(p: BodyProps): React.JSX.Element | null {
       const info = view.name === "ready" ? view.info : null;
       const wanted = p.expected.trim().toLowerCase();
       const mismatch = Boolean(info && wanted && wanted !== info.sha256_hex.toLowerCase());
+      const connectedBoard =
+        p.hello?.hw_version === 1
+          ? "teensy32"
+          : p.hello?.hw_version === 2
+            ? "teensy36"
+            : p.hello?.hw_version === 3 || p.hello?.hw_version === 4
+              ? "teensy41"
+              : null;
+      const boardMismatch = Boolean(info?.board && connectedBoard && info.board !== connectedBoard);
       return (
         <>
           <Header title="Update firmware" closable onClose={p.onClose} />
@@ -450,9 +459,15 @@ function Body(p: BodyProps): React.JSX.Element | null {
                     {view.reason}
                   </span>
                 ) : info ? (
-                  <span className="m ok">
-                    <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-                    File checked · {Math.round(info.total_bytes / 1000)} KB
+                  <span className={boardMismatch ? "m bad" : "m ok"}>
+                    {boardMismatch ? (
+                      <TriangleAlert size={14} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    {boardMismatch
+                      ? `Wrong camera: this file is for ${info.board_label ?? info.board}`
+                      : `File checked · ${info.board_label ? `${info.board_label} · ` : ""}${Math.round(info.total_bytes / 1000)} KB`}
                   </span>
                 ) : (
                   <span className="m">
@@ -523,12 +538,12 @@ function Body(p: BodyProps): React.JSX.Element | null {
                       {mismatch ? <span className="err">Doesn’t match this file</span> : null}
                     </label>
                     <div className="cm-setrow">
-                      <span className="lbl">Camera with V3.0 firmware</span>
+                      <span className="lbl">Older firmware (2.4.x / 3.0.x)</span>
                       <label className="st-switch">
                         <input
                           type="checkbox"
                           checked={p.legacy}
-                          aria-label="Camera with V3.0 firmware"
+                          aria-label="Older firmware (2.4.x / 3.0.x)"
                           onChange={(e) => p.onLegacy(e.target.checked)}
                         />
                         <span className="track" />
@@ -556,7 +571,7 @@ function Body(p: BodyProps): React.JSX.Element | null {
               <button
                 type="button"
                 className="tc-btn tc-btn-primary"
-                disabled={view.name !== "ready" || mismatch}
+                disabled={view.name !== "ready" || mismatch || boardMismatch}
                 onClick={p.onInstall}
               >
                 Install

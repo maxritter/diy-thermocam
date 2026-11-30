@@ -65,16 +65,16 @@ function parseReleases(
     latest: latest
       ? { version: latest.v.join('.'), tag: latest.tag, url: latest.url }
       : {
-          version: '4.0.0',
-          tag: 'v4.0.0',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.0',
+          version: '4.0.1',
+          tag: 'v4.0.1',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.1',
         },
     legacy: legacy
       ? { version: legacy.v.join('.'), tag: legacy.tag, url: legacy.url }
       : {
-          version: '2.5.0',
-          tag: '2.5.0',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.0',
+          version: '2.5.1',
+          tag: '2.5.1',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1',
         },
   };
 }

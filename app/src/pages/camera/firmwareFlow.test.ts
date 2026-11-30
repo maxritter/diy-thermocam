@@ -26,7 +26,11 @@ const VIEWS: Record<ViewName, FlowView> = {
   closed: { name: "closed" },
   checking: { name: "checking", file: FILE },
   ready: { name: "ready", file: FILE, info: INFO },
-  refused: { name: "refused", file: FILE, reason: "Not firmware for a Teensy 4.1 camera" },
+  refused: {
+    name: "refused",
+    file: FILE,
+    reason: "Not valid DIY-Thermocam firmware (V1, V2, V3 or V4)",
+  },
   waiting: { name: "waiting", file: FILE, info: INFO, since: 1000 },
   timeout: { name: "timeout", file: FILE, info: INFO },
   cancelled: { name: "cancelled", file: FILE, info: INFO },
@@ -40,7 +44,10 @@ const VIEWS: Record<ViewName, FlowView> = {
 const EVENTS: Record<string, FlowEvent> = {
   choose: { type: "choose", file: FILE },
   checked: { type: "checked", info: INFO },
-  check_failed: { type: "check_failed", reason: "Not firmware for a Teensy 4.1 camera" },
+  check_failed: {
+    type: "check_failed",
+    reason: "Not valid DIY-Thermocam firmware (V1, V2, V3 or V4)",
+  },
   install: { type: "install", now: 5000 },
   retry: { type: "retry", now: 9000 },
   close: { type: "close" },
@@ -198,6 +205,13 @@ describe("the firmware update flow", () => {
 
   test("a refused file says why", () => {
     expect(refusedReason("SHA-256 does not match")).toBe("Doesn’t match the expected SHA-256");
-    expect(refusedReason("invalid boot header")).toBe("Not firmware for a Teensy 4.1 camera");
+    expect(refusedReason("invalid boot header")).toBe(
+      "Not valid DIY-Thermocam firmware (V1, V2, V3 or V4)",
+    );
+    expect(
+      refusedReason(
+        "board mismatch: firmware is for V1 (Teensy 3.1/3.2), but camera is V3/V4 (Teensy 4.1)",
+      ),
+    ).toBe("firmware is for V1 (Teensy 3.1/3.2), but camera is V3/V4 (Teensy 4.1)");
   });
 });

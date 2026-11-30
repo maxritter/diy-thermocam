@@ -520,7 +520,7 @@ void drawStatusScreen()
 	const bool prevWrite = display_writeToImage;
 	display_writeToImage = true;
 
-	ui_beginScreen("SYSTEM STATUS", "FW 4.0.0", true);
+	ui_beginScreen("SYSTEM STATUS", "FW 4.0.1", true);
 
 	auto drawMetricCard = [](int x, int y, int w, int h, const char* label, const char* val, uint16_t valColor) {
 		display_setColor(UI_SURFACE);

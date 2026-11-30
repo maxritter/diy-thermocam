@@ -163,12 +163,26 @@ function fakeSha256(text: string): string {
   return out;
 }
 
-/** Teensy 4.1 images live in FlexSPI flash at 0x6000_0000 (extended linear address 0x6000). */
+/** Browser-mode verification for V1 (Teensy 3.2), V2 (Teensy 3.6), and V3/V4 (Teensy 4.1) Intel HEX images. */
 function simVerify(text: string, expectedSha256?: string | null): FirmwareImageInfo {
   const records = text.split(/\r?\n/).filter((l) => l.startsWith(":"));
-  if (records.length === 0 || !records.some((l) => /^:02000004600[0-7]/i.test(l))) {
-    throw { kind: "bad_file", detail: "not a Teensy 4.1 image" } satisfies CameraError;
+  const isT4 = records.some((l) => /^:02000004600[0-7]/i.test(l));
+  const vec0 = records.find((l) => /^:10000000/i.test(l));
+  const isT32 = !isT4 && Boolean(vec0 && /^:1000000000800020/i.test(vec0));
+  const isT36 = !isT4 && Boolean(vec0 && /^:1000000000000320/i.test(vec0));
+  if (records.length === 0 || (!isT4 && !isT32 && !isT36)) {
+    throw {
+      kind: "bad_file",
+      detail: "not a supported DIY-Thermocam firmware image",
+    } satisfies CameraError;
   }
+  const board = isT4 ? "teensy41" : isT36 ? "teensy36" : "teensy32";
+  const board_label = isT4
+    ? "V3/V4 (Teensy 4.1)"
+    : isT36
+      ? "V2 (Teensy 3.6)"
+      : "V1 (Teensy 3.1/3.2)";
+  const base = isT4 ? 0x60000000 : 0;
   const dataBytes = records.reduce((n, l) => {
     const len = Number.parseInt(l.slice(1, 3), 16);
     return l.slice(7, 9) === "00" && Number.isFinite(len) ? n + len : n;
@@ -179,11 +193,13 @@ function simVerify(text: string, expectedSha256?: string | null): FirmwareImageI
     throw { kind: "bad_file", detail: "SHA-256 does not match" } satisfies CameraError;
   }
   return {
+    board,
+    board_label,
     sha256_hex: sha,
     total_bytes: total,
     block_count: Math.ceil(total / 1024),
-    min_addr: 0x60000000,
-    max_addr: 0x60000000 + total - 1,
+    min_addr: base,
+    max_addr: base + total - 1,
   };
 }
 

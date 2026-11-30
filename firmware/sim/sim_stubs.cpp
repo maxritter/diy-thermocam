@@ -32,8 +32,8 @@ SimEEPROM EEPROM;
 SimTeensyClock Teensy3Clock;
 
 // Globals matching src/general/globalvariables.cpp
-char versionString[] = "4.0.0 (2026-11-25)";
-uint16_t fwVersion = 400;
+char versionString[] = "4.0.1 (2026-11-30)";
+uint16_t fwVersion = 401;
 
 static uint16_t s_bigA[320 * 240];
 static uint16_t s_bigB[320 * 240];
