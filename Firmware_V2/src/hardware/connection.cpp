@@ -1034,8 +1034,10 @@ void buttonHandler() {
 	//Long press - request to start or stop a video
 	else {
 		sendCmd = FRAME_CAPTURE_VIDEO;
-		//Wait until button release
-		while (extButtonPressed());
+		//Wait until button release (bounded to 2s so stuck switch cannot hang)
+		uint32_t tRel = millis();
+		while (extButtonPressed() && (millis() - tRel) < 2000u)
+			delay(5);
 	}
 }
 

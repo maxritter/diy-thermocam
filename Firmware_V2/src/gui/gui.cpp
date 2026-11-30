@@ -20,6 +20,7 @@
 #include <sd.h>
 #include <lepton.h>
 #include <connection.h>
+#include <tc_proto_v2.h>
 #include <v2_core.h>
 #include <gui.h>
 
@@ -558,7 +559,7 @@ void drawStatusScreen()
 	const bool prevWrite = display_writeToImage;
 	if (useBuf) display_writeToImage = true;
 
-	ui_beginScreen("SYSTEM STATUS", "FW 2.51", true);
+	ui_beginScreen("SYSTEM STATUS", "FW 2.52", true);
 
 	auto drawMetricCard = [](int x, int y, int w, int h, const char* label, const char* val, uint16_t valColor) {
 		display_setColor(UI_SURFACE);
@@ -594,8 +595,17 @@ void drawStatusScreen()
 	snprintf(buf, sizeof(buf), "%s", sdInfo.c_str());
 	drawMetricCard(166, 80, 142, 38, "SD CARD", buf, checkDiagnostic(diag_sd) ? UI_TEXT : UI_ERR);
 
-	// Row 3: Sensor & Thermal
-	drawMetricCard(12, 124, 142, 38, "SENSOR", leptonShortName(), UI_CYAN);
+	// Row 3: Sensor (+ emissivity for radiometric Lepton) & Thermal
+	if (lepton_isRadiometric() && checkDiagnostic(diag_lep_conf)) {
+		tc_v2::RadParams rp{};
+		uint8_t ep = lepton_getRadParams(rp) ? v2_core::q313_to_emissivity_pct(rp.scene_emissivity) : 100u;
+		snprintf(buf, sizeof(buf), "%s e%u.%02u",
+			(leptonVersion == leptonVersion_3_5_shutter) ? "L3.5" : "L2.5",
+			ep / 100u, ep % 100u);
+		drawMetricCard(12, 124, 142, 38, "SENSOR / EMISS", buf, UI_CYAN);
+	} else {
+		drawMetricCard(12, 124, 142, 38, "SENSOR", leptonShortName(), UI_CYAN);
+	}
 
 	if (isfinite(leptonFpaTempC) && leptonFpaTempC > -40.0f && leptonFpaTempC < 125.0f)
 		snprintf(buf, sizeof(buf), "FPA %.1fC", leptonFpaTempC);

@@ -26,6 +26,7 @@
 #include <load.h>
 #include <massstorage.h>
 #include <connection.h>
+#include <tc_proto_v2.h>
 #include "sim_harness.h"
 
 // Global state definitions matching globalvariables.cpp
@@ -124,6 +125,8 @@ std::deque<SimTouchEvent> s_touches;
 TS_Point s_lastPt(160, 120, 0);
 bool s_serialTriggerOnce = false;
 int s_serialPolls = 0;
+int s_bootloaderEnters = 0;
+tc_v2::RadParams s_radParams = {7782, 29515, 8192, 29515, 8192, 29515, 0, 29515, 0x03};
 } // namespace
 
 uint32_t millis() { return s_nowMs; }
@@ -170,6 +173,7 @@ void floatToBytes(uint8_t* farray, float val) { memcpy(farray, &val, 4); }
 float bytesToFloat(uint8_t* farray) { float v = 0; memcpy(&v, farray, 4); return v; }
 void startAltClockline(boolean) {}
 void endAltClockline() {}
+void enterBootloaderMode() { s_bootloaderEnters++; }
 boolean checkSDCard() { return true; }
 void readAdjustCombined() {}
 void readTempLimits() {}
@@ -200,6 +204,8 @@ bool lepton_isRadiometric() { return leptonVersion == leptonVersion_2_5_shutter 
 float lepton_getFpaTempC() { return leptonFpaTempC; }
 void lepton_3_5_set_high_gain() { gainMode = lepton_3_5_gain_high; calSlope = 0.01f; }
 void lepton_3_5_set_low_gain() { gainMode = lepton_3_5_gain_low; calSlope = 0.1f; }
+bool lepton_getRadParams(tc_v2::RadParams& out) { out = s_radParams; return true; }
+bool lepton_setRadParams(const tc_v2::RadParams& in) { s_radParams = in; return true; }
 void camera_setDisplayRes() {}
 void camera_setSaveRes() {}
 void camera_capture() {}
@@ -337,6 +343,8 @@ void reset_state() {
 	s_touches.clear();
 	s_serialTriggerOnce = false;
 	s_serialPolls = 0;
+	s_bootloaderEnters = 0;
+	s_radParams = {7782, 29515, 8192, 29515, 8192, 29515, 0, 29515, 0x03};
 	ui_setThemeMode(uiTheme_dark);
 	teensyVersion = teensyVersion_new;
 	hqRes = true;
@@ -370,6 +378,8 @@ void push_tap(int x, int y, int hold_polls, int release_polls) {
 void clear_touches() { s_touches.clear(); }
 void set_serial_trigger_once(bool v) { s_serialTriggerOnce = v; }
 int serial_poll_count() { return s_serialPolls; }
+int bootloader_enter_count() { return s_bootloaderEnters; }
+uint16_t sim_rad_emissivity_q313() { return s_radParams.scene_emissivity; }
 
 void synthesize_thermal_scene(bool hq_v2) {
 	teensyVersion = hq_v2 ? teensyVersion_new : teensyVersion_old;

@@ -485,130 +485,37 @@ static void writeTwoDigitField(char* dst, const char* numStr) {
 	dst[1] = static_cast<char>('0' + (v % 10));
 }
 
-/* A method to choose the right monthStorage */
-bool monthChoose(bool* months, char* filename) {
-	for (int i = 0; i < 12; i++) {
-		if (months[i])
-			monthnum = monthnum + 1;
+/* Shared helper for Month/Day/Hour/Minute/Second selection (eliminates 5x duplicated code) */
+static bool chooseTimeField(const bool* flags, int count, int baseVal, const char* title,
+                            byte& outCount, char* numBuf, char* dst2)
+{
+	outCount = 0;
+	for (int i = 0; i < count; i++) {
+		if (flags[i]) outCount++;
 	}
-	int Months[monthnum];
-	monthnum = 0;
-	for (int i = 11; i >= 0; i--) {
-		if (months[i]) {
-			Months[monthnum] = 1 + i;
-			monthnum = monthnum + 1;
+	int vals[outCount > 0 ? outCount : 1];
+	outCount = 0;
+	for (int i = count - 1; i >= 0; i--) {
+		if (flags[i]) {
+			vals[outCount++] = baseVal + i;
 		}
 	}
-	if (monthnum == 1) {
-		itoa(Months[0], monthBuf, 10);
+	if (outCount == 1) {
+		itoa(vals[0], numBuf, 10);
 	} else {
-		int res = loadMenu((char*) "LOAD FILE: MONTH", Months, monthnum);
+		int res = loadMenu(const_cast<char*>(title), vals, outCount);
 		if (res == -1) return true;
-		itoa(Months[res], monthBuf, 10);
+		itoa(vals[res], numBuf, 10);
 	}
-	writeTwoDigitField(&filename[4], monthBuf);
+	writeTwoDigitField(dst2, numBuf);
 	return false;
 }
 
-/* A method to choose the right dayStorage */
-bool dayChoose(bool* days, char* filename) {
-	for (int i = 0; i < 31; i++) {
-		if (days[i])
-			daynum = daynum + 1;
-	}
-	int Days[daynum];
-	daynum = 0;
-	for (int i = 30; i >= 0; i--) {
-		if (days[i]) {
-			Days[daynum] = 1 + i;
-			daynum = daynum + 1;
-		}
-	}
-	if (daynum == 1) {
-		itoa(Days[0], dayBuf, 10);
-	} else {
-		int res = loadMenu((char*) "LOAD FILE: DAY", Days, daynum);
-		if (res == -1) return true;
-		itoa(Days[res], dayBuf, 10);
-	}
-	writeTwoDigitField(&filename[6], dayBuf);
-	return false;
-}
-
-/* A method to choose the right hourStorage */
-bool hourChoose(bool* hours, char* filename) {
-	for (int i = 0; i < 24; i++) {
-		if (hours[i])
-			hournum = hournum + 1;
-	}
-	int Hours[hournum];
-	hournum = 0;
-	for (int i = 23; i >= 0; i--) {
-		if (hours[i]) {
-			Hours[hournum] = i;
-			hournum = hournum + 1;
-		}
-	}
-	if (hournum == 1) {
-		itoa(Hours[0], hourBuf, 10);
-	} else {
-		int res = loadMenu((char*) "LOAD FILE: HOUR", Hours, hournum);
-		if (res == -1) return true;
-		itoa(Hours[res], hourBuf, 10);
-	}
-	writeTwoDigitField(&filename[8], hourBuf);
-	return false;
-}
-
-/* A method to choose the right minuteStorage */
-bool minuteChoose(bool* minutes, char* filename) {
-	for (int i = 0; i < 60; i++) {
-		if (minutes[i])
-			minutenum = minutenum + 1;
-	}
-	int Minutes[minutenum];
-	minutenum = 0;
-	for (int i = 59; i >= 0; i--) {
-		if (minutes[i]) {
-			Minutes[minutenum] = i;
-			minutenum = minutenum + 1;
-		}
-	}
-	if (minutenum == 1) {
-		itoa(Minutes[0], minuteBuf, 10);
-	} else {
-		int res = loadMenu((char*) "LOAD FILE: MINUTE", Minutes, minutenum);
-		if (res == -1) return true;
-		itoa(Minutes[res], minuteBuf, 10);
-	}
-	writeTwoDigitField(&filename[10], minuteBuf);
-	return false;
-}
-
-/* A method to choose the right secondStorage */
-bool secondChoose(bool* seconds, char* filename) {
-	for (int i = 0; i < 60; i++) {
-		if (seconds[i])
-			secondnum = secondnum + 1;
-	}
-	int Seconds[secondnum];
-	secondnum = 0;
-	for (int i = 59; i >= 0; i--) {
-		if (seconds[i]) {
-			Seconds[secondnum] = i;
-			secondnum = secondnum + 1;
-		}
-	}
-	if (secondnum == 1) {
-		itoa(Seconds[0], secondBuf, 10);
-	} else {
-		int res = loadMenu((char*) "LOAD FILE: SECOND", Seconds, secondnum);
-		if (res == -1) return true;
-		itoa(Seconds[res], secondBuf, 10);
-	}
-	writeTwoDigitField(&filename[12], secondBuf);
-	return false;
-}
+bool monthChoose(bool* months, char* filename)  { return chooseTimeField(months,  12, 1, "LOAD FILE: MONTH",  monthnum,  monthBuf,  &filename[4]); }
+bool dayChoose(bool* days, char* filename)      { return chooseTimeField(days,    31, 1, "LOAD FILE: DAY",    daynum,    dayBuf,    &filename[6]); }
+bool hourChoose(bool* hours, char* filename)    { return chooseTimeField(hours,   24, 0, "LOAD FILE: HOUR",   hournum,   hourBuf,   &filename[8]); }
+bool minuteChoose(bool* minutes, char* filename){ return chooseTimeField(minutes, 60, 0, "LOAD FILE: MINUTE", minutenum, minuteBuf, &filename[10]); }
+bool secondChoose(bool* seconds, char* filename){ return chooseTimeField(seconds, 60, 0, "LOAD FILE: SECOND", secondnum, secondBuf, &filename[12]); }
 
 /* Extract the filename into the buffers */
 void copyIntoBuffers(char* filename) {
@@ -1208,11 +1115,13 @@ redraw:
 			break;
 		}
 
-		//Wait for touch release
-		if (touch_capacitive)
-			while (touch_touched());
-		else
-			while (!digitalRead(pin_touch_irq));
+		//Wait for touch release (bounded so stuck IRQ cannot hang)
+		uint32_t tRel = millis();
+		if (touch_capacitive) {
+			while (touch_touched() && (millis() - tRel) < 1500u) delay(5);
+		} else {
+			while (!digitalRead(pin_touch_irq) && (millis() - tRel) < 1500u) delay(5);
+		}
 
 		//Leave
 		if (exit)

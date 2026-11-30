@@ -1,4 +1,4 @@
-# Reproducible build for DIY-Thermocam V1 (Teensy 3.1/3.2) and V2 (Teensy 3.6) Firmware 2.51
+# Reproducible build for DIY-Thermocam V1 (Teensy 3.1/3.2) and V2 (Teensy 3.6) Firmware 2.52
 # Uses Teensyduino 1.62.0 core & its bundled ADC, Bounce, EEPROM, i2c_t3, Metro, SPI, and Time libraries.
 ROOT := $(CURDIR)
 BUILD_V1 := $(ROOT)/build/v1
@@ -25,9 +25,9 @@ all: test sim v1 v2
 
 release: all
 	cp $(ROOT)/Changelog.txt $(DIST)/Changelog.txt
-	cd $(DIST) && rm -f DIYThermocam_2.51.zip && zip -q DIYThermocam_2.51.zip Firmware_V1.hex Firmware_V2.hex Changelog.txt
-	cd $(DIST) && shasum -a 256 Firmware_V1.hex Firmware_V2.hex DIYThermocam_2.51.zip Changelog.txt > SHA256SUMS.txt
-	@ls -lh $(DIST)/Firmware_V1.hex $(DIST)/Firmware_V2.hex $(DIST)/Changelog.txt $(DIST)/DIYThermocam_2.51.zip $(DIST)/SHA256SUMS.txt
+	cd $(DIST) && rm -f DIYThermocam_2.52.zip && zip -q DIYThermocam_2.52.zip Firmware_V1.hex Firmware_V2.hex Changelog.txt
+	cd $(DIST) && shasum -a 256 Firmware_V1.hex Firmware_V2.hex DIYThermocam_2.52.zip Changelog.txt > SHA256SUMS.txt
+	@ls -lh $(DIST)/Firmware_V1.hex $(DIST)/Firmware_V2.hex $(DIST)/Changelog.txt $(DIST)/DIYThermocam_2.52.zip $(DIST)/SHA256SUMS.txt
 
 v1:
 	@mkdir -p $(BUILD_V1) $(DIST)

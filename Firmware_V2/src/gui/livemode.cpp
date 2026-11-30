@@ -27,6 +27,41 @@ static inline bool hudIsHQ() {
 	return (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
 }
 
+static void drawBatteryHQ(bool charging)
+{
+	int px = charging ? 246 : 254;
+	int pw = 316 - px;
+	display_blendRect(px, 4, pw, 16, HUD_PILL_BG, 5);
+
+	int bx = px + 5;
+	display_setColor(UI_HUD_TEXT);
+	display_drawRect(bx, 8, bx + 13, 15);
+	display_drawVLine(bx + 14, 10, 4);
+
+	int fillW = (batPercentage * 10 + 50) / 100;
+	if (fillW < 1) fillW = 1;
+	if (fillW > 10) fillW = 10;
+	word barCol = (batPercentage <= 20) ? UI_HUD_ERR : (charging ? UI_HUD_ACCENT : UI_HUD_OK);
+	display_setColor(barCol);
+	display_fillRect(bx + 2, 10, bx + 1 + fillW, 13);
+
+	display_setColor(UI_HUD_TEXT);
+	char buf[8];
+	snprintf(buf, sizeof(buf), charging ? "%d%%+" : "%d%%", batPercentage);
+	display_print(buf, bx + 18, 6);
+}
+
+static void drawBatteryCompact(bool charging)
+{
+	char buf[8];
+	snprintf(buf, sizeof(buf), charging ? "%d%%+" : "%d%%", batPercentage);
+	int pw = static_cast<int>(strlen(buf)) * 8 + 12;
+	int px = 316 - pw;
+	display_blendRect(px, 4, pw, 16, HUD_PILL_BG, 5);
+	display_setColor((batPercentage <= 20) ? UI_HUD_ERR : UI_HUD_TEXT);
+	display_print(buf, px + 6, 6);
+}
+
 /* Display battery status pill with crisp mini gauge icon */
 void displayBatteryStatus()
 {
@@ -49,36 +84,8 @@ void displayBatteryStatus()
 		display_print((char*)"LOW", 278, 6);
 	} else {
 		bool charging = usbPowerConnected && (batPercentage != 100);
-		if (hudIsHQ()) {
-			int px = charging ? 246 : 254;
-			int pw = 316 - px;
-			display_blendRect(px, 4, pw, 16, HUD_PILL_BG, 5);
-
-			int bx = px + 5;
-			display_setColor(UI_HUD_TEXT);
-			display_drawRect(bx, 8, bx + 13, 15);
-			display_drawVLine(bx + 14, 10, 4);
-			int fillW = (batPercentage * 10 + 50) / 100;
-			if (fillW < 1) fillW = 1;
-			if (fillW > 10) fillW = 10;
-			word barCol = (batPercentage <= 20) ? UI_HUD_ERR : (charging ? UI_HUD_ACCENT : UI_HUD_OK);
-			display_setColor(barCol);
-			display_fillRect(bx + 2, 10, bx + 1 + fillW, 13);
-
-			display_setColor(UI_HUD_TEXT);
-			char buf[8];
-			snprintf(buf, sizeof(buf), charging ? "%d%%+" : "%d%%", batPercentage);
-			display_print(buf, bx + 18, 6);
-		} else {
-			char buf[8];
-			snprintf(buf, sizeof(buf), charging ? "%d%%+" : "%d%%", batPercentage);
-			int tw = static_cast<int>(strlen(buf)) * 8;
-			int pw = tw + 12;
-			int px = 316 - pw;
-			display_blendRect(px, 4, pw, 16, HUD_PILL_BG, 5);
-			display_setColor((batPercentage <= 20) ? UI_HUD_ERR : UI_HUD_TEXT);
-			display_print(buf, px + 6, 6);
-		}
+		if (hudIsHQ()) drawBatteryHQ(charging);
+		else drawBatteryCompact(charging);
 	}
 	changeTextColor();
 }
@@ -226,48 +233,35 @@ void showSpot()
 	display_print(buffer, tx, 142);
 }
 
+static void drawLiveStatusChrome()
+{
+	if (batteryEnabled) displayBatteryStatus();
+	if (timeEnabled) displayTime();
+	if (dateEnabled) displayDate();
+	if (storageEnabled) displayFreeSpace();
+	if (calStatus == cal_warmup) displayWarmup();
+	if (!showMenu) displayTempMode();
+}
+
 /* Composite ALL HUD overlays into the active framebuffer in RAM before ONE atomic LCD write */
 void displayInfos()
 {
 	changeTextColor();
 	display_setBackColor(VGA_TRANSPARENT);
-
-	if (hudIsHQ())
-		display_setFont((uint8_t*)smallFont);
-	else
-		display_setFont((uint8_t*)tinyFont);
+	display_setFont((uint8_t*)(hudIsHQ() ? smallFont : tinyFont));
 
 	display_writeToImage = true;
-
 	checkWarmup();
 
-	if ((imgSave != imgSave_create) && (!videoSave)) {
-		if (batteryEnabled)
-			displayBatteryStatus();
-		if (timeEnabled)
-			displayTime();
-		if (dateEnabled)
-			displayDate();
-		if (storageEnabled)
-			displayFreeSpace();
-		if (calStatus == cal_warmup)
-			displayWarmup();
-		if (!showMenu)
-			displayTempMode();
-	}
+	if ((imgSave != imgSave_create) && (!videoSave))
+		drawLiveStatusChrome();
 
-	if (minMaxPoints & minMaxPoints_min)
-		displayMinMaxPoint(true);
-	if (minMaxPoints & minMaxPoints_max)
-		displayMinMaxPoint(false);
-
-	if (spotEnabled)
-		showSpot();
-
-	if ((colorbarEnabled) && (calStatus != cal_warmup) && (displayMode != displayMode_visual))
+	if (minMaxPoints & minMaxPoints_min) displayMinMaxPoint(true);
+	if (minMaxPoints & minMaxPoints_max) displayMinMaxPoint(false);
+	if (spotEnabled) showSpot();
+	if (colorbarEnabled && (calStatus != cal_warmup) && (displayMode != displayMode_visual))
 		showColorBar();
 
 	showTemperatures();
-
 	display_writeToImage = false;
 }

@@ -1,5 +1,13 @@
 *** Changelog DIY-Thermocam V1/V2 Firmware ***
 
+2.52 (30.11.2026)
+-Added on-device radiometric Emissivity control in Settings -> Hardware (Matte 0.95, Skin 0.98, Paint 0.90, Metal 0.70 presets + 0.10-1.00 fine stepper, persisted in EEPROM and synced with DIY-Thermocam Studio; displayed on System Status)
+-Added on-device "FW Upd." (HalfKay bootloader) trigger in Settings -> Hardware so enclosed V1/V2 cameras can enter update mode without opening the case
+-Added a "< Cancel" pill in Temp Points Add/Remove view so users can always exit without placing or removing a point
+-Loaded saved UI theme inside display_init() so Boot Splash and POST screens match Light and High-Contrast themes immediately at power-on
+-Replaced remaining unbounded busy-waits in SD save wait (now supports touch-to-cancel + USB serial), Gallery touch release, and Protocol v1 button release; replaced remaining sprintf calls with snprintf
+-Refactored livemode.cpp battery/overlay rendering and deduplicated Gallery date/time pickers in load.cpp
+
 2.51 (30.11.2026)
 -Ported the modern 2026 UI from Firmware 4.0 to both DIY-Thermocam V1 (Teensy 3.1/3.2) and V2 (Teensy 3.6): Dark Obsidian, Daylight Light, and High-Contrast themes (persisted in EEPROM), vector Ironbow Thermal Lens boot splash, crisp Monaco/Menlo fonts, 2-page vector tile Main Menu, Visual LUT Palette Picker with live gradient bars, 1-tap 3x3 Display & HUD toggle grid, modern Gallery chooser, modern Video Mode chooser, and dedicated System Status & Telemetry screen
 -Replaced ~36 KB of legacy 2016 raster icon/logo bitmaps with vector rendering, reclaiming >24 KB of flash on both V1 (53 KB headroom before MassStorage.hex) and V2

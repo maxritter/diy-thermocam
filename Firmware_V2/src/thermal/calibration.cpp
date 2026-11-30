@@ -235,8 +235,11 @@ void calibrationProcess(bool serial, bool firstStart) {
 				//Refresh status on screen in steps of 10, not for serial
 				if (((counter % 10) == 0) && !serial) {
 					char buffer[20];
-					sprintf(buffer, "Status: %2d%%", counter);
-					display_print(buffer, CENTER, 140);
+					snprintf(buffer, sizeof(buffer), "Status: %3d%%", counter);
+					display_setFont(smallFont);
+					display_setBackColor(UI_SURFACE);
+					display_setColor(UI_ACCENT);
+					display_print(buffer, CENTER, 120);
 				}
 
 				//When doing this in serial mode, print counter
@@ -312,7 +315,7 @@ void calibrationProcess(bool serial, bool firstStart) {
 	} while (calCorrelation < 0.5);
 
 	//Show the result
-	sprintf(result, "Slope: %1.4f, offset: %.1f", calSlope, calOffset);
+	snprintf(result, sizeof(result), "Slope: %1.4f, offset: %.1f", calSlope, calOffset);
 	showFullMessage(result);
 	delay(2000);
 

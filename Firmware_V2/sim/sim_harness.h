@@ -17,6 +17,8 @@ void push_tap(int x, int y, int hold_polls = 2, int release_polls = 2);
 void clear_touches();
 void set_serial_trigger_once(bool v);
 int serial_poll_count();
+int bootloader_enter_count();
+uint16_t sim_rad_emissivity_q313();
 bool save_png_2x(const std::string& path);
 void synthesize_thermal_scene(bool hq_v2);
 } // namespace sim

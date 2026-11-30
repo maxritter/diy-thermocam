@@ -20,7 +20,7 @@ static void test_lepton_version_constants_distinct() {
 	assert(leptonVersion_2_5_shutter != leptonVersion_3_5_shutter);
 	assert(leptonVersion_2_5_shutter == 3);
 	assert(leptonVersion_3_5_shutter == 4);
-	assert(fwVersion == 251);
+	assert(fwVersion == 252);
 	assert(eeprom_uiTheme == 202);
 	assert(eeprom_uiTheme > eeprom_radParamsData + 15);
 	assert(eeprom_uiTheme < eeprom_fwVersion);
@@ -266,8 +266,25 @@ static void test_bmp_row_expansion_and_be16_roundtrip() {
 	assert(memcmp(row160, out, sizeof(row160)) == 0);
 }
 
+static void test_emissivity_q313_roundtrip() {
+	assert(v2_core::emissivity_pct_to_q313(100) == 8192u);
+	assert(v2_core::emissivity_pct_to_q313(95) == 7782u);
+	assert(v2_core::emissivity_pct_to_q313(50) == 4096u);
+	assert(v2_core::emissivity_pct_to_q313(10) == 819u);
+	assert(v2_core::emissivity_pct_to_q313(0) == 819u);   // clamped to 10%
+	assert(v2_core::emissivity_pct_to_q313(200) == 8192u); // clamped to 100%
+
+	for (uint8_t p = 10; p <= 100; ++p) {
+		uint16_t q = v2_core::emissivity_pct_to_q313(p);
+		assert(v2_core::q313_to_emissivity_pct(q) == p);
+	}
+	// Out-of-range Q3.13 falls back safely to 100%
+	assert(v2_core::q313_to_emissivity_pct(0) == 100u);
+	assert(v2_core::q313_to_emissivity_pct(9000) == 100u);
+}
+
 int main() {
-	printf("Running Firmware 2.51 host tests...\n");
+	printf("Running Firmware 2.52 host tests...\n");
 	RUN_TEST(test_lepton_version_constants_distinct);
 	RUN_TEST(test_compensate_calib_stability_fahrenheit_and_celsius);
 	RUN_TEST(test_preset_and_calibration_validation);
@@ -280,6 +297,7 @@ int main() {
 	RUN_TEST(test_blend_rgb565_bounds_and_midpoint);
 	RUN_TEST(test_resize_and_center_fast_matches_expected);
 	RUN_TEST(test_bmp_row_expansion_and_be16_roundtrip);
+	RUN_TEST(test_emissivity_q313_roundtrip);
 	printf("All %d tests passed!\n", g_passed);
 	return 0;
 }

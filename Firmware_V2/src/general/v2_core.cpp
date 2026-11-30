@@ -414,4 +414,21 @@ void unpack_be16_row(const uint8_t* src, uint16_t* dst, size_t count) {
 	}
 }
 
+uint16_t emissivity_pct_to_q313(uint8_t pct) {
+	if (pct < 10u) pct = 10u;
+	if (pct > 100u) pct = 100u;
+	uint32_t q = (static_cast<uint32_t>(pct) * 8192u + 50u) / 100u;
+	if (q < 82u) q = 82u;
+	if (q > 8192u) q = 8192u;
+	return static_cast<uint16_t>(q);
+}
+
+uint8_t q313_to_emissivity_pct(uint16_t q313) {
+	if (q313 < 82u || q313 > 8192u) return 100u;
+	uint32_t pct = (static_cast<uint32_t>(q313) * 100u + 4096u) / 8192u;
+	if (pct < 1u) pct = 1u;
+	if (pct > 100u) pct = 100u;
+	return static_cast<uint8_t>(pct);
+}
+
 }  // namespace v2_core

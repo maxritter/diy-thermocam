@@ -91,6 +91,10 @@ void bmp_expand_row_320_to_640(const uint16_t* src_row_320, uint8_t* dst_1280);
 void pack_be16_row(const uint16_t* src, uint8_t* dst, size_t count);
 void unpack_be16_row(const uint8_t* src, uint16_t* dst, size_t count);
 
+// Radiometric emissivity percentage (10..100%) <-> FLIR Lepton Q3.13 fixed-point (819..8192).
+uint16_t emissivity_pct_to_q313(uint8_t pct);
+uint8_t q313_to_emissivity_pct(uint16_t q313);
+
 }  // namespace v2_core
 
 #endif /* V2_CORE_H */

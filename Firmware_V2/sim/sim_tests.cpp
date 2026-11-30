@@ -151,6 +151,31 @@ static void test_touch_release_lockout_arms_correctly() {
 	assert(touchLockoutUntilMs >= millis() + 200u);
 }
 
+static void test_emissivity_menu_presets_stepper_and_save() {
+	sim::reset_state();
+	// Tap "Metal 0.70" preset (btn 5 at x=240..308, y=108..176 -> 274, 142),
+	// then tap "+" (btn 1 at 273, 67) -> 0.71, then tap "Save" (btn 7 at 237, 209)
+	sim::push_tap(274, 142);
+	sim::push_tap(273, 67);
+	sim::push_tap(237, 209);
+	emissivityMenu();
+	// 0.71 * 8192 = 5816
+	assert(sim::sim_rad_emissivity_q313() == 5816u);
+}
+
+static void test_firmware_update_menu_cancel_and_confirm() {
+	sim::reset_state();
+	// Tap "No" (left pill at 83, 209) -> must NOT enter bootloader
+	sim::push_tap(83, 209);
+	firmwareUpdateMenu();
+	assert(sim::bootloader_enter_count() == 0);
+
+	// Tap "Yes" (right pill at 237, 209) -> enters HalfKay bootloader once
+	sim::push_tap(237, 209);
+	firmwareUpdateMenu();
+	assert(sim::bootloader_enter_count() == 1);
+}
+
 static void export_screenshots(const std::string& dir) {
 	mkdir(dir.c_str(), 0755);
 
@@ -202,9 +227,18 @@ static void export_screenshots(const std::string& dir) {
 	drawLiveDispGrid();
 	sim::save_png_2x(dir + "/05-overlays-grid.png");
 
-	// 7. Settings, System Status, Gallery, Video Mode
+	// 7. Settings, Hardware Settings (6-tile), Emissivity, System Status, Gallery, Video Mode
 	settingsMenu();
 	sim::save_png_2x(dir + "/06-settings.png");
+	hardwareMenu();
+	sim::save_png_2x(dir + "/06b-hardware-v2.png");
+	teensyVersion = teensyVersion_old;
+	hardwareMenu();
+	sim::save_png_2x(dir + "/06c-hardware-v1.png");
+	teensyVersion = teensyVersion_new;
+	sim::push_tap(83, 209); // exit after rendering Emissivity screen
+	emissivityMenu();
+	sim::save_png_2x(dir + "/06d-emissivity.png");
 	drawStatusScreen();
 	sim::save_png_2x(dir + "/07-status-v2.png");
 	drawLoadMenu();
@@ -212,7 +246,7 @@ static void export_screenshots(const std::string& dir) {
 	drawVideoModeMenu();
 	sim::save_png_2x(dir + "/09-video-mode.png");
 
-	printf("Exported 14 2x (640x480) PNG screenshots to %s/\n", dir.c_str());
+	printf("Exported 17 2x (640x480) PNG screenshots to %s/\n", dir.c_str());
 }
 
 int main(int argc, char** argv) {
@@ -220,7 +254,7 @@ int main(int argc, char** argv) {
 		export_screenshots(argv[2]);
 		return 0;
 	}
-	printf("Running Firmware 2.51 V1/V2 UI simulator tests...\n");
+	printf("Running Firmware 2.52 V1/V2 UI simulator tests...\n");
 	RUN_TEST(test_boot_splash_v1_and_v2);
 	RUN_TEST(test_live_hud_v2_hq_and_v1_lowres);
 	RUN_TEST(test_main_menu_navigation_and_serial_poll);
@@ -230,6 +264,8 @@ int main(int argc, char** argv) {
 	RUN_TEST(test_status_screen_v1_and_v2);
 	RUN_TEST(test_load_menu_date_picker_minus_plus_fixed);
 	RUN_TEST(test_touch_release_lockout_arms_correctly);
+	RUN_TEST(test_emissivity_menu_presets_stepper_and_save);
+	RUN_TEST(test_firmware_update_menu_cancel_and_confirm);
 	printf("All %d simulator tests passed!\n", g_passed);
 	return 0;
 }

@@ -28,6 +28,8 @@
 #include <create.h>
 #include <livemode.h>
 #include <camera.h>
+#include <touchscreen.h>
+#include <connection.h>
 #include <v2_core.h>
 #include <save.h>
 
@@ -116,15 +118,20 @@ void createVideoFolder(char* dirname) {
 
 /* Start the image save procedure */
 void imgSaveStart() {
-	//ThermocamV4 or DIY-Thermocam V2 - check SD card
+	//ThermocamV4 or DIY-Thermocam V2 - check SD card (touch to cancel, keeps USB responsive)
 	if (!checkSDCard()) {
-		//Show wait message
-		showFullMessage((char*) "Waiting for SD card..");
-
-		//Wait until card is inserted
-		while (!checkSDCard());
-
-		//Redraw the last screen content
+		showModalCard("NO SD CARD", "Insert a microSD card to save.", "", "Touch screen to cancel");
+		ui_waitTouchRelease();
+		while (!checkSDCard()) {
+			checkSerial();
+			if (touch_touched()) {
+				ui_waitTouchRelease();
+				imgSave = imgSave_disabled;
+				displayBuffer();
+				return;
+			}
+			delay(20);
+		}
 		displayBuffer();
 	}
 

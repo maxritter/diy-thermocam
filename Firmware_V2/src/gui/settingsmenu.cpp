@@ -26,6 +26,8 @@
 #include <buttons.h>
 #include <massstorage.h>
 #include <connection.h>
+#include <tc_proto_v2.h>
+#include <v2_core.h>
 #include <settingsmenu.h>
 
 namespace {
@@ -315,29 +317,151 @@ void formatStorage()
 	hardwareMenu();
 }
 
+static uint8_t currentEmissivityPct()
+{
+	if (!lepton_isRadiometric() || !checkDiagnostic(diag_lep_conf))
+		return 100u;
+	tc_v2::RadParams rp{};
+	if (!lepton_getRadParams(rp))
+		return 100u;
+	return v2_core::q313_to_emissivity_pct(rp.scene_emissivity);
+}
+
+/* On-device radiometric Emissivity editor (presets + 0.10..1.00 stepper, persisted via EEPROM) */
+void emissivityMenu()
+{
+	if (!lepton_isRadiometric() || !checkDiagnostic(diag_lep_conf))
+	{
+		showFullMessage((char*)"Requires Lepton 2.5 or 3.5", true);
+		delay(1000);
+		return;
+	}
+
+	tc_v2::RadParams rp{};
+	if (!lepton_getRadParams(rp))
+		rp = tc_v2::RadParams{};
+	uint8_t pct = v2_core::q313_to_emissivity_pct(rp.scene_emissivity);
+
+	static const uint8_t kPresets[4] = {95, 98, 90, 70};
+	static const char* const kPresetNames[4] = {"Matte", "Skin", "Paint", "Metal"};
+	static const char* const kPresetSubs[4] = {"0.95", "0.98", "0.90", "0.70"};
+
+	auto drawValue = [&]() {
+		char valStr[12];
+		snprintf(valStr, sizeof(valStr), "%u.%02u", pct / 100u, pct % 100u);
+		display_setColor(UI_SURFACE);
+		display_fillRoundRect(92, 38, 228, 96);
+		display_setColor(UI_ACCENT);
+		display_drawRoundRect(92, 38, 228, 96);
+		display_setFont(bigFont);
+		display_setBackColor(UI_SURFACE);
+		display_setColor(UI_ACCENT);
+		display_print(valStr, CENTER, 59);
+		display_setFont(smallFont);
+		for (int i = 0; i < 4; ++i)
+		{
+			int x = 12 + i * 76;
+			ui_drawCard(x, 108, 68, 68, kPresetNames[i], kPresetSubs[i], pct == kPresets[i]);
+		}
+	};
+
+	auto redraw = [&]() {
+		ui_beginScreen("EMISSIVITY", "RADIOMETRIC");
+		buttons_deleteAllButtons();
+		buttons_setTextFont(bigFont);
+		buttons_addButton(12,  38,  70, 58, (char*)"-"); // 0: -
+		buttons_addButton(238, 38,  70, 58, (char*)"+"); // 1: +
+		buttons_drawButton(0);
+		buttons_drawButton(1);
+		buttons_setTextFont(smallFont);
+		for (int i = 0; i < 4; ++i)
+		{
+			buttons_addButton(12 + i * 76, 108, 68, 68, (char*)"", 0x0010); // 2..5: presets
+		}
+		buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010); // 6: < Back
+		buttons_addButton(166, 192, 142, 34, (char*)"", 0x0010); // 7: Save
+		ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+		ui_drawPill(166, 192, 142, 34, "Save",   uiPill_primary);
+		drawValue();
+	};
+
+	redraw();
+	ui_waitTouchRelease();
+
+	while (true)
+	{
+		if (checkSerial())
+			redraw();
+		if (touch_touched())
+		{
+			int pressed = buttons_checkButtons(true, true);
+			if (pressed == 0 && pct > 10u) { pct--; drawValue(); }
+			else if (pressed == 1 && pct < 100u) { pct++; drawValue(); }
+			else if (pressed >= 2 && pressed <= 5) { pct = kPresets[pressed - 2]; drawValue(); }
+			else if (pressed == 6) return;
+			else if (pressed == 7)
+			{
+				rp.scene_emissivity = v2_core::emissivity_pct_to_q313(pct);
+				rp.flags = 0x02u; // persist to EEPROM
+				bool ok = lepton_setRadParams(rp);
+				showFullMessage((char*)(ok ? "Emissivity saved" : "Lepton write failed"), true);
+				delay(800);
+				return;
+			}
+		}
+		delay(5);
+	}
+}
+
+/* Confirmed on-device jump into PJRC HalfKay bootloader for Studio / Teensy Loader flashing */
+void firmwareUpdateMenu()
+{
+	if (ui_confirmDialog("FIRMWARE UPDATE", "Enter HalfKay update mode?",
+		"Connect USB and flash .hex from", "DIY-Thermocam Studio or Teensy.", true, false))
+	{
+		enterBootloaderMode();
+	}
+}
+
 void hardwareMenu()
 {
 	const bool isV1 = (teensyVersion == teensyVersion_old);
 	const bool isL35 = (leptonVersion == leptonVersion_3_5_shutter);
+	const bool isRad = lepton_isRadiometric() && checkDiagnostic(diag_lep_conf);
+	char emSub[12];
+	if (isRad)
+	{
+		uint8_t ep = currentEmissivityPct();
+		snprintf(emSub, sizeof(emSub), "e=%u.%02u", ep / 100u, ep % 100u);
+	}
+	else
+	{
+		snprintf(emSub, sizeof(emSub), "N/A");
+	}
+
 	ui_beginScreen("HARDWARE SETTINGS", isV1 ? "V1" : "V2");
 	buttons_deleteAllButtons();
-	buttons_addButton(12,  46,  142, 62, (char*)"", 0x0010);
-	buttons_addButton(166, 46,  142, 62, (char*)"", 0x0010);
-	buttons_addButton(12,  118, 142, 62, (char*)"", 0x0010);
-	buttons_addButton(166, 118, 142, 62, (char*)"", 0x0010);
-	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010);
+	buttons_addButton(12,  40,  92, 64, (char*)"", 0x0010); // 0: Battery
+	buttons_addButton(114, 40,  92, 64, (char*)"", 0x0010); // 1: Gain / Calib
+	buttons_addButton(216, 40,  92, 64, (char*)"", 0x0010); // 2: Emissivity
+	buttons_addButton(12,  114, 92, 64, (char*)"", 0x0010); // 3: Format SD
+	buttons_addButton(114, 114, 92, 64, (char*)"", 0x0010); // 4: USB Drive / HQ Res
+	buttons_addButton(216, 114, 92, 64, (char*)"", 0x0010); // 5: FW Update
+	buttons_addButton(12,  192, 142, 34, (char*)"", 0x0010); // 6: < Back
 
-	ui_drawCard(12, 46, 142, 62, "Battery Gauge", "Calibrate", false);
+	ui_drawCard(12, 40, 92, 64, "Battery", "Calib.", false);
 	if (isL35)
-		ui_drawCard(166, 46, 142, 62, "Lepton Gain", (gainMode == lepton_3_5_gain_low) ? "Low 450C" : "High 140C", false);
+		ui_drawCard(114, 40, 92, 64, "Gain", (gainMode == lepton_3_5_gain_low) ? "450C" : "140C", false);
 	else
-		ui_drawCard(166, 46, 142, 62, "Calibration", lepton_isRadiometric() ? "Factory" : "Run Cal", false);
+		ui_drawCard(114, 40, 92, 64, "Calib.", lepton_isRadiometric() ? "Factory" : "Run", false);
+	ui_drawCard(216, 40, 92, 64, "Emiss.", emSub, isRad && currentEmissivityPct() != 100u);
 
-	ui_drawCard(12, 118, 142, 62, "Format SD", "Erase All", false);
+	ui_drawCard(12, 114, 92, 64, "Format", "SD Card", false);
 	if (isV1)
-		ui_drawCard(166, 118, 142, 62, "USB Drive", "Mass Stor", false);
+		ui_drawCard(114, 114, 92, 64, "USB MSD", "Drive", false);
 	else
-		ui_drawCard(166, 118, 142, 62, "HQ Resolution", hqRes ? "320x240" : "160x120", hqRes);
+		ui_drawCard(114, 114, 92, 64, "HQ Res", hqRes ? "320x240" : "160x120", hqRes);
+	ui_drawCard(216, 114, 92, 64, "FW Upd.", "HalfKay", false);
 
 	ui_drawPill(12, 192, 142, 34, "< Back", uiPill_secondary);
 }
@@ -361,8 +485,9 @@ void hardwareMenuHandler()
 					calibration();
 				hardwareMenu();
 			}
-			else if (pressed == 2) formatStorage();
-			else if (pressed == 3)
+			else if (pressed == 2) { emissivityMenu(); hardwareMenu(); }
+			else if (pressed == 3) formatStorage();
+			else if (pressed == 4)
 			{
 				if (teensyVersion == teensyVersion_old)
 					massStorage();
@@ -370,7 +495,8 @@ void hardwareMenuHandler()
 					hqResolutionMenu();
 				hardwareMenu();
 			}
-			else if (pressed == 4) { settingsMenu(); return; }
+			else if (pressed == 5) { firmwareUpdateMenu(); hardwareMenu(); }
+			else if (pressed == 6) { settingsMenu(); return; }
 		}
 		delay(5);
 	}

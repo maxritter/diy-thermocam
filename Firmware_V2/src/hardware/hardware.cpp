@@ -36,6 +36,8 @@
 #include <v2_core.h>
 #include <hardware.h>
 
+extern "C" void _reboot_Teensyduino_(void);
+
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
 /* Converts a float to four bytes */
@@ -858,6 +860,18 @@ void toggleLaser(bool message)
 			delay(1000);
 		}
 	}
+}
+
+/* Reboot into PJRC HalfKay bootloader mode for Studio / Teensy Loader flashing */
+void enterBootloaderMode()
+{
+	if (laserEnabled)
+		toggleLaser(false);
+	enableScreenLight();
+	showFullMessage((char*) "Firmware Update Mode...");
+	Serial.send_now();
+	delay(50);
+	_reboot_Teensyduino_();
 }
 
 /* Toggle the display (keeps USB Studio connectable while sleeping!) */

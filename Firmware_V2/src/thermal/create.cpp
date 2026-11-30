@@ -330,12 +330,29 @@ redraw:
 	display_setFont(smallFont);
 	//Show current temperature points
 	showTemperatures();
-	//Display title
-	display_setFont(bigFont);
-	display_print((char*) "Select position", CENTER, 210);
+	//Draw crisp bottom-left < Cancel pill + prompt so user can always abort
+	display_setColor(UI_HUD_BG);
+	display_fillRoundRect(12, 206, 92, 228);
+	display_setColor(UI_HUD_ACCENT);
+	display_drawRoundRect(12, 206, 92, 228);
+	display_setBackColor(UI_HUD_BG);
+	display_setColor(UI_HUD_ACCENT);
+	display_setFont(smallFont);
+	display_print((char*) "< Cancel", 20, 211);
+	display_setColor(UI_HUD_BG);
+	display_fillRoundRect(104, 206, 308, 228);
+	display_setColor(UI_HUD_BORDER);
+	display_drawRoundRect(104, 206, 308, 228);
+	display_setColor(UI_HUD_TEXT);
+	display_print((char*) (remove ? "Tap point to remove" : "Tap image to add point"), 116, 211);
 
 	//Get touched coordinates
 	getTouchPos(&xpos, &ypos);
+
+	//Cancel pill tapped -> return cleanly without modifying points
+	if (xpos <= 100 && ypos >= 198) {
+		return;
+	}
 
 	//Divide through 2 to match 160x120 array size & clamp safely
 	int sx = static_cast<int>(xpos / 2);

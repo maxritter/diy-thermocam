@@ -35,6 +35,8 @@ void dayMenu(bool firstStart);
 void displayMenuHandler();
 void displayMenu();
 void drawThemeMenu();
+void emissivityMenu();
+void firmwareUpdateMenu();
 void formatStorage();
 void generalMenu();
 void generalMenuHandler();

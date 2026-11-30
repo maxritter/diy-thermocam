@@ -373,12 +373,16 @@ void display_init()
 	if (check != 0xE0)
 		setDiagnostic(diag_display);
 
-	//Read 180 deg  rotation
+	//Read 180 deg rotation
 	byte read = EEPROM.read(eeprom_rotationVert);
 	if ((read == 0) || (read == 1))
 		rotationVert = read;
 	else
 		rotationVert = 0;
+
+	//Load saved UI theme early so Boot Splash & POST screens respect Dark/Light/High-Contrast
+	byte themeVal = EEPROM.read(eeprom_uiTheme);
+	ui_setThemeMode((themeVal <= uiTheme_highContrast) ? themeVal : uiTheme_dark);
 }
 
 /* Set the xy coordinates */
