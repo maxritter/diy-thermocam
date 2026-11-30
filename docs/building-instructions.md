@@ -16,7 +16,7 @@ Solder the display header onto the assembled main board, plug in the modules, cl
 | FLIR Lepton Breakout Board V2.0 + right-angle 2×10 female header *Teledyne FLIR 250-0577-00 (Rev R200) and Sullins PPPC102LJBN-RC (3.15 mm tails)* | DigiKey (or Mouser for the breakout) |
 | 3.2" touch display *ER-TFTM032-3: 4-wire SPI, 5 V, resistive touch, pin header* | BuyDisplay |
 | LiPo battery *Max 5.0 × 50.5 × 62 mm (5.45 mm swollen), 3.7 V, built-in PCM, ≥ 500 mA charge, JST-PH 2.0 mm plug, ≥ 50 mm lead. Reference: Adafruit 258 / PKCELL LP503562 (1200 mAh); or EREMIT 503450 (1000 mAh); or ampul.eu 505060 (2000 mAh, bare wires — add JST-PH plug)* | Adafruit, Eckstein, Gotron, EREMIT or ampul.eu |
-| Standoffs & screws *M2.5×20 (`005.02.205`), M2.5×11 (`005.12.119`/`115`), M2×12 (`005.01.123`), M2×5 (`001.14.112`), M2.5 screws (`001.12.228`/`082.22.212` shell or `001.17.232`/`298` acrylic)* | ettinger.de (or local DIN hardware) |
+| Standoffs & screws *M2.5×20 (`TFF-M2.5X20/DR112` or Würth `970200154`), M2.5×11 (`TFM-M2.5X11/DR212` or Würth `971110154`), M2×12 (`TFF-M2X12/DR111` or Würth `970120244`), M2×5 DIN 84A (`B2X5/BN650`), M2.5 screws (`M2.5X6/D965B` + `M2.5X12/D965B` shell, or `M2.5X8/D7985-A2` + `M2.5X14/D7985` acrylic)* | TME (or DigiKey / Mouser for standoffs) |
 | Nylon washers, 1/4"-20 hex nut, USB-C cable, microSD card *Essentra `MFW020A` + `20× MFW010A` nylon washers & `HNSS 025 20` tripod nut at DigiKey; any 16–32 GB Class 10 microSDHC card* | DigiKey, any shop |
 | Tools *Soldering iron (for display header J1), PH1 screwdriver, 3/16" (4.76 mm) or 5 mm nut driver (≤ 7.5 mm OD), fine tweezers, flush cutters* | Any hardware store |
 
@@ -24,7 +24,7 @@ Solder the display header onto the assembled main board, plug in the modules, cl
 
 ## 1. Lepton standoffs
 
-- From the display side, fasten the four M2 × 12 brass standoffs (`EJLD-U3-M2-L12`) with four M2 × 5 small pan screws (`EDLU-S1-S-M2-L5`).
+- From the display side, fasten the four M2 × 12 brass standoffs with four M2 × 5 cheese-head screws (DIN 84A / ISO 1207, head 3.8 × 1.3 mm).
 - Put one 0.3 mm nylon M2 washer (`MFW010A`) under each screw head and one between the board back and each standoff.
 
 ![Line drawing: four M2 × 5 screws with nylon washers in orange, fastening the Lepton standoffs from the display side](../website/public/images/v4/steps/shell-01.jpg)
@@ -37,7 +37,7 @@ Solder the display header onto the assembled main board, plug in the modules, cl
 - Snap the Lepton into the FLIR Breakout Board V2.0.
 - Push the right-angle 2 × 10 female header (`PPPC102LJBN-RC`) firmly onto the breakout's header, legs pointing toward the main board (same side as the jumpers).
 - Lower the breakout onto the standoffs, guiding the adapter's legs into `J2`. Press beside the header, never on the Lepton.
-- Fasten the breakout with the remaining four M2 × 5 small pan screws (`EDLU-S1-S-M2-L5`) until snug — no threadlocker needed.
+- Fasten the breakout with the remaining four M2 × 5 cheese-head screws until snug — no threadlocker needed.
 - Fit the breakout before the Teensy so you have easy access to the two right-hand screws.
 
 ![Line drawing: the Lepton on its Breakout Board V2.0 with right-angle header, standoffs and M2 screws in orange](../website/public/images/v4/steps/shell-02.jpg)
@@ -114,7 +114,7 @@ Solder the display header onto the assembled main board, plug in the modules, cl
 ## 12. Front shell
 
 - Fit the front shell over the display.
-- Tighten the four M2.5 × 12 countersunk screws (`EDLW-S1-M2.5-L12`) with the PH1 screwdriver until snug.
+- Tighten the four M2.5 × 12 countersunk screws (DIN 965 / ISO 7046) with the PH1 screwdriver until snug.
 
 ![Line drawing: the front shell and four M2.5 × 14 screws in orange](../website/public/images/v4/steps/shell-12.jpg)
 

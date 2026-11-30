@@ -50,7 +50,7 @@ Assembled PCB, printable or laser-cut enclosure, Firmware 4.0, and desktop Studi
 
 | Sensor | Range | Battery | Parts |
 | --- | --- | --- | --- |
-| FLIR Lepton 3.5, 3.1R (95° wide) or 2.5, up to 160 × 120 px | −10 to +450 °C, under 50 mK | 2.5–3.5 hours on the 1200 mAh LiPo, up to 6 with a 2000 mAh cell | About $405 / €360 all-in (excl. VAT & shipping) |
+| FLIR Lepton 3.5, 3.1R (95° wide) or 2.5, up to 160 × 120 px | −10 to +450 °C, under 50 mK | 2.5–3.5 hours on the 1200 mAh LiPo, up to 6 with a 2000 mAh cell | About $430 / €385 all-in (excl. VAT & shipping) |
 
 ## Build one
 

@@ -1,5 +1,5 @@
 /* Shops and prices for the /docs/partlist/ configurator.
-   Prices were verified on each shop's own page on 28 November 2026, logged out and without VAT:
+   Prices were verified on each shop's own page on 30 November 2026, logged out and without VAT:
    `us` is the US store's price in $, `eu` the European store's price in €.
    `euNo` means the European store doesn't sell the part to private buyers.
    Mouser's short product links break on eu.mouser.com, so Mouser links use its search, which lands on the
@@ -17,9 +17,12 @@ export interface Offer {
   dist?: Dist;
   alt?: string;
   d?: string;
-  /** Verified distributor / manufacturer part numbers for 1-click CSV export. */
+  /** Verified distributor / manufacturer part numbers for 1-click CSV or Quick Buy export. */
   mpn?: string;
   dkPn?: string;
+  tmeSku?: string;
+  /** Fixed minimum pack size whose total price is given in `us` / `eu` (e.g. 10 or 100). */
+  packQty?: number;
   minQty?: number;
   us?: number;
   eu?: number;
@@ -34,7 +37,6 @@ export interface Part {
   d: string;
   sensor?: '35' | '31';
   shell?: Shell[];
-  pack?: boolean;
   need?: number;
   needLaser?: number;
   img?: string;
@@ -59,7 +61,10 @@ const digikey = (path: string) => ({
   eu: `https://www.digikey.de/de/products/detail/${path}`,
 });
 const same = (u: string) => ({ us: u, eu: u });
-const ettinger = (slug: string, art: string) => same(`https://www.ettinger.de/p/${slug}/${art}`);
+const tme = (path: string) => ({
+  us: `https://www.tme.com/us/en-us/details/${path}`,
+  eu: `https://www.tme.eu/de/en/details/${path}`,
+});
 
 export const USD_PER_EUR = 1.08;
 
@@ -365,164 +370,243 @@ export const PARTS: Part[] = [
     ],
   },
 
-  /* Fasteners: ettinger.de (100-packs, verified SKUs) + DigiKey small-quantity nylon washers & tripod nut. */
+  /* Fasteners: TME (10-packs of Dremec brass standoffs + ~€1–2 DIN screw packs, all in stock in one cart)
+     with DigiKey / Mouser single-piece Würth standoff options and Bolt Depot US single-screw options. */
   {
     id: 'so20',
-    pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 20, female/female',
-    d: 'Brass, nickel-plated, SW 5 · Ettinger 005.02.205',
+    d: 'Brass, nickel-plated, SW 5 · Dremec 112X20 (TME) or Würth 970200154 (DigiKey / Mouser)',
     img: '/images/parts/s-so20.jpg',
     fit: true,
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 19.6,
-        u: ettinger(
-          'abstandsbolzen-messing-vernickelt-i-i-sw5x20-gewinde-m2-5x6-m2-5x6',
-          '005.02.205',
-        ),
+        s: 'TME',
+        alt: 'TME (10-pack)',
+        tmeSku: 'TFF-M2.5X20/DR112',
+        packQty: 10,
+        us: 3.9,
+        eu: 3.39,
+        u: tme('tff-m2.5x20_dr112/metal-spacers/dremec/112x20/'),
+      },
+      {
+        s: 'DigiKey',
+        alt: 'DigiKey (qty 4)',
+        d: 'Brass, nickel-plated, SW 5 · Würth Elektronik 970200154 (732-12874-ND)',
+        mpn: '970200154',
+        dkPn: '732-12874-ND',
+        us: 0.68,
+        eu: 0.6,
+        u: digikey('w%C3%BCrth-elektronik/970200154/9488578'),
+      },
+      {
+        s: 'Mouser',
+        alt: 'Mouser (qty 4)',
+        d: 'Brass, nickel-plated, SW 5 · Würth Elektronik 970200154 (710-970200154)',
+        mpn: '970200154',
+        us: 0.71,
+        eu: 0.63,
+        u: mouser('970200154'),
       },
     ],
   },
   {
     id: 'so11',
-    pack: true,
     need: 4,
     name: 'Hex standoff M2.5 × 11, male/female',
-    d: 'SW 5, 6 mm stud · Ettinger 005.12.119 (stainless) or 005.12.115 (brass)',
+    d: 'Brass, nickel-plated, SW 5, 6 mm stud · Dremec 212X11 (TME) or Würth 971110154 (Mouser / DigiKey)',
     img: '/images/parts/s-so11.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        alt: 'Stainless (in stock)',
-        eu: 56.8,
-        u: ettinger(
-          'abstandsbolzen-stahl-rostfrei-blank-i-a-sw5x11-i-m2-5x7-a-m2-5x6-m.-freistich',
-          '005.12.119',
-        ),
+        s: 'TME',
+        alt: 'TME (10-pack)',
+        tmeSku: 'TFM-M2.5X11/DR212',
+        packQty: 10,
+        us: 2.1,
+        eu: 1.83,
+        u: tme('tfm-m2.5x11_dr212/metal-spacers/dremec/212x11/'),
       },
       {
-        s: 'ettinger.de',
-        alt: 'Brass (longer lead time)',
-        d: 'Brass, SW 5, 6 mm stud · Ettinger 005.12.115',
-        eu: 20.7,
-        u: ettinger(
-          'abstandsbolzen-messing-vernickelt-i-a-sw5x11-i-m2-5x6-a-m2-5x6-m.-freistich',
-          '005.12.115',
-        ),
+        s: 'Mouser',
+        alt: 'Mouser (qty 4)',
+        d: 'Brass, nickel-plated, SW 5, 6 mm stud · Würth Elektronik 971110154 (710-971110154)',
+        mpn: '971110154',
+        us: 0.9,
+        eu: 0.8,
+        u: mouser('971110154'),
+      },
+      {
+        s: 'DigiKey',
+        alt: 'DigiKey (qty 4)',
+        d: 'Brass, nickel-plated, SW 5, 6 mm stud · Würth Elektronik 971110154 (732-12923-ND)',
+        warn: 'Check stock at DigiKey — TME and Mouser stock this size when DigiKey is backordered.',
+        mpn: '971110154',
+        dkPn: '732-12923-ND',
+        us: 0.9,
+        eu: 0.8,
+        u: digikey('w%C3%BCrth-elektronik/971110154/9488627'),
       },
     ],
   },
   {
     id: 'm2so12',
-    pack: true,
     need: 4,
     name: 'Hex standoff M2 × 12, female/female',
-    d: 'Brass, nickel-plated, SW 4 · mounts Breakout V2.0 (no threadlocker) · Ettinger 005.01.123',
+    d: 'Brass, nickel-plated, SW 4 · mounts Breakout V2.0 (no threadlocker) · Dremec 111X12 (TME) or Würth 970120244',
     img: '/images/parts/s-so11.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 18.2,
-        u: ettinger(
-          'abstandsbolzen-messing-vernickelt-i-i-sw4x12-gewinde-m2-durchgehend',
-          '005.01.123',
-        ),
+        s: 'TME',
+        alt: 'TME (10-pack)',
+        tmeSku: 'TFF-M2X12/DR111',
+        packQty: 10,
+        us: 3.9,
+        eu: 3.44,
+        u: tme('tff-m2x12_dr111/metal-spacers/dremec/111x12/'),
+      },
+      {
+        s: 'DigiKey',
+        alt: 'DigiKey (qty 4)',
+        d: 'Brass, nickel-plated, SW 4 · Würth Elektronik 970120244 (732-12852-ND)',
+        mpn: '970120244',
+        dkPn: '732-12852-ND',
+        us: 0.68,
+        eu: 0.6,
+        u: digikey('w%C3%BCrth-elektronik/970120244/9488556'),
+      },
+      {
+        s: 'Mouser',
+        alt: 'Mouser (qty 4)',
+        d: 'Brass, nickel-plated, SW 4 · Würth Elektronik 970120244 (710-970120244)',
+        mpn: '970120244',
+        us: 0.71,
+        eu: 0.63,
+        u: mouser('970120244'),
       },
     ],
   },
   {
     id: 'm2x5',
-    pack: true,
     need: 8,
     name: 'Screw M2 × 5, cheese head, slotted',
-    d: 'Stainless A2, ISO 1207 (D = 3.8 mm, K = 1.3 mm) · 4 display side + 4 Breakout side · Ettinger 001.14.112',
+    d: 'Stainless A2, DIN 84A / ISO 1207 (D = 3.8 mm, K = 1.3 mm) · 4 display side + 4 Breakout side · Bossard 1243799',
     img: '/images/parts/s-m2x18.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 1.75,
-        u: ettinger(
-          'zylinderkopfschraube-iso1207-m2x5-stahl-rostfrei-a2-blank-schlitz',
-          '001.14.112',
-        ),
+        s: 'TME',
+        tmeSku: 'B2X5/BN650',
+        packQty: 100,
+        us: 1.6,
+        eu: 1.48,
+        u: tme('b2x5_bn650/bolts/bossard/1243799/'),
       },
     ],
   },
   {
     id: 'csk6',
-    pack: true,
     need: 4,
     shell: ['print'],
     name: 'Countersunk screw M2.5 × 6',
-    d: 'Stainless A2, ISO 7046, Phillips PH1, back · Ettinger 001.12.228',
+    d: 'DIN 965 / ISO 7046, Phillips PH1, back · black zinc steel (Kraftberg M2.5X6/D965B) or A2 stainless',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 2.4,
-        u: ettinger(
-          'senkkopfschraube-iso7046-m2-5x6-stahl-rostfrei-a2-blank-phillips',
-          '001.12.228',
-        ),
+        s: 'TME',
+        alt: 'TME (100-pack)',
+        tmeSku: 'M2.5X6/D965B',
+        packQty: 100,
+        us: 1.37,
+        eu: 1.22,
+        u: tme('m2.5x6_d965b/bolts/kraftberg/'),
+      },
+      {
+        s: 'Bolt Depot',
+        alt: 'Bolt Depot (qty 4)',
+        d: 'Stainless A2, DIN 965 / ISO 7046, Phillips PH1, back · Bolt Depot #6853',
+        us: 0.07,
+        euNo: 'Ships to US, Canada and Mexico only',
+        u: same('https://boltdepot.com/Product-Details?product=6853'),
       },
     ],
   },
   {
-    id: 'csk14',
-    pack: true,
+    id: 'csk12',
     need: 4,
     shell: ['print'],
-    name: 'Countersunk screw M2.5 × 14',
-    d: 'Stainless A2, ISO 7046, Phillips PH1, front · Ettinger 082.22.212',
+    name: 'Countersunk screw M2.5 × 12',
+    d: 'DIN 965 / ISO 7046, Phillips PH1, front · black zinc steel (Kraftberg M2.5X12/D965B) or A2 stainless',
     img: '/images/parts/s-csk.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 3.15,
-        u: ettinger(
-          'senkkopfschraube-iso7046-m2-5x14-stahl-rostfrei-a2-blank-phillips',
-          '082.22.212',
-        ),
+        s: 'TME',
+        alt: 'TME (100-pack)',
+        tmeSku: 'M2.5X12/D965B',
+        packQty: 100,
+        us: 2.0,
+        eu: 1.85,
+        u: tme('m2.5x12_d965b/bolts/kraftberg/'),
+      },
+      {
+        s: 'Bolt Depot',
+        alt: 'Bolt Depot (qty 4)',
+        d: 'Stainless A2, DIN 965 / ISO 7046, Phillips PH1, front · Bolt Depot #6856',
+        us: 0.07,
+        euNo: 'Ships to US, Canada and Mexico only',
+        u: same('https://boltdepot.com/Product-Details?product=6856'),
       },
     ],
   },
   {
     id: 'pan8',
-    pack: true,
     need: 4,
     shell: ['laser'],
     name: 'Pan head screw M2.5 × 8',
-    d: 'Stainless A2, ISO 7045, Phillips PH1, back plate · Ettinger 001.17.232',
+    d: 'DIN 7985 / ISO 7045, Phillips PH1, back plate · stainless A2 (Kraftberg M2.5X8/D7985-A2)',
     img: '/images/parts/s-pan.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 2.95,
-        u: ettinger(
-          'flachkopfschraube-iso7045-m2-5x8-stahl-rf-a2-blank-phillips-linsenkopf',
-          '001.17.232',
-        ),
+        s: 'TME',
+        alt: 'TME (100-pack)',
+        tmeSku: 'M2.5X8/D7985-A2',
+        packQty: 100,
+        us: 1.4,
+        eu: 1.3,
+        u: tme('m2.5x8_d7985-a2/bolts/kraftberg/'),
+      },
+      {
+        s: 'Bolt Depot',
+        alt: 'Bolt Depot (qty 4)',
+        d: 'Stainless A2, DIN 7985 / ISO 7045, Phillips PH1, back plate · Bolt Depot #6821',
+        us: 0.05,
+        euNo: 'Ships to US, Canada and Mexico only',
+        u: same('https://boltdepot.com/Product-Details?product=6821'),
       },
     ],
   },
   {
     id: 'pan14',
-    pack: true,
     need: 4,
     shell: ['laser'],
     name: 'Pan head screw M2.5 × 14',
-    d: 'Stainless A2, ISO 7045, Phillips PH1, front plate · Ettinger 001.17.298',
+    d: 'DIN 7985 / ISO 7045, Phillips PH1, front plate · zinc steel (Kraftberg M2.5X14/D7985) or A2 stainless',
     img: '/images/parts/s-pan.jpg',
     shops: [
       {
-        s: 'ettinger.de',
-        eu: 7.2,
-        u: ettinger(
-          'flachkopfschraube-iso7045-m2-5x14-stahl-rf-a2-blank-phillips-linsenkopf',
-          '001.17.298',
-        ),
+        s: 'TME',
+        alt: 'TME (100-pack)',
+        tmeSku: 'M2.5X14/D7985',
+        packQty: 100,
+        us: 1.4,
+        eu: 1.3,
+        u: tme('m2.5x14_d7985/bolts/kraftberg/'),
+      },
+      {
+        s: 'Bolt Depot',
+        alt: 'Bolt Depot (qty 4)',
+        d: 'Stainless A2, DIN 7985 / ISO 7045, Phillips PH1, front plate · Bolt Depot #6824',
+        us: 0.08,
+        euNo: 'Ships to US, Canada and Mexico only',
+        u: same('https://boltdepot.com/Product-Details?product=6824'),
       },
     ],
   },
@@ -531,7 +615,7 @@ export const PARTS: Part[] = [
     need: 4,
     needLaser: 16,
     name: 'Washer M2.5, nylon',
-    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (DigiKey) or Ettinger 003.03.026 (pack of 100)',
+    d: 'Ø2.7/6.0 × 0.5 mm, DIN 125 · Essentra MFW020A (DigiKey, exact qty) or Bossard 3139487 (TME)',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
@@ -544,11 +628,14 @@ export const PARTS: Part[] = [
         u: digikey('essentra-components/MFW020A/4105388'),
       },
       {
-        s: 'ettinger.de',
-        alt: 'ettinger.de (pack of 100)',
-        d: 'Ø2.7/6.0 × 0.5 mm, PA6.6, pack of 100 · Ettinger 003.03.026',
-        eu: 4.2,
-        u: ettinger('unterlegscheibe-iso7089-oe2-7-6-0-x-0-5-pa6.6-natur', '003.03.026'),
+        s: 'TME',
+        alt: 'TME (200-pack)',
+        d: 'Ø2.7/6.0 × 0.5 mm, PA6.6, DIN 125A · Bossard 3139487 (B2.5/BN1074)',
+        tmeSku: 'B2.5/BN1074',
+        packQty: 200,
+        us: 7.0,
+        eu: 6.4,
+        u: tme('b2.5_bn1074/washers/bossard/3139487/'),
       },
     ],
   },
@@ -556,7 +643,7 @@ export const PARTS: Part[] = [
     id: 'm2washer',
     need: 20,
     name: 'Washer M2, nylon',
-    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · Essentra MFW010A (DigiKey) or Ettinger 003.03.010 (pack of 100; snip a 0.6 mm flat on 6 Breakout washers)',
+    d: 'Ø2.2/5.0 × 0.3 mm, DIN 125 · Essentra MFW010A (DigiKey) or Bossard 8110867 (TME; snip a 0.6 mm flat on 6 Breakout washers)',
     img: '/images/parts/s-washer.jpg',
     shops: [
       {
@@ -569,18 +656,21 @@ export const PARTS: Part[] = [
         u: digikey('essentra-components/MFW010A/4105387'),
       },
       {
-        s: 'ettinger.de',
-        alt: 'ettinger.de (pack of 100)',
-        d: 'Ø2.2/5.0 × 0.3 mm, PA6.0, pack of 100 · Ettinger 003.03.010',
-        eu: 8.4,
-        u: ettinger('unterlegscheibe-oe2-2-5-0-x-0-3-pa6.0-schwarz', '003.03.010'),
+        s: 'TME',
+        alt: 'TME (100-pack)',
+        d: 'Ø2.2/5.0 × 0.3 mm, PA6.6, DIN 125A · Bossard 8110867 (B2/BN1074; snip a 0.6 mm flat on 6 Breakout washers)',
+        tmeSku: 'B2/BN1074',
+        packQty: 100,
+        us: 2.0,
+        eu: 1.76,
+        u: tme('b2_bn1074/washers/bossard/8110867/'),
       },
     ],
   },
   {
     id: 'nut1420',
-    name: 'Hex nut 1/4"-20 UNC',
-    d: 'Stainless, 7/16" (11.1 mm) AF × 7/32" (5.56 mm) tall, ASME B18.2.2 · BFirst HNSS 025 20 (min. 10)',
+    name: 'Hex nut 1/4"-20 UNC (tripod mount)',
+    d: 'Stainless, 7/16" (11.1 mm) AF × 7/32" (5.56 mm) tall, ASME B18.2.2 · BFirst HNSS 025 20 (or grab a single nut at any local hardware / camera shop)',
     icon: 'nut',
     shops: [
       {
@@ -589,22 +679,17 @@ export const PARTS: Part[] = [
         mpn: 'HNSS 025 20',
         dkPn: 'H233-ND',
         minQty: 10,
+        packQty: 10,
         us: 1.16,
         eu: 1.03,
         u: digikey('bfirst-industrial/HNSS-025-20/2619052'),
       },
       {
         s: 'McMaster-Carr',
+        alt: 'McMaster-Carr (US)',
         us: 5.5,
         euNo: 'Ships mainly within North America',
         u: same('https://www.mcmaster.com/products/hex-nuts/thread-size~1-4-20/'),
-      },
-      {
-        s: 'Amazon.de',
-        alt: 'Amazon.de · 1/4"-20 UNC stainless (DE/EU)',
-        d: 'Stainless A2, standard ASME B18.2.2 hex nut (7/16" / 11.1 mm AF × 5.56 mm tall — not thin jam nut).',
-        eu: 5.99,
-        u: same('https://www.amazon.de/s?k=1%2F4-20+UNC+Sechskantmutter+Edelstahl+A2'),
       },
     ],
   },

@@ -18,8 +18,8 @@ interface Need {
 }
 
 const needs: Need[] = [
-  { name: 'V4 main board + FR4 + fasteners', detail: 'Assembled PCBA, FR4 battery floor/lid, and JLCMC standoffs & screws in one JLC cart', img: '/images/v4/pcb-modules.png', fit: 'contain',
-    from: [{ name: 'JLCPCB', href: 'https://jlcpcb.com/' }, { name: 'JLCMC', href: 'https://jlcmc.com/' }] },
+  { name: 'V4 main board + FR4 battery boards', detail: 'Assembled PCBA plus 0.6 mm FR4 battery floor and lid in one JLCPCB cart', img: '/images/v4/pcb-modules.png', fit: 'contain',
+    from: [{ name: 'JLCPCB', href: 'https://cart.jlcpcb.com/quote?pcbColor=Green&typeNum=4&pcbAType=1&patchLocation=B' }] },
   { name: 'Shell, printed or laser-cut', detail: 'MJF PA12 from JLC3DP, your printer, or 3 mm acrylic from Formulor / Ponoko', img: '/images/v4/view-kit.jpg',
     from: MAKERS.filter((m) => !m.own && ['jlc3dp', 'formulor', 'ponoko'].includes(m.id)).map((m) => ({ name: m.name, href: m.url })) },
   { name: 'Teensy 4.1 with headers', detail: 'With pins soldered', img: '/images/parts/s-teensy.jpg', fit: 'contain',
@@ -36,8 +36,8 @@ const needs: Need[] = [
     from: [shop('display')].filter(Boolean) as Need['from'] },
   { name: 'LiPo battery (1000–2000 mAh)', detail: 'Max 5.0 × 50.5 × 62 mm, PCM, JST-PH 2.0 mm, ≥ 50 mm lead', img: '/images/parts/s-lipo.jpg',
     from: [shop('lipo'), shop('lipo', 2), shop('lipo', 5)].filter(Boolean) as Need['from'] },
-  { name: 'Nylon washers & tripod nut', detail: 'Essentra MFW020A / MFW010A nylon washers + 1/4"-20 stainless nut', img: '/images/parts/s-washer.jpg',
-    from: [shop('washer25'), shop('nut1420')].filter(Boolean) as Need['from'] },
+  { name: 'Standoffs, screws, washers & tripod nut', detail: 'Brass standoffs + DIN screws (TME; or DigiKey / Mouser for standoffs), nylon washers & 1/4"-20 nut (DigiKey)', img: '/images/parts/s-so20.jpg', fit: 'contain',
+    from: [shop('so20'), shop('washer25'), shop('nut1420')].filter((v, i, a) => v && a.findIndex((x) => x?.name === v.name) === i) as Need['from'] },
   { name: 'microSD card & USB-C cable', detail: '16–32 GB Class 10 microSDHC (any shop); ≥ 1.5 A USB-C data cable', img: '/images/parts/s-microsd.jpg',
     from: [shop('cable')].filter(Boolean) as Need['from'] },
 ];

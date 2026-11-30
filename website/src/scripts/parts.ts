@@ -127,6 +127,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
     rows: Row[];
     extra: string;
     csv: CsvItem[];
+    tme: string[];
   }
   const specGrid = (items: { k: string; v: string; tag?: string; copy?: string }[]) =>
     `<dl class="specs-k">${items
@@ -162,13 +163,14 @@ if (form && orders && totalEl && plusEl && statusEl) {
     const order: string[] = [];
     let total = 0;
     let converted = false;
-    const add = (shop: string, entry: Row, csvItem?: CsvItem) => {
+    const add = (shop: string, entry: Row, csvItem?: CsvItem, tmeLine?: string) => {
       if (!groups[shop]) {
-        groups[shop] = { rows: [], extra: '', csv: [] };
+        groups[shop] = { rows: [], extra: '', csv: [], tme: [] };
         order.push(shop);
       }
       groups[shop].rows.push(entry);
       if (csvItem) groups[shop].csv.push(csvItem);
+      if (tmeLine) groups[shop].tme.push(tmeLine);
     };
 
     /* Board fab: Economic bottom-side assembled main board + bare 0.6 mm FR4 battery boards,
@@ -405,8 +407,8 @@ if (form && orders && totalEl && plusEl && statusEl) {
       const i = chosenShop[p.id] ?? def;
       const o = p.shops[i];
       const pr = o.pending ? null : priceOf(o);
-      const isPack = !!p.pack || o.s === 'ettinger.de';
-      const qty = need && !isPack ? need : 1;
+      const packQty = o.packQty;
+      const qty = need && !packQty ? need : 1;
       const line = pr ? pr.v * qty : null;
       const sel =
         p.shops.length > 1
@@ -438,8 +440,8 @@ if (form && orders && totalEl && plusEl && statusEl) {
         const unit = pr.v;
         priceHtml =
           money(line) +
-          (isPack
-            ? '<small>pack of 100</small>'
+          (packQty
+            ? `<small>pack of ${packQty}</small>`
             : qty > 1
               ? `<small>${qty} × ${money(unit)}</small>`
               : pr.conv
@@ -458,6 +460,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
               ref: (o.n || p.name).slice(0, 22),
             }
           : undefined;
+      const tmeLine = o.s === 'TME' && o.tmeSku ? `${o.tmeSku}\t${packQty ?? qty}` : undefined;
       add(
         groupName,
         {
@@ -466,6 +469,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
           html: `<div class="prow">${thumb(p)}<span><b>${need ? `${need}× ` : ''}${esc(o.n || p.name)}</b><span class="d">${esc(o.d || p.d)}</span>${notes}<span class="links">${link}${alt}</span></span>${sel}<span class="p">${priceHtml}</span></div>`,
         },
         csvItem,
+        tmeLine,
       );
     }
 
@@ -480,7 +484,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
         return 2;
       if (n === 'DigiKey' || n === 'Mouser') return 3;
       if (n === 'BuyDisplay') return 4;
-      if (n === 'ettinger.de') return 5;
+      if (n === 'TME') return 5;
       if (isSeparate(n)) return 7;
       return 6;
     };
@@ -495,9 +499,17 @@ if (form && orders && totalEl && plusEl && statusEl) {
       if (!inBundle && isJlc(name)) {
         badge = `<span class="badge-cart">${UI_ICON.cart}<span>Combined JLC cart</span></span>`;
       }
-      if (name === 'ettinger.de') {
-        tip =
-          '<div class="shop-tip">Ettinger sells in packs of 100 (great for multiple builds). Building one camera? You can also grab these exact DIN metric sizes in small packs from a local hardware store, eBay, or Amazon.</div>';
+      if (name === 'TME') {
+        const tmeUrl =
+          region === 'eu' ? 'https://www.tme.eu/de/en/' : 'https://www.tme.com/us/en-us/';
+        const shipNote =
+          region === 'eu'
+            ? '~€6–8 DHL in the EU, 1–2 days'
+            : '$14.90 DHL Air to the US, tariffs included';
+        if (g.tme.length > 0) {
+          action = `<button type="button" class="mini-btn" data-copy-text="${esc(g.tme.join('\n'))}">${UI_ICON.copy}<span>Copy Quick Buy</span></button>`;
+        }
+        tip = `<div class="shop-tip">One fastener order (${shipNote}). Paste the copied list into <a href="${tmeUrl}" target="_blank" rel="noopener noreferrer">TME Quick Buy</a> to add all ${g.rows.length} items at once. Already have the screws locally? Switch the 3 standoffs to DigiKey or Mouser to skip this order.</div>`;
       } else if (name === 'DigiKey' && g.csv.length > 0) {
         const lines = [
           'Quantity,Manufacturer Part Number,DigiKey Part Number,Customer Reference',
@@ -583,10 +595,11 @@ if (form && orders && totalEl && plusEl && statusEl) {
       btn.addEventListener('click', () => {
         const val = btn.dataset.copyText ?? '';
         if (!val) return;
+        const origHtml = btn.innerHTML;
         const done = () => {
           btn.innerHTML = `${UI_ICON.check}<span>Copied</span>`;
           setTimeout(() => {
-            btn.innerHTML = `${UI_ICON.copy}<span>Copy</span>`;
+            btn.innerHTML = origHtml;
           }, 1800);
         };
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(val).then(done, () => {});
