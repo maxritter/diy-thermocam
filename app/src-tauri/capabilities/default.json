@@ -18,6 +18,8 @@
         { "url": "https://www.diy-thermocam.net/*" }
       ]
     },
-    "notification:default"
+    "notification:default",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

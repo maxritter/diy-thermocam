@@ -4,9 +4,9 @@ export const SITE = {
   url: 'https://www.diy-thermocam.net',
   repoUrl: 'https://github.com/maxritter/diy-thermocam',
   releasesUrl: 'https://github.com/maxritter/diy-thermocam/releases',
-  firmwareUrl: 'https://github.com/maxritter/diy-thermocam/releases/latest',
-  /* The release workflow uploads the firmware under this fixed name. */
-  firmwareFile: 'https://github.com/maxritter/diy-thermocam/releases/latest/download/firmware.hex',
+  firmwareUrl: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.2',
+  /* V3/V4 firmware direct download fallback; refreshed dynamically from GitHub Releases. */
+  firmwareFile: 'https://github.com/maxritter/diy-thermocam/releases/download/v4.0.2/firmware.hex',
   ogImage: 'https://www.diy-thermocam.net/images/og/og-default.png',
   umamiWebsiteId: 'efb7f48a-b0e1-46ff-9e74-2a2c1a76e868',
   author: {

@@ -4,6 +4,15 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.0.0] - 2026-12-03
+
+First standalone Studio release (`studio-v1.0.0`), decoupling Studio desktop versioning from camera firmware (`v4.0.2` for V3/V4, `2.5.2` for V1/V2).
+
+### Added
+- **Built-in signed auto-updater (`app/`):** Integrated Tauri v2 updater and process plugins (`tauri-plugin-updater`, `tauri-plugin-process`) with minisign verification against `latest.json` on GitHub Releases.
+- **Settings & Update dialog:** Added **Automatic updates** toggle (silent launch check, default on), **Check for updates…** Gear Menu entry with pending-version badge, silent launch notification toast, and an Update dialog showing release notes, live download progress, and safe restart deferral while recording, time-lapsing, or flashing camera firmware.
+- **Dedicated Studio release pipeline (`.github/workflows/release-studio.yml`):** Builds signed macOS universal (`.dmg` + `.app.tar.gz`), Azure-signed & minisigned Windows NSIS `.exe`, Linux `.AppImage` + `.deb`, and generates `latest.json` automatically on `studio-v*` tags.
+
 ## [4.0.2] - 2026-11-30
 
 ### Added

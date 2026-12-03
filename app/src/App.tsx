@@ -4,6 +4,7 @@ import { ExportDialog, type ExportTab, type RecordingRef } from "@/app/ExportDia
 import { PAGES, type PageId, Shell } from "@/app/Shell";
 import type { ShortcutId } from "@/app/shortcuts";
 import { currentPlatform, Toasts, toasts } from "@/app/Toasts";
+import { UpdateDialog } from "@/app/UpdateDialog";
 import {
   type AlarmRule,
   alarmBanner,
@@ -18,7 +19,8 @@ import {
 import { cameraApi } from "@/lib/api/camera";
 import type { CaptureItem } from "@/lib/api/captures";
 import { capturesApi } from "@/lib/api/captures";
-import { backend, type SessionLogSample } from "@/lib/backend";
+import { appUpdater } from "@/lib/appUpdater";
+import { backend, isTauriRuntime, type SessionLogSample } from "@/lib/backend";
 import { handleCameraEvent } from "@/lib/cameraEvents";
 import type { ColorRange } from "@/lib/colorRange";
 import { chipState, connectedPort, createConnection, liveConnection } from "@/lib/connection";
@@ -151,6 +153,14 @@ export function App(): React.JSX.Element {
   const [panelHidden, setPanelHidden] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("image");
   const [exportOpen, setExportOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const updateState = useSyncExternalStore(
+    (cb) => appUpdater.subscribe(cb),
+    () => appUpdater.getState(),
+  );
+  const autoCheckedRef = useRef(false);
+  const announcedUpdateRef = useRef<string | null>(null);
   const [exportTab, setExportTab] = useState<ExportTab | undefined>(undefined);
   const [exportFrom, setExportFrom] = useState<"video" | "timelapse" | undefined>(undefined);
   const [lastVideo, setLastVideo] = useState<RecordingRef | null>(null);
@@ -207,8 +217,11 @@ export function App(): React.JSX.Element {
         settingsRef.current = s;
         setSettings(s);
         setPaletteId(s.last_palette);
+        setSettingsLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setSettingsLoaded(true);
+      });
     void backend
       .capturesDir()
       .then((dir) => active && setCapturesDir(dir))
@@ -554,6 +567,52 @@ export function App(): React.JSX.Element {
   // A camera left in update mode (Studio closed during an update) offers to finish.
   const firmware = useFirmwareFlow();
   const firmwareOpen = firmware.view.name !== "closed";
+  const updaterBusy = recorder.mode !== "idle" || firmwareOpen;
+  const updateAvailableVersion =
+    updateState.kind === "available" ||
+    updateState.kind === "downloading" ||
+    updateState.kind === "ready"
+      ? updateState.version
+      : null;
+
+  // Silent background check once on startup when Automatic updates is enabled.
+  useEffect(() => {
+    if (!settingsLoaded || autoCheckedRef.current || !settings.auto_update || !isTauriRuntime()) {
+      return;
+    }
+    autoCheckedRef.current = true;
+    const timer = window.setTimeout(() => {
+      void appUpdater.check({ silent: true });
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [settingsLoaded, settings.auto_update]);
+
+  // Show one non-intrusive toast when an update is found, deferred while recording or flashing.
+  useEffect(() => {
+    if (updateState.kind !== "available") return;
+    if (updaterBusy || updateOpen || announcedUpdateRef.current === updateState.version) return;
+    announcedUpdateRef.current = updateState.version;
+    toasts.show({
+      tone: "info",
+      icon: "download",
+      key: "studio-update",
+      text: `Studio ${updateState.version} is available`,
+      actions: [
+        {
+          label: "View update",
+          onClick: () => setUpdateOpen(true),
+        },
+      ],
+    });
+  }, [updateState, updaterBusy, updateOpen]);
+
+  const openUpdateCheck = useCallback(() => {
+    setUpdateOpen(true);
+    const cur = appUpdater.getState();
+    if (cur.kind !== "available" && cur.kind !== "downloading" && cur.kind !== "ready") {
+      void appUpdater.check({ silent: false });
+    }
+  }, []);
   useEffect(() => {
     if (!machine.updateMode || firmwareOpen) {
       toasts.dismissKey("update-mode");
@@ -867,6 +926,8 @@ export function App(): React.JSX.Element {
         onShortcut={onShortcut}
         firmware={hello && port && !isDemoPort(port) ? hello.fw_build_str : null}
         liveBadge={liveBadge}
+        updateAvailableVersion={updateAvailableVersion}
+        onCheckUpdates={openUpdateCheck}
       >
         {page === "live" ? (
           <LivePage
@@ -996,6 +1057,16 @@ export function App(): React.JSX.Element {
         initialVideoFrom={exportFrom}
         onCopyImage={() => void actions.copyImage("latest")}
         platform={platform}
+      />
+      <UpdateDialog
+        open={updateOpen}
+        onOpenChange={setUpdateOpen}
+        state={updateState}
+        busy={updaterBusy}
+        onCheckAgain={() => void appUpdater.check({ silent: false })}
+        onDownload={() => void appUpdater.downloadAndInstall()}
+        onRestart={() => void appUpdater.restart({ busy: updaterBusy })}
+        onOpenReleases={(url) => void cameraApi.openUrl(url)}
       />
       <CameraSync
         connectionId={port}

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DIY-Thermocam Studio",
   "mainBinaryName": "diy-thermocam",
-  "version": "4.0.2",
+  "version": "1.0.0",
   "identifier": "net.diy-thermocam.studio",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -33,6 +33,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "icon": [
       "icons/32x32.png",
@@ -42,5 +43,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMxMkZDM0M1QjdGQUVGMjYKUldRbTcvcTN4Y012TWJlSkhzR2c0MDZtcmFMU0V2V3FnQmNpemh6U09PbDhNYWFKYjJqeEZqKzYK",
+      "endpoints": [
+        "https://github.com/maxritter/diy-thermocam/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

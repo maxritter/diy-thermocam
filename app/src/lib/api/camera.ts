@@ -387,6 +387,6 @@ export const cameraApi = {
 export const LINKS = {
   manual: "https://www.diy-thermocam.net/docs/manual/",
   firmware: "https://github.com/maxritter/diy-thermocam/releases",
-  latestFirmware: "https://github.com/maxritter/diy-thermocam/releases/latest",
+  latestFirmware: "https://github.com/maxritter/diy-thermocam/releases",
   issues: "https://github.com/maxritter/diy-thermocam/issues",
 } as const;

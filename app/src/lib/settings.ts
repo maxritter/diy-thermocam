@@ -19,6 +19,8 @@ export interface StudioSettings {
   last_range: ColorRangeSetting;
   /** The firmware file chosen last, so Finish update can use it again. */
   last_firmware_path: string | null;
+  /** Check GitHub Releases silently on launch for newer signed Studio builds. */
+  auto_update: boolean;
 }
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -62,6 +64,7 @@ export function defaultSettings(locale: string = systemLocale()): StudioSettings
     last_palette: "inferno",
     last_range: { mode: "auto", min_c: null, max_c: null },
     last_firmware_path: null,
+    auto_update: true,
   };
 }
 
@@ -122,6 +125,7 @@ export function parseSettings(value: unknown, locale?: string): StudioSettings {
       typeof v.last_firmware_path === "string" && v.last_firmware_path.length > 0
         ? v.last_firmware_path
         : null,
+    auto_update: bool(v.auto_update, d.auto_update),
   };
 }
 

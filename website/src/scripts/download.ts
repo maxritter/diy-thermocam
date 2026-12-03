@@ -33,11 +33,11 @@ export function paintDownload() {
 }
 
 interface ReleaseSummary {
-  latest: { version: string; tag: string; url: string };
+  latest: { version: string; tag: string; url: string; fileUrl: string };
   legacy: { version: string; tag: string; url: string };
 }
 
-const RELEASE_CACHE_KEY = 'diy-thermocam-releases-v1';
+const RELEASE_CACHE_KEY = 'diy-thermocam-releases-v2';
 const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function parseReleases(
@@ -63,11 +63,18 @@ function parseReleases(
   if (!latest && !legacy) return null;
   return {
     latest: latest
-      ? { version: latest.v.join('.'), tag: latest.tag, url: latest.url }
+      ? {
+          version: latest.v.join('.'),
+          tag: latest.tag,
+          url: latest.url,
+          fileUrl: `https://github.com/maxritter/diy-thermocam/releases/download/${latest.tag}/firmware.hex`,
+        }
       : {
           version: '4.0.2',
           tag: 'v4.0.2',
           url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.2',
+          fileUrl:
+            'https://github.com/maxritter/diy-thermocam/releases/download/v4.0.2/firmware.hex',
         },
     legacy: legacy
       ? { version: legacy.v.join('.'), tag: legacy.tag, url: legacy.url }
@@ -83,6 +90,12 @@ function applyReleases(rel: ReleaseSummary) {
   for (const el of document.querySelectorAll<HTMLElement>('[data-fw-latest-ver]')) {
     el.textContent = rel.latest.version;
   }
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-fw-latest-link]')) {
+    a.href = rel.latest.url;
+  }
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-fw-latest-file]')) {
+    a.href = rel.latest.fileUrl;
+  }
   for (const el of document.querySelectorAll<HTMLElement>('[data-fw-legacy-ver]')) {
     el.textContent = rel.legacy.version;
   }
@@ -93,7 +106,12 @@ function applyReleases(rel: ReleaseSummary) {
 
 /** Keep V3/V4 and V1/V2 firmware tags fresh from GitHub Releases even between static deploys. */
 export function refreshReleases() {
-  if (!document.querySelector('[data-fw-legacy-ver], [data-fw-latest-ver]')) return;
+  if (
+    !document.querySelector(
+      '[data-fw-legacy-ver], [data-fw-latest-ver], [data-fw-latest-link], [data-fw-latest-file]',
+    )
+  )
+    return;
   try {
     const raw = sessionStorage.getItem(RELEASE_CACHE_KEY);
     if (raw) {

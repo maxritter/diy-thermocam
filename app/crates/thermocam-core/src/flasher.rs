@@ -283,22 +283,20 @@ pub fn parse_teensy41_hex(
 ) -> Result<FirmwareImage, FlashError> {
     let reader = ihex::Reader::new(hex_text);
     let mut upper_addr: u32 = 0;
-    for record in reader {
-        if let Ok(rec) = record {
-            match rec {
-                ihex::Record::ExtendedLinearAddress(hi) => upper_addr = u32::from(hi) << 16,
-                ihex::Record::ExtendedSegmentAddress(seg) => upper_addr = u32::from(seg) << 4,
-                ihex::Record::Data { offset, value } if !value.is_empty() => {
-                    let abs = upper_addr.saturating_add(u32::from(offset));
-                    if abs < TEENSY41_FLASH_BASE
-                        || (abs - TEENSY41_FLASH_BASE) as usize >= TEENSY41_MAX_FLASH
-                    {
-                        return Err(FlashError::AddressOutOfBounds(abs));
-                    }
+    for rec in reader.flatten() {
+        match rec {
+            ihex::Record::ExtendedLinearAddress(hi) => upper_addr = u32::from(hi) << 16,
+            ihex::Record::ExtendedSegmentAddress(seg) => upper_addr = u32::from(seg) << 4,
+            ihex::Record::Data { offset, value } if !value.is_empty() => {
+                let abs = upper_addr.saturating_add(u32::from(offset));
+                if abs < TEENSY41_FLASH_BASE
+                    || (abs - TEENSY41_FLASH_BASE) as usize >= TEENSY41_MAX_FLASH
+                {
+                    return Err(FlashError::AddressOutOfBounds(abs));
                 }
-                ihex::Record::EndOfFile => break,
-                _ => {}
             }
+            ihex::Record::EndOfFile => break,
+            _ => {}
         }
     }
     let img = parse_teensy_hex(hex_text, expected_sha256)?;

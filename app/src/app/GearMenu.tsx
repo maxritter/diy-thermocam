@@ -1,12 +1,14 @@
 import { Popover } from "@base-ui/react/popover";
 import {
   Binary,
+  Download,
   FileImage,
   FolderOpen,
   Info,
   Keyboard,
   Monitor,
   Moon,
+  RefreshCw,
   Settings,
   Sun,
   SunMoon,
@@ -26,6 +28,9 @@ export interface GearMenuProps {
   onChangeCapturesFolder: () => void;
   onOpenShortcuts: () => void;
   onOpenAbout: () => void;
+  onCheckUpdates: () => void;
+  /** Newer signed Studio version waiting to install, if any. */
+  updateAvailableVersion?: string | null;
 }
 
 const UNITS: { id: TempUnit; label: string }[] = [
@@ -49,11 +54,20 @@ export function GearMenu({
   onChangeCapturesFolder,
   onOpenShortcuts,
   onOpenAbout,
+  onCheckUpdates,
+  updateAvailableVersion = null,
 }: GearMenuProps): React.JSX.Element {
   return (
     <Popover.Root>
       <Popover.Trigger className="st-icon-btn" aria-label="Settings">
         <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
+        {updateAvailableVersion ? (
+          <span
+            className="st-badge-dot"
+            title={`Studio ${updateAvailableVersion} is available`}
+            aria-hidden="true"
+          />
+        ) : null}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
@@ -132,11 +146,30 @@ export function GearMenu({
                   </button>
                 }
               />
+              <SettingRow
+                icon={Download}
+                title="Automatic updates"
+                desc="Check for Studio updates on launch"
+                control={
+                  <Switch
+                    label="Automatic updates"
+                    checked={settings.auto_update}
+                    onChange={(v) => onChange({ auto_update: v })}
+                  />
+                }
+              />
             </div>
             <hr />
             <Popover.Close className="item" onClick={onOpenShortcuts}>
               <Keyboard {...MENU_ICON} className="item-ic" />
               Keyboard shortcuts<span className="end st-kbd">?</span>
+            </Popover.Close>
+            <Popover.Close className="item" onClick={onCheckUpdates}>
+              <RefreshCw {...MENU_ICON} className="item-ic" />
+              Check for updates…
+              {updateAvailableVersion ? (
+                <span className="end st-ver-badge">{updateAvailableVersion}</span>
+              ) : null}
             </Popover.Close>
             <Popover.Close className="item" onClick={onOpenAbout}>
               <Info {...MENU_ICON} className="item-ic" />

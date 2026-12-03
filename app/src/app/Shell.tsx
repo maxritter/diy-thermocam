@@ -40,6 +40,9 @@ export interface ShellProps {
   firmware: string | null;
   /** The Live tab's mark: a recording, a time-lapse, or an alarm past its limit. */
   liveBadge?: "rec" | "timelapse" | "alarm" | null;
+  /** Newer signed Studio version waiting to install, if any. */
+  updateAvailableVersion?: string | null;
+  onCheckUpdates: () => void;
   children: ReactNode;
 }
 
@@ -128,6 +131,8 @@ export function Shell({
   onShortcut,
   firmware,
   liveBadge = null,
+  updateAvailableVersion = null,
+  onCheckUpdates,
   children,
 }: ShellProps): React.JSX.Element {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -203,6 +208,8 @@ export function Shell({
             onChangeCapturesFolder={onChangeCapturesFolder}
             onOpenShortcuts={() => setSheetOpen(true)}
             onOpenAbout={() => setAboutOpen(true)}
+            onCheckUpdates={onCheckUpdates}
+            updateAvailableVersion={updateAvailableVersion}
           />
         </div>
       </header>

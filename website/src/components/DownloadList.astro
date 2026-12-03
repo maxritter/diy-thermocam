@@ -1,6 +1,6 @@
 ---
 import { getFirmwareReleases } from '../lib/releases';
-import { DOWNLOADS, SITE } from '../lib/site';
+import { DOWNLOADS } from '../lib/site';
 import Icon from './Icon.astro';
 
 const rel = await getFirmwareReleases();
@@ -14,7 +14,7 @@ const rel = await getFirmwareReleases();
       <span class="go"><Icon name="download" />Download</span>
     </a>
   ))}
-  <a class="dl-row fw" href={SITE.firmwareFile}>
+  <a class="dl-row fw" data-fw-latest-file href={rel.latest.fileUrl}>
     <Icon name="chip" class="os-ic" />
     <span><b>Firmware <span data-fw-latest-ver>{rel.latest.version}</span></b><small>V3 and V4 (Teensy 4.1) · firmware.hex, install from Studio</small></span>
     <span class="go"><Icon name="download" />Download</span>

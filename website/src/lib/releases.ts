@@ -1,12 +1,17 @@
 import { SITE } from './site';
 
 export interface FirmwareReleases {
-  latest: { version: string; tag: string; url: string };
+  latest: { version: string; tag: string; url: string; fileUrl: string };
   legacy: { version: string; tag: string; url: string };
 }
 
 export const FALLBACK_RELEASES: FirmwareReleases = {
-  latest: { version: '4.0.2', tag: 'v4.0.2', url: `${SITE.releasesUrl}/tag/v4.0.2` },
+  latest: {
+    version: '4.0.2',
+    tag: 'v4.0.2',
+    url: `${SITE.releasesUrl}/tag/v4.0.2`,
+    fileUrl: `${SITE.releasesUrl}/download/v4.0.2/firmware.hex`,
+  },
   legacy: { version: '2.5.2', tag: '2.5.2', url: `${SITE.releasesUrl}/tag/2.5.2` },
 };
 
@@ -40,7 +45,12 @@ export function pickReleases(list: GhRelease[]): FirmwareReleases {
   }
   return {
     latest: latest
-      ? { version: latest.v.join('.'), tag: latest.tag, url: latest.url }
+      ? {
+          version: latest.v.join('.'),
+          tag: latest.tag,
+          url: latest.url,
+          fileUrl: `${SITE.releasesUrl}/download/${latest.tag}/firmware.hex`,
+        }
       : FALLBACK_RELEASES.latest,
     legacy: legacy
       ? { version: legacy.v.join('.'), tag: legacy.tag, url: legacy.url }
