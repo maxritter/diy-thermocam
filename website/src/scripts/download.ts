@@ -33,11 +33,12 @@ export function paintDownload() {
 }
 
 interface ReleaseSummary {
+  studio: { version: string; tag: string; url: string };
   latest: { version: string; tag: string; url: string; fileUrl: string };
   legacy: { version: string; tag: string; url: string };
 }
 
-const RELEASE_CACHE_KEY = 'diy-thermocam-releases-v2';
+const RELEASE_CACHE_KEY = 'diy-thermocam-releases-v3';
 const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function parseReleases(
@@ -47,21 +48,38 @@ function parseReleases(
     const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(t.trim());
     return m ? ([Number(m[1]), Number(m[2]), Number(m[3])] as const) : null;
   };
+  const parseStudio = (t: string) => {
+    const m = /^studio-v(\d+)\.(\d+)\.(\d+)$/.exec(t.trim());
+    return m ? ([Number(m[1]), Number(m[2]), Number(m[3])] as const) : null;
+  };
   const cmp = (a: readonly [number, number, number], b: readonly [number, number, number]) =>
     a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  let studio: { v: readonly [number, number, number]; tag: string; url: string } | null = null;
   let latest: { v: readonly [number, number, number]; tag: string; url: string } | null = null;
   let legacy: { v: readonly [number, number, number]; tag: string; url: string } | null = null;
   for (const r of list) {
     if (r.draft || r.prerelease || !r.tag_name) continue;
-    const v = parse(r.tag_name);
-    if (!v) continue;
     const url =
       r.html_url || `https://github.com/maxritter/diy-thermocam/releases/tag/${r.tag_name}`;
+    const sv = parseStudio(r.tag_name);
+    if (sv && (!studio || cmp(sv, studio.v) > 0)) {
+      studio = { v: sv, tag: r.tag_name, url };
+      continue;
+    }
+    const v = parse(r.tag_name);
+    if (!v) continue;
     if (v[0] >= 4 && (!latest || cmp(v, latest.v) > 0)) latest = { v, tag: r.tag_name, url };
     if (v[0] === 2 && (!legacy || cmp(v, legacy.v) > 0)) legacy = { v, tag: r.tag_name, url };
   }
-  if (!latest && !legacy) return null;
+  if (!studio && !latest && !legacy) return null;
   return {
+    studio: studio
+      ? { version: studio.v.join('.'), tag: studio.tag, url: studio.url }
+      : {
+          version: '1.0.0',
+          tag: 'studio-v1.0.0',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/studio-v1.0.0',
+        },
     latest: latest
       ? {
           version: latest.v.join('.'),
@@ -87,6 +105,9 @@ function parseReleases(
 }
 
 function applyReleases(rel: ReleaseSummary) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-studio-ver]')) {
+    el.textContent = rel.studio.version;
+  }
   for (const el of document.querySelectorAll<HTMLElement>('[data-fw-latest-ver]')) {
     el.textContent = rel.latest.version;
   }
@@ -104,11 +125,11 @@ function applyReleases(rel: ReleaseSummary) {
   }
 }
 
-/** Keep V3/V4 and V1/V2 firmware tags fresh from GitHub Releases even between static deploys. */
+/** Keep Studio and firmware release tags fresh from GitHub Releases even between static deploys. */
 export function refreshReleases() {
   if (
     !document.querySelector(
-      '[data-fw-legacy-ver], [data-fw-latest-ver], [data-fw-latest-link], [data-fw-latest-file]',
+      '[data-studio-ver], [data-fw-legacy-ver], [data-fw-latest-ver], [data-fw-latest-link], [data-fw-latest-file]',
     )
   )
     return;

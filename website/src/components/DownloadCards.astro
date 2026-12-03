@@ -14,12 +14,12 @@ const rel = await getFirmwareReleases();
       <img src="/images/studio/web/studio-live.webp" alt="Studio showing the camera's live image with the hottest spot marked and the palette panel" width="1600" height="1305" loading="lazy" decoding="async" />
     </figure>
     <div class="body">
-      <h3>Studio</h3>
-      <p>The camera's live image on your computer.</p>
+      <h3>Studio <span data-studio-ver>{rel.studio.version}</span></h3>
+      <p>The camera's live image on your computer, with automatic signed updates built in.</p>
       <ul class="points">
         <li><span>Measure with boxes, spots and lines</span></li>
         <li><span>Record and export MP4, GIF or TIFF</span></li>
-        <li><span>Update the camera's firmware</span></li>
+        <li><span>Update V1, V2, V3 and V4 camera firmware over USB</span></li>
       </ul>
       <div class="rows">
         {DOWNLOADS.map((d) => (

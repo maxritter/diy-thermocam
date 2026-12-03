@@ -12,7 +12,7 @@ Download the installer from [GitHub Releases](https://github.com/maxritter/diy-t
 | --- | --- | --- |
 | macOS 12+ | Apple Silicon (`arm64`) and Intel (`x64`) | None |
 | Windows 10 / 11 | `x64` | None |
-| Linux | `x86_64` and `ARM64` | Set up [USB permissions](/docs/manual/#linux-usb-permissions) once |
+| Linux | `x86_64` | Set up [USB permissions](/docs/manual/#linux-usb-permissions) once |
 
 ## How Studio works
 
@@ -104,3 +104,10 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - It is off by default; off restores factory values. Connecting never changes the camera.
 - **Update firmware…** installs a `.hex` file; see [Firmware](/docs/firmware/#with-studio-recommended).
 - **Diagnostics** shows frame timing, link health and memory, with **Copy for a bug report**.
+
+### Updating Studio
+
+- Studio checks for signed updates automatically when it starts. Turn this off anytime under the gear menu › **Automatic updates**.
+- Check manually with the gear menu › **Check for updates…**.
+- Updates download in the background and verify their signature before installing. If you are recording or updating camera firmware, Studio waits until you finish before restarting.
+- Studio (`1.0.x`) and camera firmware (`4.0.x` for V3/V4, `2.5.x` for V1/V2) release on separate schedules so each can update independently.

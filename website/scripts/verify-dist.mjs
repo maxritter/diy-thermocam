@@ -80,10 +80,16 @@ for (const forbidden of ['C585422', 'zollshop.de', 'Lepton carrier']) {
   }
 }
 
-// Verify software download page has current V1/V2 firmware (2.5.0+) and not stale 2.4.9
+// Verify software download page has current Studio (1.x+), V3/V4 (4.x+), and V1/V2 (2.5.x+) links
 const softwareHtml = readFileSync(join(DIST, 'software/index.html'), 'utf8');
-if (!softwareHtml.includes('2.5.0') || softwareHtml.includes('2.4.9')) {
-  errors.push('Expected software page to reference Firmware 2.5.0 (not 2.4.9)');
+if (!/2\.5\.\d+/.test(softwareHtml) || softwareHtml.includes('2.4.9')) {
+  errors.push('Expected software page to reference Firmware 2.5.x (not 2.4.9)');
+}
+if (!softwareHtml.includes('data-studio-ver') || !/releases\/download\/v4\.\d+\.\d+\/firmware\.hex/.test(softwareHtml)) {
+  errors.push('Expected software page to reference Studio version and decoupled v4.x firmware.hex download URL');
+}
+if (softwareHtml.includes('/releases/latest/download/firmware.hex')) {
+  errors.push('Software page still points firmware.hex to /releases/latest/download/ (reserved for Studio)');
 }
 
 // Verify Umami, JSON-LD, OG tags, and absence of legacy Stackbit strings

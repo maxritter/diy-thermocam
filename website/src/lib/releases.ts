@@ -1,11 +1,17 @@
 import { SITE } from './site';
 
 export interface FirmwareReleases {
+  studio: { version: string; tag: string; url: string };
   latest: { version: string; tag: string; url: string; fileUrl: string };
   legacy: { version: string; tag: string; url: string };
 }
 
 export const FALLBACK_RELEASES: FirmwareReleases = {
+  studio: {
+    version: '1.0.0',
+    tag: 'studio-v1.0.0',
+    url: `${SITE.releasesUrl}/tag/studio-v1.0.0`,
+  },
   latest: {
     version: '4.0.2',
     tag: 'v4.0.2',
@@ -28,22 +34,37 @@ function parseSemver(tag: string): [number, number, number] | null {
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
+function parseStudioSemver(tag: string): [number, number, number] | null {
+  const m = /^studio-v(\d+)\.(\d+)\.(\d+)$/.exec(tag.trim());
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
 function cmpSemver(a: [number, number, number], b: [number, number, number]): number {
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
 export function pickReleases(list: GhRelease[]): FirmwareReleases {
+  let studio: { v: [number, number, number]; tag: string; url: string } | null = null;
   let latest: { v: [number, number, number]; tag: string; url: string } | null = null;
   let legacy: { v: [number, number, number]; tag: string; url: string } | null = null;
   for (const r of list) {
     if (r.draft || r.prerelease || !r.tag_name) continue;
+    const url = r.html_url || `${SITE.releasesUrl}/tag/${r.tag_name}`;
+    const sv = parseStudioSemver(r.tag_name);
+    if (sv && (!studio || cmpSemver(sv, studio.v) > 0)) {
+      studio = { v: sv, tag: r.tag_name, url };
+      continue;
+    }
     const v = parseSemver(r.tag_name);
     if (!v) continue;
-    const url = r.html_url || `${SITE.releasesUrl}/tag/${r.tag_name}`;
     if (v[0] >= 4 && (!latest || cmpSemver(v, latest.v) > 0)) latest = { v, tag: r.tag_name, url };
     if (v[0] === 2 && (!legacy || cmpSemver(v, legacy.v) > 0)) legacy = { v, tag: r.tag_name, url };
   }
   return {
+    studio: studio
+      ? { version: studio.v.join('.'), tag: studio.tag, url: studio.url }
+      : FALLBACK_RELEASES.studio,
     latest: latest
       ? {
           version: latest.v.join('.'),

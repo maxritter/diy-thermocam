@@ -1,6 +1,6 @@
 # Firmware and flashing
 
-Firmware 4.0.0 is open-source C++17 (GPL v3.0) for DIY-Thermocam V3 and V4 (Teensy 4.1). The source is in [`firmware/`](https://github.com/maxritter/diy-thermocam/tree/master/firmware).
+Firmware [4.0.2](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.2) is open-source C++17 (GPL v3.0) for DIY-Thermocam V3 and V4 (Teensy 4.1). The source is in [`firmware/`](https://github.com/maxritter/diy-thermocam/tree/master/firmware).
 
 > **V1 or V2 camera (Teensy 3.2 / 3.6)?** Use [firmware 2.5.2](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2) (source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Studio flashes `Firmware_V1.hex`, `Firmware_V2.hex`, and V3/V4 `firmware.hex` with automatic board verification. `.DAT` files work across all hardware versions.
 
@@ -40,7 +40,7 @@ Studio also needs your user in the `dialout` group; see [Linux USB permissions](
 - Camera on older `2.4.x` or `3.0.x` firmware? First turn on **Older firmware (2.4.x / 3.0.x)** under **Advanced**.
 - Studio detects the target board (V1, V2, or V3/V4) automatically and refuses a damaged or wrong-board file before touching the camera.
 - To require a matching checksum, paste the release's SHA-256 under **Advanced**.
-- No update mode after 10 seconds? Press the Teensy's **Program** button, or click **Try again**.
+- No update mode after 10 seconds? Tap **Settings › Hardware › FW Upd.** on the camera, press the Teensy's **Program** button, or click **Try again**.
 - It also works with no camera connected, such as a blank Teensy 4.1.
 - Then click **Install** and press **Program** when Studio waits for update mode.
 
@@ -100,7 +100,7 @@ arduino-cli upload -p <port>
 | Suite | Command | Checks |
 | --- | --- | --- |
 | Host C++17 core | `make -C firmware/tests_host test` | Protocol v2 framing, CRC-8/CRC-32, temperature math, `.DAT` codecs; no hardware |
-| UI simulator | `make -C firmware/sim test` | 18 checks on the real GUI code: touch, XPT2046 `PENIRQ` glitches, menus, video recording, redraw flicker |
+| UI simulator | `make -C firmware/sim test` | 22 checks on the real GUI code: touch, XPT2046 `PENIRQ` glitches, menus, emissivity, video recording, redraw flicker |
 | Live hardware | `firmware/test/` | 45 [pytest](https://github.com/pytest-dev/pytest) checks on a USB-connected camera: Protocol v2, legacy v1, frame rates, FFC, settings, SD captures |
 
 </details>

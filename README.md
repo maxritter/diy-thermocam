@@ -5,9 +5,9 @@
 <h1>DIY-Thermocam<br><sub>Build your own thermal camera</sub></h1>
 
 **Open-source radiometric thermal camera powered by a FLIR Lepton and Teensy 4.1.**<br>
-Assembled PCB, printable or laser-cut enclosure, Firmware 4.0, and desktop Studio app — every file is public.
+Assembled PCB, printable or laser-cut enclosure, Firmware 4.0, and Studio 1.0 — every file is public.
 
-<a href="https://github.com/maxritter/diy-thermocam/releases"><img src="https://img.shields.io/github/v/release/maxritter/diy-thermocam?sort=semver&amp;style=for-the-badge&amp;label=latest&amp;color=e8661a&amp;labelColor=30363d" alt="Latest release"></a>
+<a href="https://github.com/maxritter/diy-thermocam/releases/latest"><img src="https://img.shields.io/github/v/release/maxritter/diy-thermocam?style=for-the-badge&amp;label=Studio&amp;color=e8661a&amp;labelColor=30363d" alt="Latest Studio release"></a>
 <a href="https://github.com/maxritter/diy-thermocam/releases"><img src="https://img.shields.io/github/downloads/maxritter/diy-thermocam/total?style=for-the-badge&amp;color=e8661a&amp;labelColor=30363d" alt="Downloads"></a>
 <a href="https://github.com/maxritter/diy-thermocam"><img src="https://img.shields.io/github/stars/maxritter/diy-thermocam?style=for-the-badge&amp;color=e8661a&amp;labelColor=30363d" alt="Stars"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-non--commercial-e8661a?style=for-the-badge&amp;labelColor=30363d" alt="License: non-commercial"></a>
@@ -57,11 +57,11 @@ Assembled PCB, printable or laser-cut enclosure, Firmware 4.0, and desktop Studi
 | 1. Order the parts | 2. Put it together | 3. Install Studio |
 | :---: | :---: | :---: |
 | <img src="website/public/images/v4/kit.jpg" alt="All V4 parts laid out: the main board, the Lepton Breakout Board V2.0, the Teensy, the display, the battery, the printed shell and its screws" width="260"> | <img src="website/public/images/v4/steps/shell-11.jpg" alt="Build step 11: the display goes onto the board" width="260"> | <img src="website/public/images/studio/studio-live.png" alt="Studio's live view of the camera" width="260"> |
-| The [parts list](https://www.diy-thermocam.net/docs/partlist/) builds one checklist per shop, with a combined JLC cart and a 1-click DigiKey CSV. | Solder one display header, plug in the modules, and close the case: the [build guide](docs/building-instructions.md). | Studio also installs the firmware over USB-C: **Camera › Update firmware…** |
+| The [parts list](https://www.diy-thermocam.net/docs/partlist/) builds one checklist per shop, with a combined JLC cart and a 1-click DigiKey CSV. | Solder one display header, plug in the modules, and close the case: the [build guide](docs/building-instructions.md). | Studio updates itself automatically and installs camera firmware over USB-C: **Camera › Update firmware…** |
 
 Use your own 3D printer or laser cutter, or order the enclosure from the included files. Note that the laser-cut acrylic case still needs 7 small 3D-printed internal parts.
 
-**Already have a V3?** V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install [Firmware 4.0](docs/firmware.md) on your V3 to use Studio. V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.2](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2) and can also be flashed directly from Studio. On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
+**Already have a V3?** V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install [Firmware 4.0.2](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.2) on your V3 to use Studio. V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.2](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2) and can also be flashed directly from Studio. On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
 
 ## Reference
 
