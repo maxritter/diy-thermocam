@@ -8,6 +8,8 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import { ReleaseNotes } from "@/app/ReleaseNotes";
+import { cameraApi } from "@/lib/api/camera";
 import { type CameraFirmwareState, cameraModelLabel } from "@/lib/cameraFirmwareUpdater";
 
 export interface OnlineFirmwareDialogProps {
@@ -100,9 +102,11 @@ export function OnlineFirmwareDialog({
                 </div>
 
                 {state.info.notes ? (
-                  <section className="st-upd-notes" aria-label="Firmware release notes">
-                    {state.info.notes}
-                  </section>
+                  <ReleaseNotes
+                    markdown={state.info.notes}
+                    label="Firmware release notes"
+                    onOpenLink={(url) => void cameraApi.openUrl(url)}
+                  />
                 ) : (
                   <p className="st-upd-copy">
                     Firmware {state.info.latest_version} is available for your {model}.

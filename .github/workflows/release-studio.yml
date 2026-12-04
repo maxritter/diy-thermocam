@@ -427,7 +427,24 @@ jobs:
               assert s, f"empty signature file: {name}"
               return s
 
-          notes = pathlib.Path(f".github/release-notes/{tag}.md").read_text(encoding="utf-8").strip()
+          def clean_notes(raw: str) -> str:
+              kept = []
+              skip = False
+              for line in raw.splitlines():
+                  s = line.strip()
+                  if s.startswith("## "):
+                      title = s[3:].strip().lower()
+                      skip = title in ("downloads", "checksums")
+                      if skip:
+                          continue
+                  if skip or (s.startswith("|") and s.endswith("|")):
+                      continue
+                  if s.lower().startswith(("already running **studio", "the full list is in the [changelog]")):
+                      continue
+                  kept.append(line)
+              return "\n".join(kept).strip()
+
+          notes = clean_notes(pathlib.Path(f".github/release-notes/{tag}.md").read_text(encoding="utf-8"))
           platforms = {
               "windows-x86_64": {
                   "signature": read_sig("DIY-Thermocam-Studio-Windows.exe.sig"),

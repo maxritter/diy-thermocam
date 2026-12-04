@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { type AppUpdaterState, formatBytesMb, STUDIO_RELEASES_URL } from "@/lib/appUpdater";
+import { ReleaseNotes } from "./ReleaseNotes";
 
 export interface UpdateDialogProps {
   open: boolean;
@@ -100,9 +101,11 @@ export function UpdateDialog({
                   </span>
                 </div>
                 {state.body ? (
-                  <section className="st-upd-notes" aria-label="Release notes">
-                    {state.body}
-                  </section>
+                  <ReleaseNotes
+                    markdown={state.body}
+                    label="Release notes"
+                    onOpenLink={onOpenReleases}
+                  />
                 ) : (
                   <p className="st-upd-copy">
                     DIY-Thermocam Studio {state.version} is ready to download and install.

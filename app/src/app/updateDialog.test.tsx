@@ -8,6 +8,7 @@ import {
   type UpdateDownloadEvent,
 } from "@/lib/appUpdater";
 import { renderApp } from "@/test/render";
+import { cleanReleaseNotes, ReleaseNotes } from "./ReleaseNotes";
 import { UpdateDialog } from "./UpdateDialog";
 
 function makeDriver(overrides: Partial<AppUpdaterDriver> = {}): AppUpdaterDriver {
@@ -224,5 +225,38 @@ describe("UpdateDialog & GearMenu integration", () => {
     await user.click(within(menu).getByRole("button", { name: "Check for updates…" }));
     const updDialog = await findByRole("dialog", { name: "Updates" });
     expect(within(updDialog).getByText(/desktop app/i)).toBeTruthy();
+  });
+
+  test("ReleaseNotes strips Downloads tables/boilerplate and renders headings, lists, bold & code", async () => {
+    const raw = `DIY-Thermocam Studio 1.1.0 adds automatic camera firmware updates.
+
+## Downloads
+
+| | File |
+| --- | --- |
+| **Studio for macOS** | \`DIY-Thermocam-Studio-macOS.dmg\` |
+
+Already running **Studio 1.0.0**? Use Check for updates.
+
+## What's new
+
+- **Automatic firmware updates:** Downloads \`firmware.hex\` and verifies SHA-256.
+- **Custom builds:** Still available under **Camera › Custom .hex…**.
+
+The full list is in the [changelog](https://github.com/maxritter/diy-thermocam/blob/master/CHANGELOG.md).`;
+
+    const cleaned = cleanReleaseNotes(raw);
+    expect(cleaned).not.toContain("## Downloads");
+    expect(cleaned).not.toContain("| --- |");
+    expect(cleaned).not.toContain("Already running");
+    expect(cleaned).not.toContain("The full list is in");
+
+    const { getByRole } = renderApp(<ReleaseNotes markdown={raw} />);
+    const region = getByRole("region", { name: "Release notes" });
+    expect(within(region).getByRole("heading", { name: "What's new" })).toBeTruthy();
+    expect(within(region).getByText("Automatic firmware updates:")).toBeTruthy();
+    expect(within(region).getByText("firmware.hex").tagName).toBe("CODE");
+    expect(within(region).queryByRole("heading", { name: "Downloads" })).toBeNull();
+    expect(region.textContent).not.toContain("DIY-Thermocam-Studio-macOS.dmg");
   });
 });
