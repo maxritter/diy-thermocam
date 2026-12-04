@@ -8,9 +8,9 @@ export interface FirmwareReleases {
 
 export const FALLBACK_RELEASES: FirmwareReleases = {
   studio: {
-    version: '1.0.0',
-    tag: 'studio-v1.0.0',
-    url: `${SITE.releasesUrl}/tag/studio-v1.0.0`,
+    version: '1.1.0',
+    tag: 'studio-v1.1.0',
+    url: `${SITE.releasesUrl}/tag/studio-v1.1.0`,
   },
   latest: {
     version: '4.0.2',

@@ -33,16 +33,15 @@ Studio also needs your user in the `dialout` group; see [Linux USB permissions](
 ### With Studio (recommended)
 
 1. Connect the camera over USB and switch it on.
-2. In Studio, choose **Camera › Update firmware…**.
-3. Choose `firmware.hex` (V3/V4) or `Firmware_V1.hex` / `Firmware_V2.hex` (V1/V2) from [GitHub Releases](https://github.com/maxritter/diy-thermocam/releases).
-4. Click **Install**. The camera restarts with the new firmware.
+2. Studio detects your camera model (V1, V2, V3 or V4) and checks GitHub Releases automatically.
+3. When an update is available, click **Update now** in the notification or **Update to …** on the **Camera** tab. Studio downloads the matching `.hex`, verifies its SHA-256 checksum and Teensy board, and restarts the camera with the new firmware.
 
-- Camera on older `2.4.x` or `3.0.x` firmware? First turn on **Older firmware (2.4.x / 3.0.x)** under **Advanced**.
+- Want to flash a local or custom build? Click **Camera › Custom .hex…** (or **Flash custom .hex…** inside the update dialog).
+- Camera on older `2.4.x` or `3.0.x` firmware? Choose a local `.hex` file and turn on **Older firmware (2.4.x / 3.0.x)** under **Advanced**.
 - Studio detects the target board (V1, V2, or V3/V4) automatically and refuses a damaged or wrong-board file before touching the camera.
-- To require a matching checksum, paste the release's SHA-256 under **Advanced**.
+- To require a matching checksum on a custom file, paste its SHA-256 under **Advanced**.
 - No update mode after 10 seconds? Tap **Settings › Hardware › FW Upd.** on the camera, press the Teensy's **Program** button, or click **Try again**.
-- It also works with no camera connected, such as a blank Teensy 4.1.
-- Then click **Install** and press **Program** when Studio waits for update mode.
+- It also works with no camera connected, such as a blank Teensy 4.1: click **Update firmware…** on the Camera tab, pick `firmware.hex`, click **Install**, and press **Program** when Studio waits for update mode.
 
 ### With Teensy Loader (first install on a blank Teensy)
 

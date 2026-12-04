@@ -352,10 +352,12 @@ pub struct FlashOptions {
 impl Default for FlashOptions {
     fn default() -> Self {
         Self {
-            max_attempts: 8,
-            first_block_retry_delay: Duration::from_millis(500),
-            block_retry_delay: Duration::from_millis(100),
-            first_block_extra_attempts: 8,
+            // Match PJRC teensy_loader_cli: blocks 0..=4 wait through FlexSPI NOR flash erase
+            // (up to ~25 s at 50 ms polling); subsequent blocks allow 2 s for 64 KB sector erases.
+            max_attempts: 40,
+            first_block_retry_delay: Duration::from_millis(50),
+            block_retry_delay: Duration::from_millis(50),
+            first_block_extra_attempts: 460,
         }
     }
 }
@@ -653,13 +655,15 @@ where
     let total = image.blocks.len();
     for (idx, (&addr, block)) in image.blocks.iter().enumerate() {
         let pkt = build_halfkay_packet(addr, block);
-        let is_first = idx == 0;
-        let attempts = if is_first {
+        // PJRC HalfKay on Teensy 4.x erases FlexSPI NOR flash across the initial blocks (0..=4),
+        // stalling HID SetReport (kUSBHostReturnPipeStalled) until the erase completes.
+        let is_erase_window = idx <= 4;
+        let attempts = if is_erase_window {
             opts.max_attempts + opts.first_block_extra_attempts
         } else {
             opts.max_attempts
         };
-        let delay = if is_first {
+        let delay = if is_erase_window {
             opts.first_block_retry_delay
         } else {
             opts.block_retry_delay

@@ -41,9 +41,9 @@ const rel = await getFirmwareReleases();
       <h3>Firmware <span data-fw-latest-ver>{rel.latest.version}</span></h3>
       <p><span data-fw-latest-ver>{rel.latest.version}</span> is for V3 and V4 cameras (Teensy 4.1). V1 and V2 cameras (Teensy 3.2 / 3.6) use <span data-fw-legacy-ver>{rel.legacy.version}</span>.</p>
       <ol class="steps">
-        <li><span>Download <b>firmware.hex</b></span></li>
-        <li><span>Connect the camera over USB-C</span></li>
-        <li><span>Studio › <b>Camera › Update firmware…</b></span></li>
+        <li><span>Connect your camera over USB</span></li>
+        <li><span>Open Studio — it checks for the matching firmware automatically</span></li>
+        <li><span>Click <b>Update</b> (or flash a custom <b>.hex</b> anytime)</span></li>
       </ol>
       <div class="rows">
         <a class="row" data-fw-latest-file href={rel.latest.fileUrl}>

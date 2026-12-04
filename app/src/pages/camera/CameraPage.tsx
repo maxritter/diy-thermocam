@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   Microscope,
   MousePointerClick,
+  RefreshCw,
   Ruler,
   ScanEye,
   ShieldCheck,
@@ -32,6 +33,11 @@ import { Segmented } from "@/app/ui/Segmented";
 import { SettingRow } from "@/app/ui/SettingRow";
 import { Switch } from "@/app/ui/Switch";
 import { cameraApi, LINKS } from "@/lib/api/camera";
+import {
+  type CameraFirmwareState,
+  cameraFirmwareUpdater,
+  cameraModelLabel,
+} from "@/lib/cameraFirmwareUpdater";
 import { getSensorMaterial, useMaterialSync } from "@/lib/sensorMaterial";
 import type { ButtonAction } from "@/lib/settings";
 import { fromCelsius, unitSymbol } from "@/lib/thermal";
@@ -82,6 +88,10 @@ export interface CameraPageProps {
   onUseDemo: () => void;
   /** Connects to a port again (after a firmware update restarted the camera). */
   onReconnect: (port: string) => Promise<void>;
+  /** Open the online firmware check/update dialog for the connected camera. */
+  onOpenFirmwareUpdate?: () => void;
+  /** Current online firmware check state (defaults to singleton store). */
+  firmwareUpdateState?: CameraFirmwareState;
 }
 
 const POLL_MS = 5000;
@@ -215,9 +225,16 @@ export function CameraPage({
   onDisconnect,
   onUseDemo,
   onReconnect,
+  onOpenFirmwareUpdate,
+  firmwareUpdateState,
 }: CameraPageProps): React.JSX.Element {
   const connected = state === "camera" || state === "demo";
   const demo = state === "demo";
+  const storeFwUpdate = useSyncExternalStore(
+    (cb) => cameraFirmwareUpdater.subscribe(cb),
+    () => cameraFirmwareUpdater.getState(),
+  );
+  const fwUpdate = firmwareUpdateState ?? storeFwUpdate;
   const [controller] = useState(() => new SettingsController(cameraApi));
   const settings = useSyncExternalStore(
     (cb) => controller.subscribe(cb),
@@ -260,7 +277,8 @@ export function CameraPage({
     return () => clearInterval(id);
   }, [connected, updating, refreshTelemetry, port]);
 
-  const cameraLabel = connected ? (demo ? "Demo camera" : "Thermocam V4") : null;
+  const modelLabel = cameraModelLabel(hello?.hw_version);
+  const cameraLabel = connected ? (demo ? "Demo camera" : modelLabel) : null;
   const dialog = (
     <FirmwareDialog hello={hello} cameraLabel={cameraLabel} port={port} onReconnect={onReconnect} />
   );
@@ -304,7 +322,7 @@ export function CameraPage({
         </header>
         <div className="cm-col">
           <GroupCard
-            title={demo ? "Demo camera" : "Thermocam V4"}
+            title={demo ? "Demo camera" : modelLabel}
             aside={
               demo ? (
                 <span className="st-chip">
@@ -355,19 +373,59 @@ export function CameraPage({
                 {selfTestText(mask)}
               </Fact>
               <Fact icon={CircuitBoard} name="Firmware">
-                {hello?.fw_build_str ?? "–"}
+                <span className="cm-fw-row">
+                  <span>{hello?.fw_build_str ?? "–"}</span>
+                  {!demo && fwUpdate.kind === "available" ? (
+                    <span className="cm-fw-pill">{fwUpdate.info.latest_version} available</span>
+                  ) : !demo && fwUpdate.kind === "up_to_date" ? (
+                    <span className="cm-fw-pill is-ok">Up to date</span>
+                  ) : null}
+                </span>
               </Fact>
             </dl>
+            {!demo && fwUpdate.kind === "available" && onOpenFirmwareUpdate ? (
+              <div className="cm-update-bar">
+                <div>
+                  <strong>
+                    Firmware {fwUpdate.info.latest_version} is ready for{" "}
+                    {hello?.hw_version === 1 ? "V1" : hello?.hw_version === 2 ? "V2" : "V3/V4"}
+                  </strong>
+                  <span>Downloaded and SHA-256 verified automatically from GitHub</span>
+                </div>
+                <button
+                  type="button"
+                  className="tc-btn tc-btn-primary"
+                  disabled={firmwareBusy(fw)}
+                  onClick={onOpenFirmwareUpdate}
+                >
+                  <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                  Update to {fwUpdate.info.latest_version}
+                </button>
+              </div>
+            ) : null}
             <div className="cm-card-f">
-              <button
-                type="button"
-                className="tc-btn"
-                disabled={firmwareBusy(fw)}
-                onClick={() => void chooseFirmwareFile()}
-              >
-                <Upload size={15} strokeWidth={1.75} aria-hidden="true" />
-                Update firmware…
-              </button>
+              <div className="cm-card-f-left">
+                {!demo && fwUpdate.kind !== "available" && onOpenFirmwareUpdate ? (
+                  <button
+                    type="button"
+                    className="tc-btn"
+                    disabled={firmwareBusy(fw) || fwUpdate.kind === "checking"}
+                    onClick={onOpenFirmwareUpdate}
+                  >
+                    <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+                    Check for updates
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="tc-btn"
+                  disabled={firmwareBusy(fw)}
+                  onClick={() => void chooseFirmwareFile()}
+                >
+                  <Upload size={15} strokeWidth={1.75} aria-hidden="true" />
+                  {!demo && onOpenFirmwareUpdate ? "Custom .hex…" : "Update firmware…"}
+                </button>
+              </div>
               <button type="button" className="tc-btn tc-btn-ghost" onClick={onDisconnect}>
                 <Unplug size={15} strokeWidth={1.75} aria-hidden="true" />
                 Disconnect

@@ -6,6 +6,7 @@ pub mod commands;
 pub mod edits;
 pub mod error;
 pub mod export;
+pub mod firmware_online;
 pub mod pictures;
 pub mod platform;
 pub mod playback;
@@ -51,6 +52,8 @@ pub fn build_app() -> tauri::Builder<tauri::Wry> {
             export::cmd_export_media,
             commands::cmd_pick_directory,
             commands::cmd_flash_firmware,
+            firmware_online::cmd_check_camera_firmware,
+            firmware_online::cmd_download_camera_firmware,
             settings::cmd_settings_load,
             settings::cmd_settings_save,
             captures::cmd_captures_dir,

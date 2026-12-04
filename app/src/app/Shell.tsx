@@ -40,6 +40,8 @@ export interface ShellProps {
   firmware: string | null;
   /** The Live tab's mark: a recording, a time-lapse, or an alarm past its limit. */
   liveBadge?: "rec" | "timelapse" | "alarm" | null;
+  /** Subtle dot on the Camera tab when newer camera firmware is available. */
+  cameraBadge?: boolean;
   /** Newer signed Studio version waiting to install, if any. */
   updateAvailableVersion?: string | null;
   onCheckUpdates: () => void;
@@ -131,6 +133,7 @@ export function Shell({
   onShortcut,
   firmware,
   liveBadge = null,
+  cameraBadge = false,
   updateAvailableVersion = null,
   onCheckUpdates,
   children,
@@ -195,6 +198,14 @@ export function Shell({
                 <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
                 {p.label}
                 {p.id === "live" && liveBadge ? <LiveBadge kind={liveBadge} /> : null}
+                {p.id === "camera" && cameraBadge ? (
+                  <span
+                    className="st-nav-dot"
+                    role="img"
+                    aria-label="Firmware update available"
+                    title="Camera firmware update available"
+                  />
+                ) : null}
               </button>
             );
           })}

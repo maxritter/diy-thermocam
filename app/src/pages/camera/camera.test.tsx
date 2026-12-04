@@ -129,7 +129,7 @@ describe("the Camera page", () => {
     cameraApi.getDiagnostics = async () => ({ ...healthy, diagnostic_mask: 0xff & ~(1 << 2) });
     try {
       const { findByRole } = renderApp(<CameraPage {...props("camera")} />);
-      const card = await findByRole("region", { name: "Thermocam V4" });
+      const card = await findByRole("region", { name: "Thermocam V3" });
       const cell = await within(card).findByText("Failed: SD card");
       expect(cell.className).toContain("fail");
     } finally {

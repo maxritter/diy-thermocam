@@ -33,6 +33,34 @@ export interface FirmwareFile {
   text: string;
 }
 
+export interface FirmwareCheckResult {
+  hw_version: number;
+  board_label: string;
+  current_fw_version: number;
+  current_version: string;
+  latest_fw_version: number;
+  latest_version: string;
+  update_available: boolean;
+  tag: string;
+  release_url: string;
+  published_at: string | null;
+  notes: string;
+  asset_name: string;
+  download_url: string;
+  checksums_url: string | null;
+}
+
+export interface DownloadedFirmware {
+  path: string;
+  name: string;
+  sha256_hex: string;
+  checksum_verified: boolean;
+  total_bytes: number;
+  block_count: number;
+  board: "teensy32" | "teensy36" | "teensy41";
+  board_label: string;
+}
+
 const READ_ONLY: CameraError = {
   kind: "read_only",
   detail: "The demo camera’s settings are read-only.",
@@ -325,6 +353,52 @@ export const cameraApi = {
     if (!isTauriRuntime()) return null;
     const [p, text] = await invoke<[string, string]>("cmd_pick_hex_file", { path });
     return { name: baseName(p), path: p, text };
+  },
+
+  /** Check GitHub Releases for the newest firmware matching `hwVersion`. */
+  async checkCameraFirmware(
+    hwVersion: number,
+    currentFwVersion: number,
+  ): Promise<FirmwareCheckResult> {
+    if (!isTauriRuntime()) {
+      throw {
+        kind: "unsupported",
+        detail: "Online firmware checks are only available in the desktop app.",
+      };
+    }
+    try {
+      return await invoke<FirmwareCheckResult>("cmd_check_camera_firmware", {
+        hwVersion,
+        currentFwVersion,
+      });
+    } catch (err) {
+      throw commandError(err);
+    }
+  },
+
+  /** Download and SHA-256-verify a release `.hex` from GitHub into Studio's cache. */
+  async downloadCameraFirmware(args: {
+    downloadUrl: string;
+    checksumsUrl: string | null;
+    assetName: string;
+    expectedHwVersion: number;
+  }): Promise<DownloadedFirmware> {
+    if (!isTauriRuntime()) {
+      throw {
+        kind: "unsupported",
+        detail: "Online firmware downloads are only available in the desktop app.",
+      };
+    }
+    try {
+      return await invoke<DownloadedFirmware>("cmd_download_camera_firmware", {
+        downloadUrl: args.downloadUrl,
+        checksumsUrl: args.checksumsUrl,
+        assetName: args.assetName,
+        expectedHwVersion: args.expectedHwVersion,
+      });
+    } catch (err) {
+      throw commandError(err);
+    }
   },
 
   /** `cmd_verify_hex`: checks the file without touching the camera. */

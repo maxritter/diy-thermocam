@@ -102,7 +102,7 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - Camera button: **Snapshot in Studio**, **Record in Studio** or **Nothing**.
 - **Use Studio's material on the camera's screen** sends Live's emissivity and reflected temperature to the sensor.
 - It is off by default; off restores factory values. Connecting never changes the camera.
-- **Update firmware…** installs a `.hex` file; see [Firmware](/docs/firmware/#with-studio-recommended).
+- **Firmware updates:** Studio automatically checks GitHub Releases for your connected camera (V1, V2, V3 or V4), downloads and SHA-256-verifies the matching `.hex`, and installs it in one click. You can still flash any local build via **Custom .hex…**; see [Firmware](/docs/firmware/#with-studio-recommended).
 - **Diagnostics** shows frame timing, link health and memory, with **Copy for a bug report**.
 
 ### Updating Studio

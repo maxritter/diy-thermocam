@@ -216,6 +216,43 @@ async function checkFirmwareFile(file: { name: string; text: string }): Promise<
   }
 }
 
+/**
+ * Start flashing a `.hex` file that has already been downloaded and SHA-256 verified from GitHub.
+ */
+export function startVerifiedFirmwareFlash(
+  file: { path: string | null; name: string; text: string },
+  info: {
+    sha256_hex: string;
+    total_bytes: number;
+    block_count: number;
+    board?: "teensy32" | "teensy36" | "teensy41";
+    board_label?: string;
+  },
+  opts: { expectedSha256: string; port: string | null },
+): void {
+  if (firmwareBusy()) return;
+  if (file.path) fileChosen?.(file.path);
+  ensureListening();
+  dispatch({ type: "choose", file: { name: file.name, text: file.text } });
+  dispatch({
+    type: "checked",
+    info: {
+      sha256_hex: info.sha256_hex,
+      total_bytes: info.total_bytes,
+      block_count: info.block_count,
+      min_addr: 0,
+      max_addr: info.total_bytes,
+      board: info.board,
+      board_label: info.board_label,
+    },
+  });
+  install({
+    expectedSha256: opts.expectedSha256,
+    legacyPort: null,
+    port: opts.port,
+  });
+}
+
 function install(opts: InstallOptions): void {
   options = opts;
   ensureListening();

@@ -22,6 +22,7 @@ import { capturesApi } from "@/lib/api/captures";
 import { appUpdater } from "@/lib/appUpdater";
 import { backend, isTauriRuntime, type SessionLogSample } from "@/lib/backend";
 import { handleCameraEvent } from "@/lib/cameraEvents";
+import { cameraFirmwareUpdater } from "@/lib/cameraFirmwareUpdater";
 import type { ColorRange } from "@/lib/colorRange";
 import { chipState, connectedPort, createConnection, liveConnection } from "@/lib/connection";
 import { frameStore } from "@/lib/frameStore";
@@ -47,10 +48,13 @@ import type {
 import { commandError } from "@/lib/utils";
 import { CameraPage, CameraSync } from "@/pages/camera/CameraPage";
 import {
+  chooseFirmwareFile,
   onFirmwareFileChosen,
   reopenFirmwareFile,
+  startVerifiedFirmwareFlash,
   useFirmwareFlow,
 } from "@/pages/camera/FirmwareDialog";
+import { OnlineFirmwareDialog } from "@/pages/camera/OnlineFirmwareDialog";
 import { CapturesPage } from "@/pages/captures/CapturesPage";
 import { regionFromRoi } from "@/pages/captures/edits";
 import { type AlarmLogEntry, AlarmsTab, firingSummary } from "@/pages/live/AlarmsTab";
@@ -154,13 +158,19 @@ export function App(): React.JSX.Element {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("image");
   const [exportOpen, setExportOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
+  const [camFwDialogOpen, setCamFwDialogOpen] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const updateState = useSyncExternalStore(
     (cb) => appUpdater.subscribe(cb),
     () => appUpdater.getState(),
   );
+  const camFwState = useSyncExternalStore(
+    (cb) => cameraFirmwareUpdater.subscribe(cb),
+    () => cameraFirmwareUpdater.getState(),
+  );
   const autoCheckedRef = useRef(false);
   const announcedUpdateRef = useRef<string | null>(null);
+  const announcedCamFwRef = useRef<string | null>(null);
   const [exportTab, setExportTab] = useState<ExportTab | undefined>(undefined);
   const [exportFrom, setExportFrom] = useState<"video" | "timelapse" | undefined>(undefined);
   const [lastVideo, setLastVideo] = useState<RecordingRef | null>(null);
@@ -613,6 +623,82 @@ export function App(): React.JSX.Element {
       void appUpdater.check({ silent: false });
     }
   }, []);
+
+  const activePort = connectedPort(machine);
+  const realPort = activePort && !isDemoPort(activePort) ? activePort : null;
+  const realHwVersion = realPort && hello ? hello.hw_version : null;
+  const realFwVersion = realPort && hello ? hello.fw_version : null;
+
+  // Automatically check GitHub Releases for camera firmware when a real camera connects.
+  useEffect(() => {
+    if (!realPort || realHwVersion === null || realFwVersion === null) {
+      cameraFirmwareUpdater.reset();
+      announcedCamFwRef.current = null;
+      toasts.dismissKey("camera-firmware-update");
+      return;
+    }
+    if (!settingsLoaded || !settings.auto_update || !isTauriRuntime()) return;
+    void cameraFirmwareUpdater.check(realHwVersion, realFwVersion, { silent: true });
+  }, [realPort, realHwVersion, realFwVersion, settingsLoaded, settings.auto_update]);
+
+  // Show one dismissible toast when newer camera firmware is available (deferred while busy).
+  useEffect(() => {
+    if (camFwState.kind !== "available" || !realPort) return;
+    const key = `${camFwState.info.hw_version}:${camFwState.info.tag}`;
+    if (updaterBusy || camFwDialogOpen || announcedCamFwRef.current === key) return;
+    announcedCamFwRef.current = key;
+    toasts.show({
+      tone: "info",
+      icon: "download",
+      key: "camera-firmware-update",
+      text: `Firmware ${camFwState.info.latest_version} is available for your camera`,
+      actions: [
+        {
+          label: "Update now",
+          onClick: () => {
+            setPage("camera");
+            setCamFwDialogOpen(true);
+          },
+        },
+      ],
+    });
+  }, [camFwState, realPort, updaterBusy, camFwDialogOpen]);
+
+  const openCameraFirmwareUpdate = useCallback(() => {
+    if (realHwVersion === null || realFwVersion === null) {
+      void chooseFirmwareFile();
+      return;
+    }
+    setCamFwDialogOpen(true);
+    const cur = cameraFirmwareUpdater.getState();
+    if (cur.kind !== "available" && cur.kind !== "downloading") {
+      void cameraFirmwareUpdater.check(realHwVersion, realFwVersion, {
+        silent: false,
+        force: true,
+      });
+    }
+  }, [realHwVersion, realFwVersion]);
+
+  const downloadAndFlashCameraFirmware = useCallback(async () => {
+    const bundle = await cameraFirmwareUpdater.downloadAndVerify();
+    if (!bundle) return;
+    setCamFwDialogOpen(false);
+    setPage("camera");
+    startVerifiedFirmwareFlash(
+      bundle.file,
+      {
+        sha256_hex: bundle.downloaded.sha256_hex,
+        total_bytes: bundle.downloaded.total_bytes,
+        block_count: bundle.downloaded.block_count,
+        board: bundle.downloaded.board,
+        board_label: bundle.downloaded.board_label,
+      },
+      {
+        expectedSha256: bundle.downloaded.sha256_hex,
+        port: realPort,
+      },
+    );
+  }, [realPort]);
   useEffect(() => {
     if (!machine.updateMode || firmwareOpen) {
       toasts.dismissKey("update-mode");
@@ -926,6 +1012,7 @@ export function App(): React.JSX.Element {
         onShortcut={onShortcut}
         firmware={hello && port && !isDemoPort(port) ? hello.fw_build_str : null}
         liveBadge={liveBadge}
+        cameraBadge={Boolean(realPort && camFwState.kind === "available")}
         updateAvailableVersion={updateAvailableVersion}
         onCheckUpdates={openUpdateCheck}
       >
@@ -1039,6 +1126,8 @@ export function App(): React.JSX.Element {
             onDisconnect={() => conn.dispatch({ type: "disconnect" })}
             onUseDemo={() => conn.dispatch({ type: "demo" })}
             onReconnect={(p) => conn.connectNow(p)}
+            onOpenFirmwareUpdate={openCameraFirmwareUpdate}
+            firmwareUpdateState={camFwState}
           />
         )}
       </Shell>
@@ -1067,6 +1156,26 @@ export function App(): React.JSX.Element {
         onDownload={() => void appUpdater.downloadAndInstall()}
         onRestart={() => void appUpdater.restart({ busy: updaterBusy })}
         onOpenReleases={(url) => void cameraApi.openUrl(url)}
+      />
+      <OnlineFirmwareDialog
+        open={camFwDialogOpen}
+        onOpenChange={setCamFwDialogOpen}
+        state={camFwState}
+        hwVersion={realHwVersion}
+        onCheckAgain={() => {
+          if (realHwVersion !== null && realFwVersion !== null) {
+            void cameraFirmwareUpdater.check(realHwVersion, realFwVersion, {
+              silent: false,
+              force: true,
+            });
+          }
+        }}
+        onDownloadAndFlash={() => void downloadAndFlashCameraFirmware()}
+        onChooseCustomHex={() => {
+          setCamFwDialogOpen(false);
+          setPage("camera");
+          void chooseFirmwareFile();
+        }}
       />
       <CameraSync
         connectionId={port}

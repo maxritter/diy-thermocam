@@ -2300,6 +2300,77 @@
     color: var(--tc-danger);
   }
 
+  .st-upd-banner.is-info {
+    background: var(--tc-head);
+    border: 1px solid var(--tc-border);
+    color: var(--tc-text-muted);
+  }
+
+  .st-nav-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tc-accent);
+    flex: none;
+  }
+
+  .cm-fw-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .cm-fw-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid var(--tc-accent-line);
+    background: var(--tc-accent-soft);
+    color: var(--tc-accent-ink);
+  }
+
+  .cm-fw-pill.is-ok {
+    border-color: var(--tc-pass-line);
+    background: var(--tc-pass-soft);
+    color: var(--tc-pass);
+  }
+
+  .cm-update-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--tc-accent-line);
+    background: var(--tc-accent-soft);
+  }
+
+  .cm-update-bar strong {
+    display: block;
+    font-size: 12.5px;
+    color: var(--tc-text);
+  }
+
+  .cm-update-bar span {
+    display: block;
+    font-size: 12px;
+    color: var(--tc-text-muted);
+  }
+
+  .cm-card-f-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
   .st-upd-actions {
     display: inline-flex;
     align-items: center;

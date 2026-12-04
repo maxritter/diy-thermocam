@@ -4,6 +4,16 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.1.0] - 2026-12-04
+
+### Added
+- **Automatic camera firmware updater (`app/`):** On USB connect, Studio detects the camera's hardware version (`V1`, `V2`, `V3`, or `V4`), checks GitHub Releases for the latest matching firmware (`Firmware_V1.hex`, `Firmware_V2.hex`, or `firmware.hex`), verifies its `SHA256SUMS.txt` checksum and Teensy board header, and flashes it in one click. Manual local flashing remains available under **Camera › Custom .hex…**.
+- **Camera update UI:** Added a subtle dot on the **Camera** tab, a connect notification toast, an inline update card and status pill on the Camera page, and the new online firmware update dialog.
+
+### Fixed
+- **Teensy 4.1 HalfKay flashing on macOS (`thermocam-core`):** Matched PJRC `teensy_loader_cli`'s FlexSPI NOR erase retry window across initial blocks `0–4` (`50 ms` polling), preventing `kUSBHostReturnPipeStalled` (`0xE0005000`) errors during V3/V4 flashing.
+- **Camera model display:** Camera page now displays the connected model (`Thermocam V1`–`V4`) instead of hardcoded `Thermocam V4`.
+
 ## [Studio 1.0.0] - 2026-12-03
 
 First standalone Studio release (`studio-v1.0.0`), decoupling Studio desktop versioning from camera firmware (`v4.0.2` for V3/V4, `2.5.2` for V1/V2).
