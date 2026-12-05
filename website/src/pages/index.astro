@@ -104,7 +104,6 @@ const jsonLd = [
         <div class="spec" data-reveal style="--i:1"><dt><Icon name="grid" class="spec-ic" />Resolution</dt><dd class="num" data-scramble>160 × 120 px</dd></div>
         <div class="spec" data-reveal style="--i:2"><dt><Icon name="thermometer" class="spec-ic" />Range</dt><dd class="num" data-scramble>−10 to 450 °C</dd></div>
         <div class="spec" data-reveal style="--i:3"><dt><Icon name="battery" class="spec-ic" />Battery</dt><dd class="num" data-scramble>1200 mAh, USB-C</dd></div>
-        <div class="spec" data-reveal style="--i:4"><dt><Icon name="screwdriver" class="spec-ic" />Assembly</dt><dd data-scramble>Mostly pre-soldered</dd></div>
       </dl>
     </div>
   </section>
@@ -299,8 +298,9 @@ const jsonLd = [
   .film-close :global(svg) { width: 22px; height: 22px; display: block; }
   .film-close:focus-visible { outline: 2px solid var(--hot); }
 
-  .specs { display: grid; grid-template-columns: 1fr 1fr 1.05fr 1.25fr 0.8fr; border-block: 1px solid var(--border); margin: 72px 0 0; }
+  .specs { display: grid; grid-template-columns: 1fr 0.92fr 0.96fr 1.12fr; border-block: 1px solid var(--border); margin: 72px 0 0; }
   .spec { padding: 20px 20px 22px 0; }
+  .spec:last-child { padding-right: 0; }
   .spec + .spec { padding-left: 20px; border-left: 1px solid var(--border); }
   .spec dt { display: flex; align-items: center; gap: 7px; font: 500 11.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.09em; color: var(--dim); }
   .spec :global(.spec-ic) { display: inline-flex; flex: none; color: var(--hot); }
@@ -395,8 +395,9 @@ const jsonLd = [
     .stage-grid { gap: 22px; }
     .stage-sub { margin-top: 16px; }
     .stage.live .stage-sub { opacity: 1; transform: none; }
-    .specs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .spec:nth-child(4) { padding-left: 0; border-left: 0; }
+    .specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spec:nth-child(3) { padding-left: 0; border-left: 0; }
+    .spec:nth-child(n + 3) { border-top: 1px solid var(--border); }
     .track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dl { grid-template-columns: 1fr; gap: 20px; }
     .files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
