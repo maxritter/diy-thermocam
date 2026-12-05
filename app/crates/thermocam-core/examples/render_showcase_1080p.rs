@@ -413,6 +413,7 @@ fn main() {
         flip_horizontal: false,
         histogram_eq: false,
         isotherm: IsothermConfig::default(),
+        ..DisplayPipeline::default()
     };
     let opts = ExportOptions {
         resolution: ExportResolution::FullHd1080p,

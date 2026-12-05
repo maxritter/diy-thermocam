@@ -22,8 +22,32 @@ describe("settings", () => {
       panel_width: 432,
       last_palette: "ironblack",
       last_range: { mode: "manual", min_c: 20.5, max_c: 55.5 },
+      corrections: {
+        "0011223344556677|wide": {
+          offset_c: -2.6,
+          gain: 1.01,
+          points: [
+            { readC: 156.7, actualC: 154 },
+            { readC: 1.2, actualC: 0 },
+          ],
+          at: 1_764_943_200_000,
+          on: false,
+        },
+      },
+      capture_naming: "name",
+      capture_name: "Kitchen",
     };
     expect(parseSettingsText(serializeSettings(changed), "de-DE")).toEqual(changed);
+  });
+
+  test("captures are named by date and time until a name is chosen", () => {
+    const d = defaultSettings("en-GB");
+    expect(d.capture_naming).toBe("time");
+    expect(d.corrections).toEqual({});
+    expect(parseSettings({ capture_naming: "other", capture_name: 5 }, "en-GB")).toMatchObject({
+      capture_naming: "time",
+      capture_name: "",
+    });
   });
 
   test("unknown keys are dropped", () => {

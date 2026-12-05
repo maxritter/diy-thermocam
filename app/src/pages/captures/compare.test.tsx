@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { useState } from "react";
+import type { CaptureItem } from "@/lib/api/captures";
+import { DEFAULT_PALETTES } from "@/lib/palettes";
+import { generateDemoFrame } from "@/lib/thermal";
 import { renderApp } from "@/test/render";
-import { CompareSplit, splitFromPointer, stepSplit } from "./CompareView";
+import { CompareSlot, CompareSplit, splitFromPointer, stepSplit } from "./CompareView";
+import type { CapturesApi } from "./Library";
 
 function Harness({ start = 0.5 }: { start?: number }) {
   const [ratio, setRatio] = useState(start);
@@ -59,6 +63,40 @@ describe("compare", () => {
     expect(rightClip()).toBe("inset(0 0 0 45%)");
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
     expect(rightClip()).toBe("inset(0 0 0 60%)");
+  });
+
+  test("the compared capture turns like the opened one, and neither half stretches", async () => {
+    const api = {
+      loadFirstFrame: async () => generateDemoFrame(2),
+      sidecarLoad: async () => ({ sidecar: null, quarantined: null }),
+    } as unknown as CapturesApi;
+    const right = { id: "b", ref: "b", fileName: "b.DAT" } as unknown as CaptureItem;
+    const slot = {
+      viewport: <div>left image</div>,
+      palette: DEFAULT_PALETTES[0],
+      range: { mode: "auto" as const },
+      rad: { cal_offset: -273.15, cal_slope: 0.01, emissivity: 0.95, reflected_temp_c: 22 },
+      orientation: { turns: 1 as const, mirror: true },
+    };
+    const { container } = renderApp(
+      <CompareSlot
+        api={api}
+        slot={slot}
+        leftTitle="PCB load"
+        right={right}
+        rightTitle="Other"
+        paletteId={DEFAULT_PALETTES[0].id}
+        palettes={DEFAULT_PALETTES}
+        unit="celsius"
+      />,
+    );
+    await act(async () => {});
+    const box = container.querySelector(".cp-compare") as HTMLElement;
+    expect(box.style.aspectRatio).toBe("3 / 4");
+    const surface = container.querySelector(
+      ".cp-compare-right [data-viewport-surface]",
+    ) as HTMLElement;
+    expect(surface.getAttribute("data-orientation")).toBe("90m");
   });
 
   test("both sides are labelled", () => {

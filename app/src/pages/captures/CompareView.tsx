@@ -4,7 +4,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ThermalViewport } from "@/components/ThermalViewport";
 import type { CaptureItem } from "@/lib/api/captures";
 import { createFrameStore } from "@/lib/frameStore";
-import type { Palette, TempUnit } from "@/lib/types";
+import { viewSize } from "@/lib/orientation";
+import type { DisplayPipeline, Palette, TempUnit } from "@/lib/types";
 import { DEFAULT_PIPELINE, type ImageSlot } from "./CaptureView";
 import { editsFromSidecar, originalEdits, radFor, rawRange } from "./edits";
 import type { CapturesApi, LibraryEntry } from "./Library";
@@ -46,6 +47,8 @@ export interface CompareSplitProps {
   right: ReactNode;
   leftLabel: string;
   rightLabel: string;
+  /** The images' shape on screen ("3 / 4" once turned); 4 : 3 when left out. */
+  aspectRatio?: string;
 }
 
 /**
@@ -59,6 +62,7 @@ export function CompareSplit({
   right,
   leftLabel,
   rightLabel,
+  aspectRatio,
 }: CompareSplitProps): React.JSX.Element {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const onChange = useRef(onRatioChange);
@@ -82,7 +86,7 @@ export function CompareSplit({
   };
 
   return (
-    <div ref={boxRef} className="cp-compare">
+    <div ref={boxRef} className="cp-compare" style={aspectRatio ? { aspectRatio } : undefined}>
       {left}
       <div className="cp-compare-right" style={{ clipPath: `inset(0 0 0 ${pct}%)` }}>
         {right}
@@ -252,10 +256,18 @@ export function CompareSlot({
 
   const rad = radFor(store.getFrame(), edits, sensor);
   const palette = palettes.find((p) => p.id === edits.paletteId) ?? slot.palette;
+  // The other capture turns like the opened one, so both halves line up and neither stretches.
+  const { turns, mirror } = slot.orientation;
+  const pipeline = useMemo<DisplayPipeline>(
+    () => ({ ...DEFAULT_PIPELINE, quarter_turns: turns, flip_horizontal: mirror }),
+    [turns, mirror],
+  );
+  const shape = viewSize({ width: 4, height: 3 }, { turns, mirror });
   return (
     <CompareSplit
       ratio={ratio}
       onRatioChange={setRatio}
+      aspectRatio={`${shape.width} / ${shape.height}`}
       left={slot.viewport}
       right={
         failed ? (
@@ -268,7 +280,7 @@ export function CompareSlot({
             palette={palette}
             range={rawRange(edits, rad)}
             rad={rad}
-            pipeline={DEFAULT_PIPELINE}
+            pipeline={pipeline}
             unit={unit}
             rois={[]}
             selectedRoiId={null}

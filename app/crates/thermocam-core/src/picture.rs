@@ -8,11 +8,12 @@ use crate::export::{
     encode_png, render_export_canvas, ExportError, ExportOptions, ExportResolution,
 };
 use crate::imaging::{render_palette_rgb, render_thermal_rgb, DisplayPipeline};
+use crate::orientation::{orient_geometry, orient_pixels, Orientation};
 use crate::palettes::Palette;
 use crate::protocol::codec::FrameRaw;
 use crate::radiometry::{
     apparent_c_to_raw, compensate_emissivity_c, uncompensate_emissivity_c, Material,
-    RadiometryParams, TempUnit,
+    RadiometryParams, TempCorrection, TempUnit,
 };
 use crate::roi::Roi;
 use crate::sidecar::{ColorRange, Region};
@@ -36,6 +37,12 @@ pub struct RenderSpec {
     /// Integer upscale of the 160 × 120 sensor image (1 to 8).
     #[serde(default = "one")]
     pub scale: u32,
+    /// How the picture turns; regions are given in the sensor's orientation.
+    #[serde(default)]
+    pub orientation: Orientation,
+    /// The camera's temperature correction, when it is on.
+    #[serde(default)]
+    pub correction: Option<TempCorrection>,
 }
 
 fn one() -> u32 {
@@ -166,6 +173,34 @@ pub fn render_rgb(
     spec: &RenderSpec,
     palette: &Palette,
 ) -> (u32, u32, Vec<u8>) {
+    // A temperature correction is a new calibration; turning moves pixels and regions alike.
+    if let Some(c) = spec.correction.filter(|c| !c.is_identity()) {
+        let (cal_offset, cal_slope) = c.apply(frame.cal_offset, frame.cal_slope);
+        let corrected = PictureFrame {
+            cal_offset,
+            cal_slope,
+            ..*frame
+        };
+        let mut rest = spec.clone();
+        rest.correction = None;
+        return render_rgb(&corrected, &rest, palette);
+    }
+    let o = spec.orientation;
+    if !o.is_identity() {
+        let (px, w, h) = orient_pixels(frame.pixels, frame.width, frame.height, o);
+        let mut upright = spec.clone();
+        upright.orientation = Orientation::default();
+        for r in &mut upright.overlays.regions {
+            r.geometry = orient_geometry(&r.geometry, frame.width, frame.height, o);
+        }
+        let turned = PictureFrame {
+            pixels: &px,
+            width: w,
+            height: h,
+            ..*frame
+        };
+        return render_rgb(&turned, &upright, palette);
+    }
     let scale = spec.scale.clamp(1, MAX_PICTURE_SCALE);
     let (min_raw, max_raw) = raw_range(frame, spec);
     let material = spec.material.unwrap_or(Material::STUDIO_DEFAULT);

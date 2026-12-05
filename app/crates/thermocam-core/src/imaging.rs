@@ -42,6 +42,13 @@ pub struct DisplayPipeline {
     #[serde(default)]
     pub histogram_eq: bool,
     pub isotherm: IsothermConfig,
+    /// A second highlight band; where both match, the first band's colour wins.
+    #[serde(default)]
+    pub isotherm2: IsothermConfig,
+    /// Clockwise quarter turns of the picture (0–3), after `flip_horizontal`. Added to
+    /// `rotate_180` (two turns) for older callers.
+    #[serde(default)]
+    pub quarter_turns: u8,
 }
 
 impl Default for DisplayPipeline {
@@ -54,6 +61,30 @@ impl Default for DisplayPipeline {
             flip_horizontal: false,
             histogram_eq: false,
             isotherm: IsothermConfig::default(),
+            isotherm2: IsothermConfig::default(),
+            quarter_turns: 0,
+        }
+    }
+}
+
+impl DisplayPipeline {
+    /// How the picture turns: `quarter_turns` plus two for `rotate_180`, mirrored first.
+    #[must_use]
+    pub fn orientation(&self) -> crate::orientation::Orientation {
+        let turns = self
+            .quarter_turns
+            .wrapping_add(if self.rotate_180 { 2 } else { 0 });
+        crate::orientation::Orientation::new(turns % 4, self.flip_horizontal)
+    }
+
+    /// The same pipeline without any turning, for pixels that are already turned.
+    #[must_use]
+    pub fn upright(&self) -> Self {
+        Self {
+            rotate_180: false,
+            flip_horizontal: false,
+            quarter_turns: 0,
+            ..*self
         }
     }
 }
@@ -618,7 +649,8 @@ pub fn render_thermal_rgb_with_scratch(
     }
 
     let plan = scratch.plan_for(sw, sh, dw, dh, pipeline.upscaler);
-    let iso_active = pipeline.isotherm.mode != IsothermMode::Off;
+    let iso_active =
+        pipeline.isotherm.mode != IsothermMode::Off || pipeline.isotherm2.mode != IsothermMode::Off;
     let need_linear_iso = iso_active
         && (pipeline.histogram_eq
             || pipeline.sharpen_amount > 0.001
@@ -678,6 +710,8 @@ pub fn render_thermal_rgb_with_scratch(
                     let temp_c = raw_to_object_c(approx_raw, rad);
                     if pipeline.isotherm.matches(temp_c) {
                         pipeline.isotherm.color
+                    } else if pipeline.isotherm2.matches(temp_c) {
+                        pipeline.isotherm2.color
                     } else {
                         palette.sample(clamped)
                     }

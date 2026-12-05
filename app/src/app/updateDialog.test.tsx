@@ -9,7 +9,7 @@ import {
 } from "@/lib/appUpdater";
 import { renderApp } from "@/test/render";
 import { cleanReleaseNotes, ReleaseNotes } from "./ReleaseNotes";
-import { UpdateDialog } from "./UpdateDialog";
+import { formatPublishedDate, UpdateDialog } from "./UpdateDialog";
 
 function makeDriver(overrides: Partial<AppUpdaterDriver> = {}): AppUpdaterDriver {
   return {
@@ -108,6 +108,20 @@ describe("appUpdater state machine", () => {
   });
 });
 
+describe("the release date", () => {
+  test("reads day first in every locale, US English included", () => {
+    // Local noon, so the day is 5 December in every time zone the test runs in.
+    const raw = "2026-12-05T12:00:00";
+    expect(formatPublishedDate(raw, "en-US")).toBe("5 Dec 2026");
+    for (const locale of ["en-GB", "de-DE", "fr-FR"]) {
+      const month = new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(raw));
+      expect(formatPublishedDate(raw, locale)).toBe(`5 ${month} 2026`);
+    }
+    expect(formatPublishedDate(null)).toBeNull();
+    expect(formatPublishedDate("not a date")).toBeNull();
+  });
+});
+
 describe("UpdateDialog & GearMenu integration", () => {
   test("renders available, downloading, ready, busy-deferred, up_to_date, and error states", async () => {
     const onDownload = mock(() => {});
@@ -137,6 +151,7 @@ describe("UpdateDialog & GearMenu integration", () => {
     const dlg = getByRole("dialog", { name: "Update available" });
     expect(within(dlg).getByText("1.0.0")).toBeTruthy();
     expect(within(dlg).getByText("1.0.1")).toBeTruthy();
+    expect(within(dlg).getByText(/^Signed release · 10 \S+ 2026$/)).toBeTruthy();
     expect(within(dlg).getByText("Faster SD browsing")).toBeTruthy();
     await user.click(within(dlg).getByRole("button", { name: "Download & Install" }));
     expect(onDownload).toHaveBeenCalledTimes(1);

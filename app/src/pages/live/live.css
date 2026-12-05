@@ -240,6 +240,40 @@
   color: var(--tc-text-muted);
 }
 
+/* An alarm's action and once icons, then its status, on one line. */
+.lv-alarm .s {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lv-glyph {
+  display: inline-flex;
+}
+
+/* A range's two ends on one line: from – to. */
+.lv-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  color: var(--tc-text-dim);
+}
+
+.lv-rate .st-input {
+  padding-right: 56px;
+}
+
+/* Icon-only segmented buttons; the tooltip carries the word. */
+.st-seg.icons button {
+  width: 30px;
+  padding: 0;
+}
+
+.lv-alarm-edit .st-field > .st-seg {
+  justify-self: start;
+}
+
 .lv-alarms {
   display: grid;
   gap: 8px;
@@ -432,4 +466,167 @@
   height: 100%;
   background: var(--tc-accent);
   border-radius: 999px;
+}
+
+/* Chart markers A and B (live.html#chart-markers), in the drawer and the recording player. */
+.st-chart.marked {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.st-chart .span {
+  fill: var(--tc-accent-soft);
+}
+
+.st-marker {
+  cursor: ew-resize;
+}
+
+.st-marker:focus {
+  outline: none;
+}
+
+.st-marker line {
+  stroke: var(--tc-text);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
+}
+
+.st-marker .hit {
+  fill: transparent;
+}
+
+.st-marker .flag {
+  fill: var(--tc-text);
+}
+
+.st-chart .st-marker .lbl {
+  fill: var(--tc-bg);
+  font: 600 11px var(--font-sans);
+}
+
+.st-chart .st-marker .when {
+  fill: var(--tc-text-muted);
+  font: 500 11px var(--font-mono);
+}
+
+.st-marker:focus-visible .flag {
+  fill: var(--tc-accent);
+}
+
+.st-marker:focus-visible line {
+  stroke: var(--tc-accent);
+}
+
+.st-card.has-stats {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.st-mstats {
+  padding: 8px 0 0;
+  border-top: 1px solid var(--tc-line);
+}
+
+.st-mstats .head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--tc-text-muted);
+}
+
+.st-mstats .head b {
+  color: var(--tc-text);
+  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.st-mstats .head .st-icon-btn {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+}
+
+.st-mtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-mtable th,
+.st-mtable td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--tc-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.st-mtable th {
+  color: var(--tc-text-muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.st-mtable td.mono {
+  font-family: var(--font-mono);
+}
+
+.st-mtable th:first-child,
+.st-mtable td:first-child {
+  text-align: left;
+}
+
+.st-mtable tr:last-child td {
+  border-bottom: 0;
+}
+
+.st-mtable .sw {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* Measure › Whole image while the temperature correction is on. */
+.st-icon-btn.lv-corrected,
+.st-icon-btn.lv-corrected:hover {
+  color: var(--tc-pass);
+}
+
+/* Capture names (live.html #names): the bar's tag button and its popover. */
+.lv-name {
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-name-next {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-pop.lv-name-pop {
+  width: 260px;
+}
+
+.lv-name-pop .pop-row > .st-seg,
+.lv-name-pop .pop-row > .st-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-pop .pop-row.lv-name-line {
+  align-items: baseline;
+  font-size: 12.5px;
+  color: var(--tc-text-muted);
+}
+
+.st-pop .pop-row.lv-name-line b {
+  color: var(--tc-text);
+  font: 500 12.5px var(--font-mono);
 }

@@ -2,6 +2,7 @@
 //! animated GIF, 16-bit radiometric Kelvin TIFF, temperature matrix CSV, and HTML/Markdown reports.
 
 pub mod hud;
+pub mod report;
 
 use std::fmt::Write as _;
 use std::io::{Cursor, Seek, Write};
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::imaging::{render_thermal_rgb_with_scratch, DisplayPipeline, RenderScratch};
+use crate::orientation::{orient_pixels, orient_rois};
 use crate::palettes::Palette;
 use crate::radiometry::{raw_to_object_c, RadiometryParams, TempUnit};
 use crate::roi::{evaluate_roi, sample_line_profile, LineSample, Roi, RoiGeometry, RoiStats};
@@ -82,6 +84,58 @@ impl Default for ExportOptions {
 /// Render a target-resolution RGB frame into `scratch.canvas` with zero per-frame heap churn.
 #[allow(clippy::too_many_arguments)]
 pub fn render_export_canvas_with_scratch(
+    pixels: &[u16],
+    sensor_w: u16,
+    sensor_h: u16,
+    min_raw: u16,
+    max_raw: u16,
+    palette: &Palette,
+    rad: RadiometryParams,
+    pipeline: &DisplayPipeline,
+    rois: &[Roi],
+    opts: &ExportOptions,
+    use_temporal_heq: bool,
+    scratch: &mut RenderScratch,
+) -> (u32, u32) {
+    // Turn the pixels and the regions first, so the picture, its scale and its region
+    // outlines all agree; readings are the same pixels in a new order.
+    let o = pipeline.orientation();
+    if !o.is_identity() {
+        let (turned, w, h) = orient_pixels(pixels, sensor_w, sensor_h, o);
+        let turned_rois = orient_rois(rois, sensor_w, sensor_h, o);
+        return render_upright_canvas(
+            &turned,
+            w,
+            h,
+            min_raw,
+            max_raw,
+            palette,
+            rad,
+            &pipeline.upright(),
+            &turned_rois,
+            opts,
+            use_temporal_heq,
+            scratch,
+        );
+    }
+    render_upright_canvas(
+        pixels,
+        sensor_w,
+        sensor_h,
+        min_raw,
+        max_raw,
+        palette,
+        rad,
+        pipeline,
+        rois,
+        opts,
+        use_temporal_heq,
+        scratch,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_upright_canvas(
     pixels: &[u16],
     sensor_w: u16,
     sensor_h: u16,

@@ -1,4 +1,7 @@
+import { captureStamp, cleanCaptureName, nextNumberedStem } from "./captureNames";
+import { applyCorrection, type TempCorrection } from "./correction";
 import { demoCameraFrame } from "./demoCamera";
+import { orientationOf, viewMatrix, viewSize } from "./orientation";
 import { DEFAULT_PALETTES, parseCustomPaletteText, samplePalette } from "./palettes";
 import {
   parseSettings,
@@ -18,6 +21,7 @@ import type {
   RecordingStatus,
   RenderSource,
   RenderSpec,
+  ReportRequest,
   Roi,
   SerialPortInfo,
   SnapshotInfo,
@@ -124,19 +128,20 @@ const simFlags: {
 
 const SIM_REFUSED_PORT = "/dev/cu.usbmodem-preview";
 
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** `YYYYMMDDHHMMSS` in local time, the name Rust gives a capture. */
-function captureStamp(d: Date): string {
-  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
-}
-
 function simUniqueName(base: string, ext: string): string {
   let name = `${base}${ext}`;
   for (let i = 2; simSaved.some((c) => c.name === name); i++) name = `${base}-${i}${ext}`;
   return name;
+}
+
+/** The next capture's stem in the browser preview, named like Rust names it. */
+function simCaptureStem(name: string | null | undefined): string {
+  const clean = cleanCaptureName(name ?? "");
+  if (!clean) return captureStamp(new Date());
+  // A running recording's folder already exists, as it does on disk.
+  const names = simSaved.map((c) => c.name);
+  if (simRecording) names.push(simRecording.path.split("/").pop() ?? "");
+  return nextNumberedStem(names, clean);
 }
 
 /** Captures saved in the browser preview, newest first. */
@@ -202,8 +207,7 @@ async function simRenderPng(frame: ThermalFrame, spec: RenderSpec): Promise<Arra
   const r = spec.range;
   if (r?.mode === "manual" && r.min_c !== null && r.max_c !== null) {
     const rad: RadiometryParams = {
-      cal_offset: frame.cal_offset,
-      cal_slope: frame.cal_slope,
+      ...applyCorrection(frame, spec.correction),
       emissivity: spec.material?.emissivity ?? 0.95,
       reflected_temp_c: spec.material?.reflected_c ?? 22,
       sensor_material: spec.sensor_material ?? null,
@@ -233,7 +237,19 @@ async function simRenderPng(frame: ThermalFrame, spec: RenderSpec): Promise<Arra
   }
   sctx.putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(small, 0, 0, cv.width, cv.height);
+  // Turned as Rust turns it (RenderSpec.orientation).
+  const size = { width: frame.width, height: frame.height };
+  const o = orientationOf({
+    quarter_turns: spec.orientation?.quarter_turns,
+    flip_horizontal: spec.orientation?.mirror,
+  });
+  const vs = viewSize(size, o);
+  cv.width = vs.width * scale;
+  cv.height = vs.height * scale;
+  const [a, b, c, d, e, f] = viewMatrix(size, o);
+  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(a * scale, b * scale, c * scale, d * scale, e * scale, f * scale);
+  ctx.drawImage(small, 0, 0);
   const blob = await new Promise<Blob | null>((resolve) => cv.toBlob(resolve, "image/png"));
   if (!blob) throw { kind: "other", detail: "The picture couldn't be made." };
   return blob.arrayBuffer();
@@ -464,6 +480,8 @@ export const backend = {
       width: number;
       height: number;
       recording: string | null;
+      /** Live's correction, folded into a `.DAT` of the live frame. */
+      correction: TempCorrection | null;
     }> &
       Record<string, unknown>,
   ): Promise<string> {
@@ -477,6 +495,7 @@ export const backend = {
       }
     }
     const ext = kind === "series-csv" ? "csv" : kind;
+    if (typeof req.output_path === "string") return req.output_path;
     return `~/Downloads/thermocam_capture.${ext}`;
   },
 
@@ -532,18 +551,29 @@ export const backend = {
 
   /**
    * Snapshot (`cmd_snapshot`): the latest frame as `YYYYMMDDHHMMSS.DAT` in the Captures folder,
-   * with no dialog; with `png`, also a PNG beside it. Rejects `{kind: "read_only" | "no_space" |
-   * "no_frame", detail}`.
+   * or `<name> 001.DAT` with a capture name, with no dialog; with `png`, also a PNG beside it.
+   * Rejects `{kind: "read_only" | "no_space" | "no_frame", detail}`.
    */
-  async snapshot(png: RenderSpec | null): Promise<SnapshotInfo> {
-    if (isTauriRuntime()) return tauriInvoke<SnapshotInfo>("cmd_snapshot", png ? { png } : {});
+  async snapshot(
+    png: RenderSpec | null,
+    name: string | null = null,
+    correction: TempCorrection | null = null,
+  ): Promise<SnapshotInfo> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<SnapshotInfo>("cmd_snapshot", {
+        ...(png ? { png } : {}),
+        ...(name ? { name } : {}),
+        ...(correction ? { correction } : {}),
+      });
+    }
     if (simFlags.readOnlyFolder) throw simReadOnly();
-    const frame = simLastFrame;
+    // Like Rust, the correction goes into the saved frame's calibration.
+    const frame = simLastFrame && { ...simLastFrame, ...applyCorrection(simLastFrame, correction) };
     if (!frame) throw { kind: "no_frame", detail: "No image has arrived from the camera yet." };
-    const name = simUniqueName(captureStamp(new Date()), ".DAT");
-    const path = `${SIM_CAPTURES_DIR}/${name}`;
+    const fileName = simUniqueName(simCaptureStem(name), ".DAT");
+    const path = `${SIM_CAPTURES_DIR}/${fileName}`;
     simSaved.unshift({
-      name,
+      name: fileName,
       path,
       kind: "snapshot",
       mtimeMs: Date.now(),
@@ -600,17 +630,23 @@ export const backend = {
   async recordStart(opts: {
     intervalMs?: number;
     sensorMaterial?: RadiometryParams["sensor_material"];
+    /** A capture name: the folder becomes `<name> 001` instead of the date and time. */
+    name?: string | null;
+    /** The temperature correction, written into every frame's calibration. */
+    correction?: TempCorrection | null;
   }): Promise<{ path: string }> {
     if (isTauriRuntime()) {
       return tauriInvoke<{ path: string }>("cmd_record_start", {
         intervalMs: opts.intervalMs ?? null,
         sensorMaterial: opts.sensorMaterial ?? null,
+        name: opts.name ?? null,
+        correction: opts.correction ?? null,
       });
     }
     if (simFlags.readOnlyFolder) throw simReadOnly();
     if (simRecording) throw { kind: "already_recording", detail: "A recording is running." };
     if (!simTimer && !simLastFrame) throw { kind: "not_connected", detail: "No camera." };
-    const path = `${SIM_CAPTURES_DIR}/${simUniqueName(captureStamp(new Date()), "")}`;
+    const path = `${SIM_CAPTURES_DIR}/${simUniqueName(simCaptureStem(opts.name), "")}`;
     simRecording = {
       path,
       startedAt: Date.now(),
@@ -674,6 +710,44 @@ export const backend = {
     return tauriListen<{ reason?: string } | null>("camera-disconnected", (p) => {
       cb(p?.reason ?? "USB camera disconnected");
     });
+  },
+
+  /**
+   * One inspection report for one or more captures (`cmd_export_report`); without
+   * `output_path` Rust asks where with a Save dialog. Returns the written path. The browser
+   * preview pretends.
+   */
+  async exportReport(req: ReportRequest): Promise<string> {
+    if (isTauriRuntime()) return tauriInvoke<string>("cmd_export_report", { req });
+    await new Promise((r) => setTimeout(r, 60 * req.captures.length));
+    return req.output_path ?? `~/Downloads/Thermal inspection.${req.format ?? "html"}`;
+  },
+
+  /** Opens a report Studio wrote in the default app (`cmd_open_report`). Nothing in the browser. */
+  async openReport(path: string): Promise<void> {
+    await invokeOr<void>("cmd_open_report", { path }, () => {});
+  },
+
+  /**
+   * Saves bytes Studio made (a chart picture, a summary table) to `outputPath`, or where the
+   * person picks (`cmd_save_file`). Returns the path; a cancelled dialog rejects with
+   * `{kind: "cancelled"}`. The browser downloads instead.
+   */
+  async saveFile(
+    defaultName: string,
+    data: Uint8Array,
+    mime: string,
+    outputPath: string | null = null,
+  ): Promise<string> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<string>("cmd_save_file", {
+        defaultName,
+        data: Array.from(data),
+        outputPath,
+      });
+    }
+    if (!outputPath) simDownload(data.slice().buffer, defaultName, mime);
+    return outputPath ?? `~/Downloads/${defaultName}`;
   },
 
   async onExportProgress(

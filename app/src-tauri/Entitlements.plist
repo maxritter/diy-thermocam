@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- The signed, notarized build runs with the hardened runtime, which blocks the camera
+         unless it is entitled. Live › Image › Webcam reads a webcam on this computer. -->
+    <key>com.apple.security.device.camera</key>
+    <true/>
+</dict>
+</plist>

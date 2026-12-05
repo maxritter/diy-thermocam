@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CameraState } from "@/app/CameraChip";
+import type { ExportSource, ReportHeaderFields } from "@/app/ExportDialog";
 import { type CaptureItem, capturesApi } from "@/lib/api/captures";
 import type { Palette, TempUnit } from "@/lib/types";
 import { type CapturesApi, Library, type LibraryEntry, type Tab } from "./Library";
@@ -27,6 +28,10 @@ export interface CapturesPageProps {
   now?: () => Date;
   /** Open this capture (Open file… from Live's first start); `at` makes each request new. */
   openRequest?: { item: CaptureItem; at: number } | null;
+  /** Live's display settings and regions, for exporting several captures at once. */
+  live?: () => ExportSource;
+  reportHeader?: ReportHeaderFields;
+  onReportHeaderChange?: (h: ReportHeaderFields) => void;
 }
 
 /**
@@ -103,6 +108,9 @@ export function CapturesPage(props: CapturesPageProps): React.JSX.Element {
       now={props.now}
       reloadKey={reloadKey}
       unit={props.unit}
+      live={props.live}
+      reportHeader={props.reportHeader}
+      onReportHeaderChange={props.onReportHeaderChange}
     />
   );
 }

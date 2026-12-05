@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, waitFor, within } from "@testing-library/react";
 import { DEFAULT_PALETTES } from "@/lib/palettes";
 import { generateDemoFrame } from "@/lib/thermal";
-import type { DisplayPipeline } from "@/lib/types";
+import type { DisplayPipeline, ReportRequest } from "@/lib/types";
 import { renderApp } from "@/test/render";
 import {
+  defaultExportChoices,
   type ExportApi,
   ExportDialog,
   type ExportProgress,
+  type ExportSource,
+  exportRequest,
   RESOLUTION_SIZES,
   resetExportChoices,
 } from "./ExportDialog";
@@ -21,6 +24,8 @@ const PIPELINE: DisplayPipeline = {
   flip_horizontal: false,
   histogram_eq: false,
   isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
+  isotherm2: { mode: "off", low_c: 40, high_c: 60, color: [56, 189, 248] },
+  quarter_turns: 0,
 };
 
 const VIDEO = {
@@ -51,8 +56,10 @@ function setup(over: Partial<ExportApi> = {}) {
       };
     }),
     reveal: mock(async () => {}),
+    exportReport: mock(async () => "/Users/me/Documents/Board Rev C.md"),
     ...over,
   };
+  const onReportHeaderChange = mock((_h: { title: string; site: string; inspector: string }) => {});
   const toasts = createToastStore();
   const onOpenChange = mock((_open: boolean) => {});
   const onCopyImage = mock(() => {});
@@ -76,6 +83,10 @@ function setup(over: Partial<ExportApi> = {}) {
         recordings={{ video: VIDEO, timelapse: TIMELAPSE }}
         onCopyImage={onCopyImage}
         platform="mac"
+        reportHeader={{ title: "", site: "12 Elm Road", inspector: "" }}
+        onReportHeaderChange={onReportHeaderChange}
+        locale="en-GB"
+        now={() => new Date(2026, 11, 5, 10, 20, 14)}
       />
       <Toasts store={toasts} />
     </>,
@@ -85,6 +96,7 @@ function setup(over: Partial<ExportApi> = {}) {
     api,
     onOpenChange,
     onCopyImage,
+    onReportHeaderChange,
     progress: (p: ExportProgress) => progress?.(p),
     finish: (path: string) => finish?.(path),
   };
@@ -170,8 +182,8 @@ describe("the Export dialog", () => {
     expect((req.pixels as number[]).length).toBe(160 * 120);
   });
 
-  test("Data and Report send their formats", async () => {
-    const { user, findByRole, getByRole, api, finish } = setup();
+  test("Data sends its format", async () => {
+    const { user, findByRole, getByRole, api } = setup();
     const dialog = await findByRole("dialog", { name: "Export" });
     await user.click(within(dialog).getByRole("tab", { name: "Data" }));
     await user.click(within(dialog).getByRole("radio", { name: /Thermal TIFF, 16-bit/ }));
@@ -179,16 +191,73 @@ describe("the Export dialog", () => {
     await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(1));
     const calls = (api.exportMedia as ReturnType<typeof mock>).mock.calls;
     expect((calls[0][0] as { kind: string }).kind).toBe("tiff");
-    await act(async () => finish("/tmp/a.tiff"));
+  });
 
+  test("Data › .DAT carries Live's correction for Rust to fold in", () => {
+    const correction = { offset_c: 2, gain: 1.05 };
+    const src: ExportSource = {
+      frame: generateDemoFrame(5),
+      palette: DEFAULT_PALETTES[0],
+      range: { mode: "auto" },
+      rad: { cal_offset: -271.5, cal_slope: 0.0105, emissivity: 0.95, reflected_temp_c: 22 },
+      pipeline: PIPELINE,
+      rois: [],
+      unit: "celsius",
+      correction,
+    };
+    const recordings = { video: VIDEO, timelapse: TIMELAPSE };
+    const dat = exportRequest(
+      { ...defaultExportChoices(), tab: "data", data: "dat" },
+      src,
+      recordings,
+    );
+    expect(dat.req.correction).toEqual(correction);
+    expect(dat.req.pixels).toBeUndefined();
+    // CSV sends the pixels with Live's (corrected) rad, so it needs nothing more.
+    const csv = exportRequest(
+      { ...defaultExportChoices(), tab: "data", data: "csv" },
+      src,
+      recordings,
+    );
+    expect(csv.req.correction).toBeUndefined();
+    const off = exportRequest(
+      { ...defaultExportChoices(), tab: "data", data: "dat" },
+      { ...src, correction: null },
+      recordings,
+    );
+    expect(off.req.correction).toBeNull();
+  });
+
+  test("Report writes the header with the frame and remembers title, site and inspector", async () => {
+    const { user, findByRole, getByRole, api, onReportHeaderChange } = setup();
+    const dialog = await findByRole("dialog", { name: "Export" });
     await user.click(within(dialog).getByRole("tab", { name: "Report" }));
     const panel = within(dialog).getByRole("tabpanel", { name: "Report" });
+    expect((within(panel).getByLabelText("Site") as HTMLInputElement).value).toBe("12 Elm Road");
     await user.type(within(panel).getByLabelText("Title"), "Board Rev C");
+    await user.type(within(panel).getByLabelText("Inspected by"), "M. R.");
+    await user.type(within(panel).getByLabelText("Notes"), "Under load");
     await user.click(within(panel).getByRole("button", { name: "Markdown" }));
     await user.click(getByRole("button", { name: "Export…" }));
-    await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(2));
-    const r = calls[1][0] as { kind: string; title: string };
-    expect([r.kind, r.title]).toEqual(["md", "Board Rev C"]);
+    await waitFor(() => expect(api.exportReport).toHaveBeenCalledTimes(1));
+    expect(api.exportMedia).not.toHaveBeenCalled();
+    const r = (api.exportReport as ReturnType<typeof mock>).mock.calls[0][0] as ReportRequest;
+    expect(r.format).toBe("md");
+    expect(r.header).toEqual({
+      title: "Board Rev C",
+      site: "12 Elm Road",
+      inspector: "M. R.",
+      date: "5 Dec 2026",
+      camera: "DIY-Thermocam",
+      notes: "Under load",
+    });
+    expect(r.captures).toHaveLength(1);
+    expect(r.captures[0].pixels).toHaveLength(160 * 120);
+    expect(onReportHeaderChange).toHaveBeenCalledWith({
+      title: "Board Rev C",
+      site: "12 Elm Road",
+      inspector: "M. R.",
+    });
   });
 
   test("a cancelled Save dialog leaves the dialog open with no message", async () => {

@@ -1,4 +1,5 @@
 import { type Platform, revealLabel, type ToastStore } from "@/app/Toasts";
+import type { TempCorrection } from "@/lib/correction";
 import type {
   Material,
   RecordingInfo,
@@ -15,7 +16,11 @@ import { baseName, type CommandError, commandError } from "@/lib/utils";
  */
 
 export interface CaptureApi {
-  snapshot(png: RenderSpec | null): Promise<SnapshotInfo>;
+  snapshot(
+    png: RenderSpec | null,
+    name?: string | null,
+    correction?: TempCorrection | null,
+  ): Promise<SnapshotInfo>;
   renderPng(
     source: RenderSource,
     spec: RenderSpec,
@@ -23,7 +28,12 @@ export interface CaptureApi {
   ): Promise<ArrayBuffer | { path: string }>;
   reveal(path: string): Promise<void>;
   writeClipboardPng(bytes: ArrayBuffer): Promise<void>;
-  recordStart(opts: { intervalMs?: number; sensorMaterial: Material | null }): Promise<{
+  recordStart(opts: {
+    intervalMs?: number;
+    sensorMaterial: Material | null;
+    name?: string | null;
+    correction?: TempCorrection | null;
+  }): Promise<{
     path: string;
   }>;
   recordStop(): Promise<RecordingInfo>;
@@ -42,6 +52,10 @@ export interface CaptureDeps {
   exportVideo: (info: RecordingInfo) => void;
   /** What the camera's sensor holds now (null = factory), stored with a recording. */
   sensorMaterial: () => Material | null;
+  /** The capture name ("Kitchen"), or null to name captures by date and time. */
+  captureName?: () => string | null;
+  /** The temperature correction while it is on; saved captures keep it in their calibration. */
+  correction?: () => TempCorrection | null;
   platform?: Platform;
 }
 
@@ -79,6 +93,8 @@ export interface CaptureActions {
   copyImage(source?: RenderSource): Promise<void>;
   savePng(source?: RenderSource): Promise<void>;
   recorder: Recorder;
+  /** Called after a snapshot is saved or a recording starts (the next name moves on). */
+  subscribeSaved(cb: () => void): () => void;
 }
 
 /** "36 s", "3 min 12 s", "1 h 04 min". */
@@ -111,9 +127,10 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
   const saveError = (e: CommandError, what: "save" | "record") => {
     const folderAction = [{ label: "Choose another folder", onClick: deps.chooseFolder }];
     if (e.kind === "read_only") {
+      // Also a missing permission or a macOS privacy block on Pictures: not only a read-only drive.
       toasts.show({
         tone: "error",
-        text: "Couldn’t save: the folder is read-only.",
+        text: "Couldn’t save: Studio can’t write to this folder.",
         actions: folderAction,
       });
     } else if (e.kind === "no_space" || e.kind === "low_disk") {
@@ -135,9 +152,17 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
     }
   };
 
+  // A saved capture already holds the correction in its calibration; only the camera's raw
+  // frame needs it applied.
+  const specFor = (source: RenderSource): RenderSpec => {
+    if (source === "latest") return deps.spec();
+    const { correction: _folded, ...spec } = deps.spec();
+    return spec;
+  };
+
   const copyImage = async (source: RenderSource = "latest") => {
     try {
-      const png = await api.renderPng(source, deps.spec(), {});
+      const png = await api.renderPng(source, specFor(source), {});
       if (!(png instanceof ArrayBuffer)) throw { kind: "other", detail: "no picture" };
       await api.writeClipboardPng(png);
       toasts.show({ tone: "ok", text: "Image copied" });
@@ -148,7 +173,7 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
 
   const savePng = async (source: RenderSource = "latest") => {
     try {
-      const res = await api.renderPng(source, deps.spec(), { dialog: true });
+      const res = await api.renderPng(source, specFor(source), { dialog: true });
       if (res instanceof ArrayBuffer) return;
       toasts.show({
         tone: "ok",
@@ -162,14 +187,22 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
     }
   };
 
+  const savedSubs = new Set<() => void>();
+  const announceSaved = () => {
+    for (const cb of savedSubs) cb();
+  };
+  const name = () => deps.captureName?.() ?? null;
+  const correction = () => deps.correction?.() ?? null;
+
   const snapshot = async () => {
     let saved: SnapshotInfo;
     try {
-      saved = await api.snapshot(deps.pngOnSnapshot() ? deps.spec() : null);
+      saved = await api.snapshot(deps.pngOnSnapshot() ? deps.spec() : null, name(), correction());
     } catch (err) {
       saveError(commandError(err), "save");
       return;
     }
+    announceSaved();
     const source: RenderSource = { kind: "local", path: saved.path };
     toasts.show({
       tone: "ok",
@@ -197,9 +230,9 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
     set({ mode: "starting", timelapse: intervalMs !== null });
     try {
       const sensorMaterial = deps.sensorMaterial();
-      const res = await api.recordStart(
-        intervalMs === null ? { sensorMaterial } : { intervalMs, sensorMaterial },
-      );
+      const named = { sensorMaterial, name: name(), correction: correction() };
+      const res = await api.recordStart(intervalMs === null ? named : { intervalMs, ...named });
+      announceSaved();
       set({
         mode: intervalMs === null ? "recording" : "timelapse",
         path: res.path,
@@ -276,6 +309,7 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
         state.mode === "timelapse" || (state.mode === "starting" && state.timelapse);
       if (state.mode !== "idle" && "path" in state && state.path !== info.path) return;
       set({ mode: "idle" });
+      announceSaved();
       const what = wasTimelapse ? "Time-lapse" : "Recording";
       const length = wasTimelapse ? `${info.frames} frames` : durationLabel(info.duration_ms);
       const exportAction = { label: "Export video…", onClick: () => deps.exportVideo(info) };
@@ -301,5 +335,12 @@ export function createCaptureActions(deps: CaptureDeps): CaptureActions {
     },
   };
 
-  return { snapshot, copyImage, savePng, recorder };
+  const subscribeSaved = (cb: () => void) => {
+    savedSubs.add(cb);
+    return () => {
+      savedSubs.delete(cb);
+    };
+  };
+
+  return { snapshot, copyImage, savePng, recorder, subscribeSaved };
 }

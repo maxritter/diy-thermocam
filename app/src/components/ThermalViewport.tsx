@@ -1,7 +1,26 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { isTypingTarget } from "@/app/shortcuts";
+import { bandColorAt } from "@/lib/bands";
+import { changeField, changeLut, changeNorm, type Reference } from "@/lib/changes";
 import { type ColorRange, shownRange } from "@/lib/colorRange";
 import type { FrameStore } from "@/lib/frameStore";
+import {
+  directionToView,
+  isUpright,
+  type Orientation,
+  orientationOf,
+  viewMatrix,
+  viewSize,
+  toSensor as viewToSensor,
+} from "@/lib/orientation";
 import { samplePalette } from "@/lib/palettes";
 import { perf } from "@/lib/perf";
 import {
@@ -20,7 +39,6 @@ import {
 } from "@/lib/regions";
 import {
   createViewportScratch,
-  matchesIsotherm,
   objectCToRaw,
   prepareDisplay16Bit,
   rawToObjectC,
@@ -38,6 +56,16 @@ import type {
 } from "@/lib/types";
 import { HoverLayer } from "./viewport/HoverLayer";
 import { RegionLayer } from "./viewport/RegionLayer";
+import "./viewport/viewTools.css";
+
+/** The change map instead of temperatures: each pixel against the pinned reference. */
+export interface ChangeView {
+  ref: Reference;
+  /** The reference's temperatures with the image's material. */
+  temps: Float32Array;
+  /** ± the scale's ends, °C. */
+  spanC: number;
+}
 
 export interface ThermalViewportProps {
   /** Where frames come from; the viewer draws every frame pushed into it. */
@@ -62,6 +90,12 @@ export interface ThermalViewportProps {
   /** Accessible name of the image. */
   label?: string;
   style?: CSSProperties;
+  /** Shows changes since a reference instead of temperatures (Live's Changes). */
+  changes?: ChangeView | null;
+  /** Drawn over the picture, under the regions (the webcam picture). */
+  underlay?: ReactNode;
+  /** On top of everything in the image (a banner, the line-up surface). */
+  overlay?: ReactNode;
   onRoisChange: (update: (rois: Roi[]) => Roi[]) => void;
   onSelectRoi: (id: string | null) => void;
   onToolChange: (tool: RoiTool) => void;
@@ -77,16 +111,26 @@ const GRAB_PX = 7;
 
 let regionSeq = 0;
 
-const RESIZE_CURSORS: Record<string, string> = {
-  nw: "nwse-resize",
-  se: "nwse-resize",
-  ne: "nesw-resize",
-  sw: "nesw-resize",
-  n: "ns-resize",
-  s: "ns-resize",
-  e: "ew-resize",
-  w: "ew-resize",
+const HANDLE_DIRECTIONS: Record<string, [number, number]> = {
+  nw: [-1, -1],
+  n: [0, -1],
+  ne: [1, -1],
+  e: [1, 0],
+  se: [1, 1],
+  s: [0, 1],
+  sw: [-1, 1],
+  w: [-1, 0],
 };
+
+/** The resize cursor for a box handle as it points on the turned image. */
+function resizeCursor(handle: string, o: Orientation): string {
+  const d = HANDLE_DIRECTIONS[handle];
+  if (!d) return "move";
+  const [x, y] = directionToView(d[0], d[1], o);
+  if (x === 0) return "ns-resize";
+  if (y === 0) return "ew-resize";
+  return x * y > 0 ? "nwse-resize" : "nesw-resize";
+}
 
 function sizeOf(frame: ThermalFrame | null): FrameSize {
   return frame ? { width: frame.width, height: frame.height } : { width: 160, height: 120 };
@@ -118,7 +162,12 @@ uniform int u_isoMode;
 uniform float u_isoLow;
 uniform float u_isoHigh;
 uniform vec3 u_isoColor;
-uniform vec2 u_flipRot;
+uniform int u_iso2Mode;
+uniform float u_iso2Low;
+uniform float u_iso2High;
+uniform vec3 u_iso2Color;
+uniform int u_turns;
+uniform int u_mirror;
 out vec4 outColor;
 
 const float PI = 3.14159265359;
@@ -196,23 +245,32 @@ float sampleField(usampler2D tex, vec2 uv, int mode) {
   return sampleLanczos3(tex, uv);
 }
 
+bool inBand(int mode, float v, float lo, float hi) {
+  if (mode == 1) return v >= hi;
+  if (mode == 2) return v <= lo;
+  if (mode == 3) return v >= lo && v <= hi;
+  return false;
+}
+
 void main() {
+  // v_uv is on screen; undo the clockwise quarter turns, then the mirror, to reach the sensor.
   vec2 uv = v_uv;
-  if (u_flipRot.x > 0.5) uv = 1.0 - uv;
-  if (u_flipRot.y > 0.5) uv.x = 1.0 - uv.x;
+  for (int i = 0; i < 3; i++) {
+    if (i >= u_turns) break;
+    uv = vec2(uv.y, 1.0 - uv.x);
+  }
+  if (u_mirror == 1) uv.x = 1.0 - uv.x;
 
   float vDisp = sampleField(u_disp, uv, u_mode);
+  vec3 col = texture(u_lut, vec2(vDisp, 0.5)).rgb;
 
-  // Isotherm ALWAYS evaluated against linear raw temperature before HEQ/USM!
-  bool isoHit = false;
-  if (u_isoMode > 0) {
+  // Highlight bands ALWAYS read the linear raw temperature before HEQ/USM; band 1 wins.
+  if (u_isoMode > 0 || u_iso2Mode > 0) {
     float vLin = sampleField(u_raw, uv, u_mode);
-    if (u_isoMode == 1 && vLin >= u_isoHigh) isoHit = true;
-    if (u_isoMode == 2 && vLin <= u_isoLow) isoHit = true;
-    if (u_isoMode == 3 && vLin >= u_isoLow && vLin <= u_isoHigh) isoHit = true;
+    if (inBand(u_isoMode, vLin, u_isoLow, u_isoHigh)) col = u_isoColor;
+    else if (inBand(u_iso2Mode, vLin, u_iso2Low, u_iso2High)) col = u_iso2Color;
   }
 
-  vec3 col = isoHit ? u_isoColor : texture(u_lut, vec2(vDisp, 0.5)).rgb;
   outColor = vec4(col, 1.0);
 }`;
 
@@ -226,7 +284,12 @@ interface CachedUniforms {
   u_isoLow: WebGLUniformLocation | null;
   u_isoHigh: WebGLUniformLocation | null;
   u_isoColor: WebGLUniformLocation | null;
-  u_flipRot: WebGLUniformLocation | null;
+  u_iso2Mode: WebGLUniformLocation | null;
+  u_iso2Low: WebGLUniformLocation | null;
+  u_iso2High: WebGLUniformLocation | null;
+  u_iso2Color: WebGLUniformLocation | null;
+  u_turns: WebGLUniformLocation | null;
+  u_mirror: WebGLUniformLocation | null;
 }
 
 interface WebGlHandles {
@@ -315,7 +378,12 @@ function initWebGl2(canvas: HTMLCanvasElement): WebGlHandles | null {
     u_isoLow: gl.getUniformLocation(program, "u_isoLow"),
     u_isoHigh: gl.getUniformLocation(program, "u_isoHigh"),
     u_isoColor: gl.getUniformLocation(program, "u_isoColor"),
-    u_flipRot: gl.getUniformLocation(program, "u_flipRot"),
+    u_iso2Mode: gl.getUniformLocation(program, "u_iso2Mode"),
+    u_iso2Low: gl.getUniformLocation(program, "u_iso2Low"),
+    u_iso2High: gl.getUniformLocation(program, "u_iso2High"),
+    u_iso2Color: gl.getUniformLocation(program, "u_iso2Color"),
+    u_turns: gl.getUniformLocation(program, "u_turns"),
+    u_mirror: gl.getUniformLocation(program, "u_mirror"),
   };
 
   // Bind sampler units once
@@ -365,6 +433,22 @@ interface PaintInputs {
   pipeline: DisplayPipeline;
   compareFrame: ThermalFrame | null;
   splitRatio: number;
+  changes: ChangeView | null;
+  changeLutBytes: Uint8Array | null;
+}
+
+const ISO_MODES = { off: 0, above: 1, below: 2, interval: 3 } as const;
+
+/** Each pixel's change since the reference as a 16-bit value for the change table. */
+function fillChangeMap(
+  frame: ThermalFrame,
+  rad: RadiometryParams,
+  ch: ChangeView,
+  field: Float32Array,
+  out: Uint16Array,
+): void {
+  changeField(frame, rad, ch.temps, field);
+  for (let i = 0; i < out.length; i++) out[i] = Math.round(changeNorm(field[i], ch.spanC) * 65535);
 }
 
 /**
@@ -391,6 +475,9 @@ export function ThermalViewport({
   zoom,
   label = "Live thermal image",
   style,
+  changes = null,
+  underlay,
+  overlay,
   onRoisChange,
   onSelectRoi,
   onToolChange,
@@ -417,6 +504,17 @@ export function ThermalViewport({
     }
     return out;
   }, [palette]);
+  const changeSpan = changes?.spanC ?? null;
+  const changeLutBytes = useMemo(
+    () => (changeSpan === null ? null : changeLut(changeSpan)),
+    [changeSpan],
+  );
+  const fieldRef = useRef(new Float32Array(0));
+
+  const turnedBy = orientationOf(pipeline);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one object per orientation, so layers re-render only when it changes.
+  const o = useMemo(() => turnedBy, [turnedBy.turns, turnedBy.mirror]);
+  const vsize = viewSize(size, o);
 
   // Everything the per-frame painter and the event handlers read, without re-subscribing.
   const paintRef = useRef<PaintInputs>({
@@ -427,10 +525,22 @@ export function ThermalViewport({
     pipeline,
     compareFrame,
     splitRatio,
+    changes,
+    changeLutBytes,
   });
-  paintRef.current = { palette, lutBytes, range, rad, pipeline, compareFrame, splitRatio };
-  const live = useRef({ rois, selectedRoiId, tool, gesture, draft, size, rad });
-  live.current = { rois, selectedRoiId, tool, gesture, draft, size, rad };
+  paintRef.current = {
+    palette,
+    lutBytes,
+    range,
+    rad,
+    pipeline,
+    compareFrame,
+    splitRatio,
+    changes,
+    changeLutBytes,
+  };
+  const live = useRef({ rois, selectedRoiId, tool, gesture, draft, size, rad, o });
+  live.current = { rois, selectedRoiId, tool, gesture, draft, size, rad, o };
   const handlers = useRef({ onRoisChange, onSelectRoi, onToolChange });
   handlers.current = { onRoisChange, onSelectRoi, onToolChange };
 
@@ -485,28 +595,52 @@ export function ThermalViewport({
     const cv = canvasRef.current;
     if (!cv || !frame) return false;
     const {
-      lutBytes: lut,
       range: rng,
       rad: r,
       pipeline: pipe,
       compareFrame: cmp,
+      changes: chIn,
+      changeLutBytes,
     } = paintRef.current;
     const sensorW = frame.width;
     const sensorH = frame.height;
+    const n = sensorW * sensorH;
     const [minRaw, maxRaw] = shownRange(rng, frame);
     const splitCol = cmp ? Math.round(sensorW * paintRef.current.splitRatio) : sensorW;
     const scratch = scratchRef.current;
-    prepareDisplay16Bit(
-      frame.pixels,
-      cmp ? cmp.pixels : null,
-      splitCol,
-      sensorW,
-      sensorH,
-      minRaw,
-      maxRaw,
-      pipe,
-      scratch,
-    );
+    const ch =
+      chIn &&
+      changeLutBytes &&
+      chIn.ref.width === sensorW &&
+      chIn.ref.height === sensorH &&
+      chIn.temps.length === n
+        ? chIn
+        : null;
+    const lut = ch && changeLutBytes ? changeLutBytes : paintRef.current.lutBytes;
+    const o = orientationOf(pipe);
+    if (ch) {
+      if (scratch.disp16.length !== n) {
+        scratch.disp16 = new Uint16Array(n);
+        scratch.raw16 = new Uint16Array(n);
+      }
+      if (fieldRef.current.length !== n) fieldRef.current = new Float32Array(n);
+      fillChangeMap(frame, r, ch, fieldRef.current, scratch.disp16);
+    } else {
+      prepareDisplay16Bit(
+        frame.pixels,
+        cmp ? cmp.pixels : null,
+        splitCol,
+        sensorW,
+        sensorH,
+        minRaw,
+        maxRaw,
+        pipe,
+        scratch,
+      );
+    }
+    // The change map has no highlight bands.
+    const band1 = ch ? null : pipe.isotherm;
+    const band2 = ch ? null : (pipe.isotherm2 ?? null);
 
     const handles = glRef.current;
     if (handles) {
@@ -537,15 +671,20 @@ export function ThermalViewport({
               ? 2
               : 3;
       gl.uniform1i(u.u_mode, modeNum);
-      gl.uniform2f(u.u_flipRot, pipe.rotate_180 ? 1 : 0, pipe.flip_horizontal ? 1 : 0);
+      gl.uniform1i(u.u_turns, o.turns);
+      gl.uniform1i(u.u_mirror, o.mirror ? 1 : 0);
       const rawSpan = Math.max(1, maxRaw - minRaw);
-      const iso = pipe.isotherm;
-      const isoModeNum =
-        iso.mode === "off" ? 0 : iso.mode === "above" ? 1 : iso.mode === "below" ? 2 : 3;
-      gl.uniform1i(u.u_isoMode, isoModeNum);
-      gl.uniform1f(u.u_isoLow, (objectCToRaw(iso.low_c, r) - minRaw) / rawSpan);
-      gl.uniform1f(u.u_isoHigh, (objectCToRaw(iso.high_c, r) - minRaw) / rawSpan);
-      gl.uniform3f(u.u_isoColor, iso.color[0] / 255, iso.color[1] / 255, iso.color[2] / 255);
+      const bands = [
+        [band1, u.u_isoMode, u.u_isoLow, u.u_isoHigh, u.u_isoColor],
+        [band2, u.u_iso2Mode, u.u_iso2Low, u.u_iso2High, u.u_iso2Color],
+      ] as const;
+      for (const [b, mode, lo, hi, color] of bands) {
+        gl.uniform1i(mode, b ? ISO_MODES[b.mode] : 0);
+        if (!b) continue;
+        gl.uniform1f(lo, (objectCToRaw(b.low_c, r) - minRaw) / rawSpan);
+        gl.uniform1f(hi, (objectCToRaw(b.high_c, r) - minRaw) / rawSpan);
+        gl.uniform3f(color, b.color[0] / 255, b.color[1] / 255, b.color[2] / 255);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return true;
     }
@@ -573,13 +712,16 @@ export function ThermalViewport({
     const data = off.img.data;
     const minC = rawToObjectC(minRaw, r);
     const maxC = rawToObjectC(maxRaw, r);
-    for (let i = 0; i < scratch.disp16.length; i++) {
-      const n = Math.min(255, scratch.disp16[i] >> 8);
-      const tempC = minC + (scratch.raw16[i] / 65535) * (maxC - minC);
-      let cr = lut[n * 4];
-      let cg = lut[n * 4 + 1];
-      let cb = lut[n * 4 + 2];
-      if (matchesIsotherm(pipe.isotherm, tempC)) [cr, cg, cb] = pipe.isotherm.color;
+    const anyBand = !!band1 && (band1.mode !== "off" || (!!band2 && band2.mode !== "off"));
+    for (let i = 0; i < n; i++) {
+      const k = Math.min(255, scratch.disp16[i] >> 8);
+      let cr = lut[k * 4];
+      let cg = lut[k * 4 + 1];
+      let cb = lut[k * 4 + 2];
+      if (anyBand) {
+        const hit = bandColorAt(pipe, minC + (scratch.raw16[i] / 65535) * (maxC - minC));
+        if (hit) [cr, cg, cb] = hit;
+      }
       data[i * 4] = cr;
       data[i * 4 + 1] = cg;
       data[i * 4 + 2] = cb;
@@ -590,15 +732,13 @@ export function ThermalViewport({
     ctx.imageSmoothingQuality = "high";
     ctx.save();
     ctx.clearRect(0, 0, cv.width, cv.height);
-    if (pipe.rotate_180) {
-      ctx.translate(cv.width, cv.height);
-      ctx.scale(-1, -1);
-    }
-    if (pipe.flip_horizontal) {
-      ctx.translate(cv.width, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(off.off, 0, 0, cv.width, cv.height);
+    // Sensor pixels → screen: the orientation's matrix, then stretched to the canvas.
+    const vs = viewSize({ width: sensorW, height: sensorH }, o);
+    const sx = cv.width / vs.width;
+    const sy = cv.height / vs.height;
+    const [a, b, c, d, e, f] = viewMatrix({ width: sensorW, height: sensorH }, o);
+    ctx.setTransform(sx * a, sy * b, sx * c, sy * d, sx * e, sy * f);
+    ctx.drawImage(off.off, 0, 0);
     ctx.restore();
     return true;
   }, []);
@@ -644,13 +784,27 @@ export function ThermalViewport({
       cv.height = canvasSize[1];
     }
     paint(store.getFrame());
-  }, [store, paint, canvasSize, lutBytes, range, rad, pipeline, compareFrame, splitRatio]);
+  }, [
+    store,
+    paint,
+    canvasSize,
+    lutBytes,
+    range,
+    rad,
+    pipeline,
+    compareFrame,
+    splitRatio,
+    changes,
+    changeLutBytes,
+  ]);
 
   // ---------- Pointer work ----------
 
+  /** The pointer on the (turned) image, in sensor coordinates, and the grab tolerance. */
   const toSensor = (e: { clientX: number; clientY: number }): { p: Pt; tol: number } => {
     const el = surfaceRef.current;
-    const { width: W, height: H } = live.current.size;
+    const { size: sz, o: ori } = live.current;
+    const { width: W, height: H } = viewSize(sz, ori);
     if (!el) return { p: [0, 0], tol: 1 };
     const rect = el.getBoundingClientRect();
     const rw = rect.width || W;
@@ -659,7 +813,8 @@ export function ThermalViewport({
     const fy = ((e.clientY - rect.top) / rh) * H;
     const x = Number.isFinite(fx) ? Math.max(0, Math.min(W, fx)) : 0;
     const y = Number.isFinite(fy) ? Math.max(0, Math.min(H, fy)) : 0;
-    return { p: [x, y], tol: Math.max(0.75, (GRAB_PX * W) / rw) };
+    const p: Pt = isUpright(ori) ? [x, y] : viewToSensor([x, y], sz, ori);
+    return { p, tol: Math.max(0.75, (GRAB_PX * W) / rw) };
   };
 
   const startGesture = useCallback((g: Gesture | null) => {
@@ -789,7 +944,7 @@ export function ThermalViewport({
       const hit = hitTest(live.current.rois, p, tol, live.current.selectedRoiId);
       if (hit?.part === "body") cursor = "move";
       else if (hit?.part === "handle")
-        cursor = hit.handle.kind === "box" ? (RESIZE_CURSORS[hit.handle.h] ?? "move") : "grab";
+        cursor = hit.handle.kind === "box" ? resizeCursor(hit.handle.h, live.current.o) : "grab";
     }
     if (el.style.cursor !== cursor) el.style.cursor = cursor;
   };
@@ -892,7 +1047,12 @@ export function ThermalViewport({
       ref={surfaceRef}
       className="st-img"
       data-viewport-surface=""
-      style={{ ...style, transform: zoom !== 1 ? `scale(${zoom})` : undefined }}
+      style={{
+        aspectRatio: `${vsize.width} / ${vsize.height}`,
+        ...style,
+        transform: zoom !== 1 ? `scale(${zoom})` : undefined,
+      }}
+      data-orientation={isUpright(o) ? undefined : `${o.turns * 90}${o.mirror ? "m" : ""}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishGesture}
@@ -910,6 +1070,7 @@ export function ThermalViewport({
         role="img"
         aria-label={label}
       />
+      {underlay}
       {compareFrame ? (
         <svg
           className="st-ov"
@@ -941,8 +1102,17 @@ export function ThermalViewport({
         renamingId={renamingId}
         onStartRename={setRenamingId}
         onRename={onRename}
+        orientation={o}
+        changeRef={changes?.ref ?? null}
       />
-      <HoverLayer store={store} size={size} preview={preview} polygonDraft={draft} />
+      <HoverLayer
+        store={store}
+        size={size}
+        orientation={o}
+        preview={preview}
+        polygonDraft={draft}
+      />
+      {overlay}
     </div>
   );
 }

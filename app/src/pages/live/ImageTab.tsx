@@ -3,13 +3,14 @@ import {
   ChartColumn,
   FlipHorizontal2,
   Focus,
-  Highlighter,
   Image as ImageIcon,
   Lock,
   Palette as PaletteIcon,
+  RotateCcw,
   RotateCw,
   Scaling,
   Sparkles,
+  SquareDashed,
   Thermometer,
   Upload,
   Waves,
@@ -20,11 +21,11 @@ import { Segmented } from "@/app/ui/Segmented";
 import { SettingRow } from "@/app/ui/SettingRow";
 import { type ColorRange, RAW_LIMITS, rangeAfterDragStart, shownRange } from "@/lib/colorRange";
 import type { FrameStore } from "@/lib/frameStore";
+import { orientationOf, turned } from "@/lib/orientation";
 import { paletteGradientCss } from "@/lib/palettes";
 import { objectCToRaw, rawToObjectC } from "@/lib/thermal";
 import type {
   DisplayPipeline,
-  IsothermMode,
   Palette,
   RadiometryParams,
   SpatialFilter,
@@ -32,7 +33,10 @@ import type {
   UpscaleMethod,
 } from "@/lib/types";
 import { useSampledFrame } from "@/lib/useFrame";
+import { type ChangesControls, ChangesGroup } from "./ChangesGroup";
 import { Switch, TempField } from "./fields";
+import { HighlightGroup } from "./HighlightGroup";
+import { type WebcamControls, WebcamGroup } from "./WebcamGroup";
 
 export interface ImageTabProps {
   store: FrameStore;
@@ -48,6 +52,45 @@ export interface ImageTabProps {
   unit: TempUnit;
   pipeline: DisplayPipeline;
   onPipelineChange: (pipeline: DisplayPipeline) => void;
+  /** Live only: changes since a pinned reference. */
+  changes?: ChangesControls;
+  /** Live only: a webcam's picture over the image. */
+  webcam?: WebcamControls;
+}
+
+/** Rotate: turn left, the angle, turn right (`live.html#rotate`). */
+function RotateStepper({
+  pipeline,
+  onPipelineChange,
+}: Pick<ImageTabProps, "pipeline" | "onPipelineChange">): React.JSX.Element {
+  const { turns } = orientationOf(pipeline);
+  const turn = (step: 1 | -1) =>
+    onPipelineChange({ ...pipeline, rotate_180: false, quarter_turns: turned(turns, step) });
+  return (
+    <fieldset className="lv-stepper" aria-label="Rotate">
+      <button
+        className="st-icon-btn"
+        type="button"
+        aria-label="Turn left"
+        title="Turn left"
+        onClick={() => turn(-1)}
+      >
+        <RotateCcw {...SM} />
+      </button>
+      <span className="v" aria-live="polite">
+        {turns * 90}°
+      </span>
+      <button
+        className="st-icon-btn"
+        type="button"
+        aria-label="Turn right"
+        title="Turn right"
+        onClick={() => turn(1)}
+      >
+        <RotateCw {...SM} />
+      </button>
+    </fieldset>
+  );
 }
 
 const SM = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -107,13 +150,6 @@ export const DENOISE: { id: SpatialFilter; label: string }[] = [
   { id: "gaussian3x3", label: "Gaussian 3×3" },
   { id: "median3x3", label: "Median 3×3" },
   { id: "box3x3", label: "Box 3×3" },
-];
-
-const HIGHLIGHT: { id: IsothermMode; label: string }[] = [
-  { id: "off", label: "Off" },
-  { id: "above", label: "Above a temperature" },
-  { id: "below", label: "Below a temperature" },
-  { id: "interval", label: "Between two temperatures" },
 ];
 
 function Swatch({
@@ -312,9 +348,6 @@ export function ImageTab(props: ImageTabProps): React.JSX.Element {
     props.onRangeChange(rangeAfterDragStart(range, [loRaw, hiRaw]));
   };
 
-  const iso = pipeline.isotherm;
-  const setIso = (patch: Partial<typeof iso>) =>
-    onPipelineChange({ ...pipeline, isotherm: { ...iso, ...patch } });
   const set = (patch: Partial<DisplayPipeline>) => onPipelineChange({ ...pipeline, ...patch });
   const sharpen = Math.round(pipeline.sharpen_amount * 100);
 
@@ -377,66 +410,13 @@ export function ImageTab(props: ImageTabProps): React.JSX.Element {
         </p>
       </Group>
 
-      <Group icon={Highlighter} title="Highlight">
-        <label className="st-field">
-          <span className="st-vh">Highlight</span>
-          <select
-            className="st-select"
-            aria-label="Highlight"
-            value={iso.mode}
-            onChange={(e) => setIso({ mode: e.target.value as IsothermMode })}
-          >
-            {HIGHLIGHT.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {iso.mode === "above" ? (
-          <label className="st-field">
-            <span>Above</span>
-            <TempField
-              label="Highlight above"
-              valueC={iso.high_c}
-              unit={unit}
-              onCommit={(c) => setIso({ high_c: c })}
-            />
-          </label>
-        ) : iso.mode === "below" ? (
-          <label className="st-field">
-            <span>Below</span>
-            <TempField
-              label="Highlight below"
-              valueC={iso.low_c}
-              unit={unit}
-              onCommit={(c) => setIso({ low_c: c })}
-            />
-          </label>
-        ) : iso.mode === "interval" ? (
-          <div className="st-two">
-            <label className="st-field">
-              <span>From</span>
-              <TempField
-                label="Highlight from"
-                valueC={iso.low_c}
-                unit={unit}
-                onCommit={(c) => setIso({ low_c: Math.min(c, iso.high_c) })}
-              />
-            </label>
-            <label className="st-field">
-              <span>To</span>
-              <TempField
-                label="Highlight to"
-                valueC={iso.high_c}
-                unit={unit}
-                onCommit={(c) => setIso({ high_c: Math.max(c, iso.low_c) })}
-              />
-            </label>
-          </div>
-        ) : null}
-        <p className="st-hint">Paints one band in a bright color.</p>
-      </Group>
+      <HighlightGroup
+        pipeline={pipeline}
+        unit={unit}
+        loC={loC}
+        hiC={hiC}
+        onPipelineChange={onPipelineChange}
+      />
 
       <Group icon={ImageIcon} title="Image options" aside="Display only" collapsible defaultOpen>
         <div className="st-rows-set">
@@ -508,16 +488,10 @@ export function ImageTab(props: ImageTabProps): React.JSX.Element {
             }
           />
           <SettingRow
-            icon={RotateCw}
-            title="Rotate 180°"
-            desc="This view and its exports"
-            control={
-              <Switch
-                label="Rotate 180°"
-                checked={pipeline.rotate_180}
-                onChange={(on) => set({ rotate_180: on })}
-              />
-            }
+            icon={SquareDashed}
+            title="Rotate"
+            desc="Image and regions"
+            control={<RotateStepper pipeline={pipeline} onPipelineChange={onPipelineChange} />}
           />
           <SettingRow
             icon={FlipHorizontal2}
@@ -533,6 +507,14 @@ export function ImageTab(props: ImageTabProps): React.JSX.Element {
           />
         </div>
       </Group>
+
+      {props.changes ? (
+        <ChangesGroup
+          controls={{ ...props.changes, canPin: props.changes.canPin && !!frame }}
+          unit={unit}
+        />
+      ) : null}
+      {props.webcam ? <WebcamGroup c={props.webcam} /> : null}
     </div>
   );
 }

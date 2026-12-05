@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { type AppUpdaterState, formatBytesMb, STUDIO_RELEASES_URL } from "@/lib/appUpdater";
+import { reportDate } from "./ExportDialog";
 import { ReleaseNotes } from "./ReleaseNotes";
 
 export interface UpdateDialogProps {
@@ -23,11 +24,12 @@ export interface UpdateDialogProps {
   onOpenReleases: (url: string) => void;
 }
 
-function formatPublishedDate(raw: string | null): string | null {
+/** "5 Dec 2026": day first, like the Captures library and reports. */
+export function formatPublishedDate(raw: string | null, locale?: string): string | null {
   if (!raw) return null;
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return reportDate(d, locale);
 }
 
 function dialogTitle(state: AppUpdaterState): string {

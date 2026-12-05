@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Copy, Download, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CaptureItem,
@@ -28,7 +28,21 @@ import {
 import { rowStat } from "@/lib/regions";
 import { fromCelsius } from "@/lib/thermal";
 import type { Material, ThermalFrame } from "@/lib/types";
-import { chartLines, LineChart } from "@/pages/live/ChartDrawer";
+import {
+  ChartTools,
+  chartLines,
+  LineChart,
+  MarkerStats,
+  saveChartImage,
+  useHeight,
+} from "@/pages/live/ChartDrawer";
+import {
+  type Markers,
+  markedSpan,
+  NO_MARKERS,
+  spanDuration,
+  statRows,
+} from "@/pages/live/chartMarkers";
 import { CaptureView } from "./CaptureView";
 import { ExportMenu } from "./ExportMenu";
 import { type Edits, editsFromSidecar, originalEdits, radFor, useCaptureEdits } from "./edits";
@@ -45,7 +59,6 @@ import {
 } from "./OpenedCapture";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
-const SM = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
 
 type Loaded =
   | { status: "copying"; done: number; total: number }
@@ -363,6 +376,31 @@ function Player(
     timed ? formatClock(f * xMax) : String(Math.round(f * (rec.frames - 1)) + 1),
   );
 
+  // Markers A and B, in the chart's x units: ms into the recording, or frame indexes.
+  const [markers, setMarkers] = useState<Markers>(NO_MARKERS);
+  const chartRef = useRef<SVGSVGElement | null>(null);
+  const [statsRef, statsH] = useHeight<HTMLDivElement>();
+  const markerLabel = (t: number) => (timed ? formatClock(t) : `frame ${Math.round(t) + 1}`);
+  const marked = series ? markedSpan(markers) : null;
+  const markerStats = marked
+    ? {
+        span: `${markerLabel(marked[0])} → ${markerLabel(marked[1])} · ${
+          timed
+            ? spanDuration(marked[1] - marked[0])
+            : `${Math.round(marked[1] - marked[0]) + 1} frames`
+        }`,
+        rows: statRows(
+          lines,
+          (key) =>
+            plots
+              .find((p) => p.key === key)
+              ?.points.filter((s) => s.t >= marked[0] && s.t <= marked[1]) ?? [],
+          props.unit,
+          timed,
+        ),
+      }
+    : null;
+
   const copyChart = () => {
     if (!series) return;
     const head = ["frame", "t_ms", ...lines.map((l) => l.label)];
@@ -397,28 +435,35 @@ function Player(
   );
 
   const drawer = chartOpen ? (
-    <div className="st-drawer" style={{ gridTemplateColumns: "minmax(0, 1fr)", height: 190 }}>
-      <section className="st-card" aria-label="Readings over the whole recording">
+    <div
+      className="st-drawer"
+      style={{
+        gridTemplateColumns: "minmax(0, 1fr)",
+        height: 206 + (markerStats ? statsH + 8 : 0),
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && (markers.a !== null || markers.b !== null)) {
+          e.preventDefault();
+          e.stopPropagation();
+          setMarkers(NO_MARKERS);
+        }
+      }}
+    >
+      <section
+        className={`st-card${markerStats ? " has-stats" : ""}`}
+        aria-label="Readings over the whole recording"
+      >
         <div className="st-card-h">
           <h3>Over time</h3>
           <div className="st-row-actions">
-            <button
-              className="tc-btn tc-btn-sm tc-btn-ghost"
-              type="button"
+            <ChartTools
               disabled={!series}
-              onClick={copyChart}
-            >
-              <Copy {...SM} />
-              Copy
-            </button>
-            <button
-              className="tc-btn tc-btn-sm tc-btn-ghost"
-              type="button"
-              onClick={() => exportAs("series-csv")}
-            >
-              <Download {...SM} />
-              Save CSV…
-            </button>
+              onCopy={copyChart}
+              onSavePng={() =>
+                void saveChartImage(chartRef.current, lines, (text) => props.notify(text))
+              }
+              onSaveCsv={() => exportAs("series-csv")}
+            />
           </div>
         </div>
         <div className="st-legend">
@@ -448,7 +493,30 @@ function Player(
               ? `Each line over the whole ${Math.round(lengthMs / 1000)}-second recording, with a line at the current frame, ${clock(ps.index)} in`
               : `Each line over all ${rec.frames} frames, with a line at frame ${ps.index + 1}`
           }
+          svgRef={chartRef}
+          markers={
+            series
+              ? {
+                  value: markers,
+                  onChange: setMarkers,
+                  label: markerLabel,
+                  min: 0,
+                  max: xMax,
+                  step: timed ? 1000 : 1,
+                  bigStep: timed ? 10_000 : 10,
+                }
+              : undefined
+          }
         />
+        {markerStats ? (
+          <div ref={statsRef}>
+            <MarkerStats
+              span={markerStats.span}
+              rows={markerStats.rows}
+              onRemove={() => setMarkers(NO_MARKERS)}
+            />
+          </div>
+        ) : null}
       </section>
     </div>
   ) : null;

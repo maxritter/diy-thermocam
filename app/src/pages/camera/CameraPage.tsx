@@ -38,6 +38,7 @@ import {
   cameraFirmwareUpdater,
   cameraModelLabel,
 } from "@/lib/cameraFirmwareUpdater";
+import { RANGE_LIMITS_C } from "@/lib/correction";
 import { getSensorMaterial, useMaterialSync } from "@/lib/sensorMaterial";
 import type { ButtonAction } from "@/lib/settings";
 import { fromCelsius, unitSymbol } from "@/lib/thermal";
@@ -49,6 +50,7 @@ import type {
   PerfTelemetry,
   TempUnit,
 } from "@/lib/types";
+import { AccuracyCard, type CorrectionControl } from "./AccuracyCard";
 import { Diagnostics, selfTestFailures, selfTestText } from "./Diagnostics";
 import {
   chooseFirmwareFile,
@@ -92,6 +94,8 @@ export interface CameraPageProps {
   onOpenFirmwareUpdate?: () => void;
   /** Current online firmware check state (defaults to singleton store). */
   firmwareUpdateState?: CameraFirmwareState;
+  /** The Accuracy card: the temperature correction for this camera and measuring range. */
+  correction?: CorrectionControl;
 }
 
 const POLL_MS = 5000;
@@ -227,6 +231,7 @@ export function CameraPage({
   onReconnect,
   onOpenFirmwareUpdate,
   firmwareUpdateState,
+  correction,
 }: CameraPageProps): React.JSX.Element {
   const connected = state === "camera" || state === "demo";
   const demo = state === "demo";
@@ -555,6 +560,14 @@ export function CameraPage({
               }
             />
           </GroupCard>
+
+          {correction ? (
+            <AccuracyCard
+              control={correction}
+              unit={unit}
+              rangeText={rangeLabel(...RANGE_LIMITS_C[correction.range], unit)}
+            />
+          ) : null}
 
           <GroupCard title="Capture button">
             <SettingRow

@@ -26,6 +26,8 @@ export interface ToastAction {
   onClick: () => void;
   /** Keep the message after the click (it is dismissed by default). */
   keepOpen?: boolean;
+  /** An icon button instead of a word; the label becomes its tooltip and name. */
+  icon?: LucideIcon;
 }
 
 export interface ToastInput {
@@ -39,6 +41,8 @@ export interface ToastInput {
   key?: string;
   /** Stays until its cause goes away (dismissed by key), like update mode. */
   sticky?: boolean;
+  /** Shows a Dismiss button (errors and alarms always have one). */
+  dismissible?: boolean;
 }
 
 export interface ToastItem extends ToastInput {
@@ -151,24 +155,42 @@ function ToastView({ t, store }: { t: ToastItem; store: ToastStore }): React.JSX
       ) : (
         <span className="tt-text">{t.text}</span>
       )}
-      {(t.actions ?? []).map((a) => (
-        <button
-          key={a.label}
-          className="tc-btn tc-btn-sm tc-btn-ghost"
-          type="button"
-          onClick={() => {
-            if (!a.keepOpen) store.dismiss(t.id);
-            a.onClick();
-          }}
-        >
-          {a.label}
-        </button>
-      ))}
-      {urgent ? (
+      {(t.actions ?? []).map((a) => {
+        const click = () => {
+          if (!a.keepOpen) store.dismiss(t.id);
+          a.onClick();
+        };
+        if (a.icon) {
+          const ActionIcon = a.icon;
+          return (
+            <button
+              key={a.label}
+              className="st-icon-btn tt-close"
+              type="button"
+              aria-label={a.label}
+              title={a.label}
+              onClick={click}
+            >
+              <ActionIcon size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          );
+        }
+        return (
+          <button
+            key={a.label}
+            className="tc-btn tc-btn-sm tc-btn-ghost"
+            type="button"
+            onClick={click}
+          >
+            {a.label}
+          </button>
+        );
+      })}
+      {urgent || t.dismissible ? (
         <button
           className="st-icon-btn tt-close"
           type="button"
-          aria-label="Close message"
+          aria-label={urgent ? "Close message" : "Dismiss"}
           onClick={() => store.dismiss(t.id)}
         >
           <X size={14} strokeWidth={1.75} aria-hidden="true" />

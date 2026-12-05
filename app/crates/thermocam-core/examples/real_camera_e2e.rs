@@ -357,6 +357,7 @@ fn run_session(
         flip_horizontal: false,
         histogram_eq: false,
         isotherm: IsothermConfig::default(),
+        ..DisplayPipeline::default()
     };
     let rois = vec![
         Roi {

@@ -331,7 +331,7 @@ function shaLine(sha: string, bytes: number, blocks: number): string {
 
 export interface FirmwareDialogProps {
   hello: HelloResp | null;
-  /** "Thermocam V4", "Demo camera" or null without a camera. */
+  /** "Thermocam V3/V4", "Demo camera" or null without a camera. */
   cameraLabel: string | null;
   /** The connected camera's port, if any. */
   port: string | null;

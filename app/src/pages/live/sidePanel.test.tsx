@@ -55,6 +55,8 @@ const PIPELINE: DisplayPipeline = {
   flip_horizontal: false,
   histogram_eq: false,
   isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
+  isotherm2: { mode: "off", low_c: 40, high_c: 60, color: [56, 189, 248] },
+  quarter_turns: 0,
 };
 
 interface Seen {
@@ -158,8 +160,9 @@ describe("Image options", () => {
     expect(seen.pipeline.sharpen_amount).toBeCloseTo(0.8);
     await user.click(getByRole("switch", { name: "Boost contrast" }));
     expect(seen.pipeline.histogram_eq).toBe(true);
-    await user.click(getByRole("switch", { name: "Rotate 180°" }));
-    expect(seen.pipeline.rotate_180).toBe(true);
+    await user.click(getByRole("button", { name: "Turn left" }));
+    expect(seen.pipeline.quarter_turns).toBe(3);
+    expect(seen.pipeline.rotate_180).toBe(false);
     await user.click(getByRole("switch", { name: "Mirror" }));
     expect(seen.pipeline.flip_horizontal).toBe(true);
   });

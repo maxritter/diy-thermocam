@@ -166,7 +166,7 @@ export function Shell({
   }, []);
 
   const current = PAGES.find((p) => p.id === page) ?? PAGES[0];
-  const cameraName = cameraTitle(camera.state);
+  const cameraName = cameraTitle(camera.state, camera.model);
   useEffect(() => {
     void applyWindowTitle(windowTitle(current.label, cameraName));
   }, [current.label, cameraName]);

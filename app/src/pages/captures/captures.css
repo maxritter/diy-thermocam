@@ -919,3 +919,230 @@
   height: 28px;
   font-size: 12px;
 }
+
+/* Export several captures at once (captures.html#batch-export). */
+.cp-bx .cp-bx-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.cp-bx-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.cp-bx-thumbs {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.cp-bx-thumb {
+  flex: none;
+  width: 112px;
+}
+
+.cp-bx-thumb .pic {
+  display: block;
+  width: 112px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface-2);
+}
+
+.cp-bx-thumb .nm {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--tc-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-bx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin: 0 0 22px auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface-2);
+  color: var(--tc-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* What to save: one tile per kind of file. */
+.cp-bx-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cp-bx-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface);
+  color: var(--tc-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cp-bx-tile:hover {
+  border-color: var(--tc-border-strong);
+  color: var(--tc-text);
+}
+
+.cp-bx-tile .kind {
+  color: var(--tc-text-dim);
+}
+
+.cp-bx-tile .ck {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  color: var(--tc-accent);
+}
+
+.cp-bx-tile[aria-pressed="true"] {
+  border-color: var(--tc-accent-line);
+  background: var(--tc-accent-soft);
+  color: var(--tc-text);
+}
+
+.cp-bx-tile[aria-pressed="true"] .kind {
+  color: var(--tc-accent);
+}
+
+.cp-bx-tile[aria-pressed="true"] .ck {
+  display: block;
+}
+
+.cp-bx-ctl {
+  gap: 6px;
+}
+
+/* Icon-only toggles; the tooltip carries the word. */
+.st-seg.sm.cp-bx-icons button {
+  width: 26px;
+  padding: 0;
+}
+
+/* The Report part, shown while its tile is on. */
+.cp-bx-sub {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-head);
+}
+
+.cp-bx-sub-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cp-bx-sub-ic {
+  color: var(--tc-text-muted);
+}
+
+.cp-bx-sub-h .end {
+  margin-left: auto;
+}
+
+.cp-bx-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+}
+
+.cp-bx-fields .wide {
+  grid-column: 1 / -1;
+}
+
+.cp-bx-notes.st-input {
+  height: auto;
+  padding: 8px 9px;
+  resize: vertical;
+}
+
+/* An input led by an icon that names it. */
+.cp-iconin {
+  position: relative;
+  display: block;
+}
+
+.cp-iconin .lead {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--tc-text-dim);
+  pointer-events: none;
+}
+
+.cp-iconin > .st-input {
+  width: 100%;
+  padding-left: 30px;
+}
+
+/* While exporting: the capture, its count, and the bar. */
+.cp-bx .cp-bx-progress {
+  display: grid;
+  gap: 10px;
+}
+
+.cp-bx-now {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.cp-bx-count {
+  color: var(--tc-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-bx-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tc-surface-3);
+  overflow: hidden;
+}
+
+.cp-bx-bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tc-accent);
+  transition: width 0.2s ease-out;
+}

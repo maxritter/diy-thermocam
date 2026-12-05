@@ -109,6 +109,44 @@ impl Default for RadiometryParams {
     }
 }
 
+/// A camera's temperature correction, found against references of known temperature:
+/// `corrected = gain × reading + offset_c`, applied to the camera's apparent temperature
+/// before any material. It is the same as a new calibration line, so every reading, range
+/// and export that uses the calibration is corrected once. Twin of `app/src/lib/correction.ts`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct TempCorrection {
+    pub offset_c: f32,
+    #[serde(default = "unit_gain")]
+    pub gain: f32,
+}
+
+fn unit_gain() -> f32 {
+    1.0
+}
+
+impl TempCorrection {
+    #[must_use]
+    pub fn is_identity(self) -> bool {
+        self.offset_c.abs() < 1e-6 && (self.gain - 1.0).abs() < 1e-6
+    }
+
+    /// The corrected calibration `(cal_offset, cal_slope)`.
+    #[must_use]
+    pub fn apply(self, cal_offset: f32, cal_slope: f32) -> (f32, f32) {
+        let gain = if self.gain.is_finite() && self.gain > 0.0 {
+            self.gain
+        } else {
+            1.0
+        };
+        let offset = if self.offset_c.is_finite() {
+            self.offset_c
+        } else {
+            0.0
+        };
+        (cal_offset * gain + offset, cal_slope * gain)
+    }
+}
+
 /// Convert raw Lepton T-Linear count to apparent blackbody temperature in °C.
 #[inline]
 #[must_use]

@@ -7,6 +7,7 @@ import { currentPlatform, Toasts, toasts } from "@/app/Toasts";
 import { UpdateDialog } from "@/app/UpdateDialog";
 import {
   type AlarmRule,
+  afterFiring,
   alarmBanner,
   alarmMessage,
   alarmSentence,
@@ -16,19 +17,30 @@ import {
   TARGET_COLDEST,
   TARGET_HOTTEST,
 } from "@/lib/alarms";
+import { playAlarmTone, primeAlarmTone } from "@/lib/alarmTone";
 import { cameraApi } from "@/lib/api/camera";
 import type { CaptureItem } from "@/lib/api/captures";
 import { capturesApi } from "@/lib/api/captures";
 import { appUpdater } from "@/lib/appUpdater";
 import { backend, isTauriRuntime, type SessionLogSample } from "@/lib/backend";
 import { handleCameraEvent } from "@/lib/cameraEvents";
-import { cameraFirmwareUpdater } from "@/lib/cameraFirmwareUpdater";
+import { cameraFirmwareUpdater, cameraModelLabel } from "@/lib/cameraFirmwareUpdater";
 import type { ColorRange } from "@/lib/colorRange";
 import { chipState, connectedPort, createConnection, liveConnection } from "@/lib/connection";
+import {
+  activeCorrection,
+  applyCorrection,
+  correctionKey,
+  plainCorrection,
+  rangeOfSlope,
+  type SavedCorrection,
+} from "@/lib/correction";
 import { frameStore } from "@/lib/frameStore";
 import { ensureNotifyPermission, systemNotify } from "@/lib/notify";
+import { renderOrientation } from "@/lib/orientation";
 import { DEFAULT_PALETTES } from "@/lib/palettes";
 import { perf } from "@/lib/perf";
+import { DEFAULT_PIPELINE } from "@/lib/pipeline";
 import { rowValue } from "@/lib/regions";
 import { getSensorMaterial, useSensorMaterial } from "@/lib/sensorMaterial";
 import { liveSeries } from "@/lib/series";
@@ -130,15 +142,7 @@ export function App(): React.JSX.Element {
     emissivity: 0.95,
     reflected_temp_c: 22.0,
   });
-  const [pipeline, setPipeline] = useState<DisplayPipeline>({
-    filter: "none",
-    upscaler: "edge_preserve",
-    sharpen_amount: 0.45,
-    rotate_180: false,
-    flip_horizontal: false,
-    histogram_eq: false,
-    isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
-  });
+  const [pipeline, setPipeline] = useState<DisplayPipeline>(DEFAULT_PIPELINE);
 
   const [rois, setRois] = useState<Roi[]>([]);
   const [selectedRoiId, setSelectedRoiId] = useState<string | null>(null);
@@ -190,12 +194,24 @@ export function App(): React.JSX.Element {
   roisRef.current = rois;
   // Every reading undoes what the camera's sensor holds (null = factory) before Live's material.
   const sensorMaterial = useSensorMaterial();
+  // The camera's temperature correction for its measuring range, while it is on: a new
+  // calibration line, so readings, ranges, highlights, charts, alarms and exports use it once.
+  // `rad` keeps the camera's own calibration; `liveRad` is what everything reads with.
+  const [cameraId, setCameraId] = useState<string | null>(null);
+  const cameraIdRef = useRef(cameraId);
+  cameraIdRef.current = cameraId;
+  const measuringRange = rangeOfSlope(rad.cal_slope);
+  const correction = activeCorrection(settings.corrections, cameraId, measuringRange);
+  const correctionRef = useRef(correction);
+  correctionRef.current = correction;
   const liveRad = useMemo<RadiometryParams>(
-    () => ({ ...rad, sensor_material: sensorMaterial }),
-    [rad, sensorMaterial],
+    () => ({ ...rad, ...applyCorrection(rad, correction), sensor_material: sensorMaterial }),
+    [rad, correction, sensorMaterial],
   );
   const radRef = useRef<RadiometryParams>(liveRad);
   radRef.current = liveRad;
+  const cameraCalRef = useRef({ cal_offset: rad.cal_offset, cal_slope: rad.cal_slope });
+  cameraCalRef.current = { cal_offset: rad.cal_offset, cal_slope: rad.cal_slope };
   const pipelineRef = useRef(pipeline);
   pipelineRef.current = pipeline;
   const palettesRef = useRef(palettes);
@@ -217,6 +233,16 @@ export function App(): React.JSX.Element {
     setSettings(next);
     void backend.saveSettings(next).catch(() => {});
   }, []);
+
+  // The correction kept for this camera and measuring range (on or off), and keeping a new one.
+  const savedCorrection = cameraId
+    ? (settings.corrections[correctionKey(cameraId, measuringRange)] ?? null)
+    : null;
+  const saveCorrection = (c: SavedCorrection) => {
+    if (!cameraId) return;
+    const key = correctionKey(cameraId, measuringRange);
+    updateSettings({ corrections: { ...settingsRef.current.corrections, [key]: c } });
+  };
 
   useEffect(() => {
     let active = true;
@@ -305,13 +331,16 @@ export function App(): React.JSX.Element {
         unit: settingsRef.current.unit,
       },
       scale: 4,
+      orientation: renderOrientation(pipelineRef.current),
+      // Rust renders from the camera's raw frame, whose calibration is uncorrected.
+      correction: plainCorrection(correctionRef.current),
     };
   }, []);
 
   const [actions] = useState(() =>
     createCaptureActions({
       api: {
-        snapshot: (png) => backend.snapshot(png),
+        snapshot: (png, name, correction) => backend.snapshot(png, name, correction),
         renderPng: (source, spec, opts) => backend.renderPng(source, spec, opts),
         reveal: (path) => capturesApi.revealInFolder(path),
         writeClipboardPng,
@@ -328,6 +357,11 @@ export function App(): React.JSX.Element {
         setExportOpen(true);
       },
       sensorMaterial: () => getSensorMaterial(),
+      captureName: () => {
+        const s = settingsRef.current;
+        return s.capture_naming === "name" ? s.capture_name : null;
+      },
+      correction: () => plainCorrection(correctionRef.current),
       platform: currentPlatform(),
     }),
   );
@@ -391,6 +425,8 @@ export function App(): React.JSX.Element {
         void actions.snapshot();
       } else if (rule.action === "record" && actions.recorder.get().mode === "idle") {
         void actions.recorder.startVideo();
+      } else if (rule.action === "sound") {
+        playAlarmTone();
       }
       if (pageRef.current !== "live") {
         toasts.show({
@@ -418,16 +454,25 @@ export function App(): React.JSX.Element {
     }
 
     let currentRad = radRef.current;
+    const cameraCal = cameraCalRef.current;
     if (
       Number.isFinite(fr.cal_slope) &&
       fr.cal_slope > 0 &&
       Number.isFinite(fr.cal_offset) &&
-      (Math.abs(fr.cal_slope - currentRad.cal_slope) > 1e-6 ||
-        Math.abs(fr.cal_offset - currentRad.cal_offset) > 1e-4)
+      (Math.abs(fr.cal_slope - cameraCal.cal_slope) > 1e-6 ||
+        Math.abs(fr.cal_offset - cameraCal.cal_offset) > 1e-4)
     ) {
-      currentRad = { ...currentRad, cal_offset: fr.cal_offset, cal_slope: fr.cal_slope };
+      // The camera's own calibration; a new range brings that range's correction.
+      const cal = { cal_offset: fr.cal_offset, cal_slope: fr.cal_slope };
+      cameraCalRef.current = cal;
+      const c = activeCorrection(
+        settingsRef.current.corrections,
+        cameraIdRef.current,
+        rangeOfSlope(cal.cal_slope),
+      );
+      currentRad = { ...currentRad, ...applyCorrection(cal, c) };
       radRef.current = currentRad;
-      setRad(currentRad);
+      setRad((r) => ({ ...r, ...cal }));
     }
 
     const nowMs = Date.now();
@@ -451,10 +496,18 @@ export function App(): React.JSX.Element {
       logBatchRef.current.push({ t_ms: tMs, region_id, value_c });
     }
 
-    // Alarms read the value each row shows; they fire once per crossing and cooldown.
+    // Alarms read the value each row shows (rises/falls its rate over the last 10 s); they fire
+    // once per crossing and cooldown, and a once-only alarm switches itself off.
     for (const f of engineRef.current.evaluate(alarmRulesRef.current, readings, nowMs)) {
       const rule = alarmRulesRef.current.find((r) => r.id === f.ruleId);
-      if (rule) runAlarmRef.current(rule, f.valueC, f.atMs);
+      if (!rule) continue;
+      runAlarmRef.current(rule, f.valueC, f.atMs);
+      if (rule.once) {
+        const off = (rs: AlarmRule[]) =>
+          rs.map((r) => (r.id === rule.id ? afterFiring(r, f.atMs) : r));
+        alarmRulesRef.current = off(alarmRulesRef.current);
+        setAlarmRules(off);
+      }
     }
   }, []);
 
@@ -490,7 +543,8 @@ export function App(): React.JSX.Element {
     if (connState.name === "none" || connState.name === "error") setHello(null);
   }, [connState]);
 
-  // Boot: palettes. Live's material list is the artifact's (palettes.ts).
+  // Boot: palettes. Live's material list is the artifact's (palettes.ts). The cleanup leaves the
+  // stream alone: it belongs to the connection, and a hot reload re-runs this effect.
   useEffect(() => {
     let active = true;
     void backend
@@ -499,7 +553,6 @@ export function App(): React.JSX.Element {
       .catch(() => {});
     return () => {
       active = false;
-      void backend.stopStream();
     };
   }, []);
 
@@ -628,6 +681,23 @@ export function App(): React.JSX.Element {
   const realPort = activePort && !isDemoPort(activePort) ? activePort : null;
   const realHwVersion = realPort && hello ? hello.hw_version : null;
   const realFwVersion = realPort && hello ? hello.fw_version : null;
+
+  // Which camera is connected: its temperature correction is kept per camera.
+  const helloSeen = hello !== null;
+  useEffect(() => {
+    if (!activePort || !helloSeen) {
+      setCameraId(null);
+      return;
+    }
+    let active = true;
+    void capturesApi
+      .cameraSerial()
+      .then((serial) => active && setCameraId(serial ?? activePort))
+      .catch(() => active && setCameraId(activePort));
+    return () => {
+      active = false;
+    };
+  }, [activePort, helloSeen]);
 
   // Automatically check GitHub Releases for camera firmware when a real camera connects.
   useEffect(() => {
@@ -806,6 +876,7 @@ export function App(): React.JSX.Element {
 
   const changeRules = (next: AlarmRule[]) => {
     if (next.some((r) => r.action === "notify" && r.enabled)) void ensureNotifyPermission();
+    if (next.some((r) => r.action === "sound" && r.enabled)) primeAlarmTone();
     setAlarmRules(next);
   };
 
@@ -945,6 +1016,25 @@ export function App(): React.JSX.Element {
     engineeringDetails: settings.engineering_details,
   };
 
+  // The last report's title, site and inspector, for the next report (both Export dialogs).
+  const reportHeader = useMemo(
+    () => ({
+      title: settings.report_title,
+      site: settings.report_site,
+      inspector: settings.report_inspector,
+    }),
+    [settings.report_title, settings.report_site, settings.report_inspector],
+  );
+  const rememberReportHeader = useCallback(
+    (h: { title: string; site: string; inspector: string }) =>
+      updateSettings({
+        report_title: h.title.trim(),
+        report_site: h.site.trim(),
+        report_inspector: h.inspector.trim(),
+      }),
+    [updateSettings],
+  );
+
   const exportSource = useCallback(
     () => ({
       frame: frameStore.getFrame(),
@@ -955,6 +1045,7 @@ export function App(): React.JSX.Element {
       pipeline: pipelineRef.current,
       rois: roisRef.current,
       unit: settingsRef.current.unit,
+      correction: plainCorrection(correctionRef.current),
     }),
     [],
   );
@@ -994,6 +1085,7 @@ export function App(): React.JSX.Element {
         onPageChange={setPage}
         camera={{
           state: chip,
+          model: cameraModelLabel(hello?.hw_version),
           batteryPct,
           ports,
           connectedPort: port,
@@ -1031,6 +1123,8 @@ export function App(): React.JSX.Element {
             }}
             onPipelineChange={setPipeline}
             onUnitChange={(u) => updateSettings({ unit: u })}
+            webcam={settings.webcam}
+            onWebcamChange={(webcam) => updateSettings({ webcam })}
             onRoisChange={setRois}
             onSelectRoi={setSelectedRoiId}
             onToolChange={setActiveTool}
@@ -1076,6 +1170,14 @@ export function App(): React.JSX.Element {
             }
             onExport={() => openExport()}
             onChangeFolder={() => void changeCapturesFolder()}
+            naming={{
+              mode: settings.capture_naming,
+              name: settings.capture_name,
+              onChange: ({ mode, name }) =>
+                updateSettings({ capture_naming: mode, capture_name: name }),
+              capturesDir,
+            }}
+            onOpenCorrection={correction ? () => setPage("camera") : undefined}
             stageNotice={stageNotice}
             panelHidden={panelHidden}
             onTogglePanel={() => setPanelHidden((v) => !v)}
@@ -1111,6 +1213,9 @@ export function App(): React.JSX.Element {
             engineeringDetails={settings.engineering_details}
             notify={notify}
             openRequest={openRequest}
+            live={exportSource}
+            reportHeader={reportHeader}
+            onReportHeaderChange={rememberReportHeader}
           />
         ) : (
           <CameraPage
@@ -1128,6 +1233,15 @@ export function App(): React.JSX.Element {
             onReconnect={(p) => conn.connectNow(p)}
             onOpenFirmwareUpdate={openCameraFirmwareUpdate}
             firmwareUpdateState={camFwState}
+            correction={{
+              cameraId,
+              range: measuringRange,
+              saved: savedCorrection,
+              onSave: saveCorrection,
+              onSwitch: (on) => savedCorrection && saveCorrection({ ...savedCorrection, on }),
+              store: frameStore,
+              palette: activePalette,
+            }}
           />
         )}
       </Shell>
@@ -1138,7 +1252,10 @@ export function App(): React.JSX.Element {
           exportMedia: (req) => backend.exportMedia(req),
           onProgress: (cb) => backend.onExportProgress(cb),
           reveal: (path) => capturesApi.revealInFolder(path),
+          exportReport: (req) => backend.exportReport(req),
         }}
+        reportHeader={reportHeader}
+        onReportHeaderChange={rememberReportHeader}
         toasts={toasts}
         source={exportSource}
         recordings={{ video: lastVideo, timelapse: lastTimelapse }}

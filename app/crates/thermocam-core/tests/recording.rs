@@ -3,12 +3,13 @@ use std::io;
 use std::path::Path;
 use std::sync::Mutex;
 
+use thermocam_core::captures::write_snapshot_named;
 use thermocam_core::dat::{ThermalDat, LEPTON2_BIG_SIZE};
 use thermocam_core::protocol::codec::FrameRaw;
 use thermocam_core::protocol::transport::{
     demo_video_frame, generate_demo_frame, ProtocolClient, SimulatorTransport, DEMO_VIDEO_FOLDER,
 };
-use thermocam_core::radiometry::Material;
+use thermocam_core::radiometry::{Material, TempCorrection};
 use thermocam_core::recording::{
     fetch_card_folder, frame_raw_bytes, open_recording, read_manifest, read_recording_frame,
     FrameSink, PushOutcome, RecordingOptions, RecordingSource, RecordingWriter, StdSink,
@@ -451,4 +452,127 @@ fn a_time_lapse_keeps_one_frame_per_interval() {
     ] {
         assert!(raw.get(key).is_some(), "{key}");
     }
+}
+
+#[test]
+fn a_corrected_recording_keeps_corrected_readings_and_says_so() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("Kitchen 001");
+    let correction = TempCorrection {
+        offset_c: -2.5,
+        gain: 1.02,
+    };
+    let mut w = RecordingWriter::start(
+        dir.clone(),
+        RecordingOptions::studio(None).with_correction(Some(correction)),
+        StdSink,
+        plenty(),
+    )
+    .unwrap();
+    let frame = small_frame();
+    assert_eq!(w.push(&frame, 0), PushOutcome::Written);
+    w.finish(StopReason::User);
+
+    // Every frame carries the corrected calibration, so each reader corrects exactly once.
+    let rec = open_recording(&dir).unwrap();
+    let dat = read_recording_frame(&rec, 0).unwrap();
+    let (offset, slope) = correction.apply(frame.meta.cal_offset, frame.meta.cal_slope);
+    assert!((dat.cal_offset - offset).abs() < 1e-4);
+    assert!((dat.cal_slope - slope).abs() < 1e-7);
+    assert_eq!(rec.correction, Some(correction));
+    assert_eq!(
+        read_manifest(&dir).unwrap().unwrap().correction,
+        Some(correction)
+    );
+
+    // A trimmed copy says so too.
+    let trimmed = tmp.path().join("trimmed");
+    thermocam_core::recording::write_trimmed_recording(&rec, 0, 0, &trimmed).unwrap();
+    assert_eq!(
+        read_manifest(&trimmed).unwrap().unwrap().correction,
+        Some(correction)
+    );
+}
+
+#[test]
+fn a_range_switch_while_recording_leaves_the_other_ranges_frames_uncorrected() {
+    // Corrections are kept per measuring range; this one was made for the narrow range.
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("Range 001");
+    let correction = TempCorrection {
+        offset_c: 2.0,
+        gain: 1.05,
+    };
+    let mut w = RecordingWriter::start(
+        dir.clone(),
+        RecordingOptions::studio(None).with_correction(Some(correction)),
+        StdSink,
+        plenty(),
+    )
+    .unwrap();
+    let narrow = small_frame();
+    let mut wide = small_frame();
+    (wide.meta.cal_offset, wide.meta.cal_slope) = (-100.0, 0.1);
+    assert!(narrow.meta.cal_slope < 0.05);
+    assert_eq!(w.push(&narrow, 0), PushOutcome::Written);
+    assert_eq!(w.push(&wide, 120), PushOutcome::Written);
+    assert_eq!(w.push(&narrow, 240), PushOutcome::Written);
+    w.finish(StopReason::User);
+
+    let rec = open_recording(&dir).unwrap();
+    let cal = |i| {
+        let d = read_recording_frame(&rec, i).unwrap();
+        (d.cal_offset, d.cal_slope)
+    };
+    let corrected = correction.apply(narrow.meta.cal_offset, narrow.meta.cal_slope);
+    assert_eq!(cal(0), corrected);
+    assert_eq!(cal(1), (-100.0, 0.1));
+    assert_eq!(cal(2), corrected);
+}
+
+#[test]
+fn recordings_without_a_correction_keep_their_calibration_and_older_manifests_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("20261205140312");
+    let mut w = RecordingWriter::start(
+        dir.clone(),
+        RecordingOptions::studio(None).with_correction(Some(TempCorrection {
+            offset_c: 0.0,
+            gain: 1.0,
+        })),
+        StdSink,
+        plenty(),
+    )
+    .unwrap();
+    let frame = small_frame();
+    w.push(&frame, 0);
+    w.finish(StopReason::User);
+    let raw: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.join("recording.json")).unwrap()).unwrap();
+    assert!(raw.get("correction").is_none());
+    let rec = open_recording(&dir).unwrap();
+    assert_eq!(rec.correction, None);
+    let dat = read_recording_frame(&rec, 0).unwrap();
+    assert!((dat.cal_offset - frame.meta.cal_offset).abs() < 1e-6);
+    assert!((dat.cal_slope - frame.meta.cal_slope).abs() < 1e-9);
+}
+
+#[test]
+fn a_corrected_snapshot_keeps_corrected_readings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let frame = small_frame();
+    let correction = TempCorrection {
+        offset_c: 1.5,
+        gain: 0.98,
+    };
+    let path = write_snapshot_named(tmp.path(), &frame, "Kitchen 001", Some(correction)).unwrap();
+    assert_eq!(path.file_name().unwrap(), "Kitchen 001.DAT");
+    let dat = ThermalDat::from_bytes(&fs::read(&path).unwrap()).unwrap();
+    let (offset, slope) = correction.apply(frame.meta.cal_offset, frame.meta.cal_slope);
+    assert!((dat.cal_offset - offset).abs() < 1e-4);
+    assert!((dat.cal_slope - slope).abs() < 1e-7);
+
+    let plain = write_snapshot_named(tmp.path(), &frame, "Kitchen 002", None).unwrap();
+    let dat = ThermalDat::from_bytes(&fs::read(plain).unwrap()).unwrap();
+    assert!((dat.cal_offset - frame.meta.cal_offset).abs() < 1e-6);
 }

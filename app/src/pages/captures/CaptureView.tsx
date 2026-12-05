@@ -6,9 +6,12 @@ import { ColorbarHistogram } from "@/components/ColorbarHistogram";
 import { Loupe } from "@/components/Loupe";
 import { ThermalViewport } from "@/components/ThermalViewport";
 import { Toolbar } from "@/components/viewport/Toolbar";
+import { activeBands } from "@/lib/bands";
 import type { ColorRange } from "@/lib/colorRange";
 import type { FrameStore } from "@/lib/frameStore";
+import { type Orientation, orientationOf } from "@/lib/orientation";
 import { DEFAULT_MATERIALS } from "@/lib/palettes";
+import { DEFAULT_PIPELINE } from "@/lib/pipeline";
 import { roiContrastRange } from "@/lib/thermal";
 import type {
   DisplayPipeline,
@@ -28,15 +31,7 @@ import { celsiusRange, type Edits, radFor, rawRange } from "./edits";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 const SM = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
 
-export const DEFAULT_PIPELINE: DisplayPipeline = {
-  filter: "none",
-  upscaler: "edge_preserve",
-  sharpen_amount: 0.45,
-  rotate_180: false,
-  flip_horizontal: false,
-  histogram_eq: false,
-  isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
-};
+export { DEFAULT_PIPELINE };
 
 const TOOL_KEYS: Partial<Record<ShortcutId, RoiTool>> = {
   "tool-select": "select",
@@ -56,6 +51,8 @@ export interface ImageSlot {
   palette: Palette;
   range: ColorRange;
   rad: RadiometryParams;
+  /** How the opened capture is turned on screen; Compare turns the other one alike. */
+  orientation: Orientation;
 }
 
 export interface CaptureViewProps {
@@ -71,7 +68,13 @@ export interface CaptureViewProps {
   engineeringDetails: boolean;
   /** The bar above the image: back, title, and the buttons on the right. */
   barLeft: ReactNode;
-  barRight: (panel: { hidden: boolean; toggle: () => void; button: ReactNode }) => ReactNode;
+  /** `pipeline` is the viewer's display settings, so a saved picture turns as shown. */
+  barRight: (panel: {
+    hidden: boolean;
+    toggle: () => void;
+    button: ReactNode;
+    pipeline: DisplayPipeline;
+  }) => ReactNode;
   /** Replaces the image (Compare); gets the viewer's own image to put on the left. */
   renderImage?: (slot: ImageSlot) => ReactNode;
   /** Laid over the stage (a set-aside edits file, a message instead of the image). */
@@ -226,6 +229,7 @@ export function CaptureView(props: CaptureViewProps): React.JSX.Element {
               hidden: panelHidden,
               toggle: () => setPanelHidden((v) => !v),
               button: props.noImage ? null : panelButton,
+              pipeline,
             })}
           </div>
         </div>
@@ -251,7 +255,15 @@ export function CaptureView(props: CaptureViewProps): React.JSX.Element {
                 }}
               />
               <span aria-hidden="true" />
-              {props.renderImage ? props.renderImage({ viewport, palette, range, rad }) : viewport}
+              {props.renderImage
+                ? props.renderImage({
+                    viewport,
+                    palette,
+                    range,
+                    rad,
+                    orientation: orientationOf(pipeline),
+                  })
+                : viewport}
               <ColorbarHistogram
                 store={store}
                 palette={palette}
@@ -261,6 +273,7 @@ export function CaptureView(props: CaptureViewProps): React.JSX.Element {
                 unit={unit}
                 onUnitChange={props.onUnitChange}
                 boosted={pipeline.histogram_eq}
+                bands={activeBands(pipeline).map((b) => b.band)}
               />
               <div className="st-zoom">
                 <button
@@ -297,6 +310,7 @@ export function CaptureView(props: CaptureViewProps): React.JSX.Element {
                   rad={rad}
                   unit={unit}
                   engineeringDetails={props.engineeringDetails}
+                  orientation={orientationOf(pipeline)}
                 />
               ) : null}
             </>

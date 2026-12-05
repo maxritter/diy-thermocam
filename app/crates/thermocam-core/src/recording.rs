@@ -12,7 +12,7 @@ use crate::atomic_file::write_atomic;
 use crate::captures::classify_io;
 use crate::dat::ThermalDat;
 use crate::protocol::codec::FrameRaw;
-use crate::radiometry::Material;
+use crate::radiometry::{Material, TempCorrection};
 
 pub const RECORDING_MANIFEST: &str = "recording.json";
 pub const RECORDING_SCHEMA_VERSION: u32 = 1;
@@ -50,6 +50,10 @@ pub struct RecordingManifest {
     pub t_ms: Vec<u32>,
     /// The sensor's material while recording (`None` = factory).
     pub sensor_material: Option<Material>,
+    /// The camera's temperature correction while recording. It is already in every frame's
+    /// calibration, so readers never apply it again; it says the readings were corrected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correction: Option<TempCorrection>,
 }
 
 /// Read `dir/recording.json`; `Ok(None)` when the folder has none (a camera video).
@@ -80,6 +84,8 @@ pub struct RecordingIndex {
     pub source: RecordingSource,
     pub fps_nominal: f32,
     pub sensor_material: Option<Material>,
+    /// The correction already in the frames' calibration (see [`RecordingManifest`]).
+    pub correction: Option<TempCorrection>,
     #[serde(skip)]
     pub files: Vec<PathBuf>,
 }
@@ -115,12 +121,19 @@ pub fn open_recording(dir: &Path) -> Result<RecordingIndex, RecordError> {
         ));
     }
     let manifest = read_manifest(dir).map_err(|e| open_error("bad_file", e.to_string()))?;
-    let (files, t_ms, source, fps, sensor_material) = if let Some(m) = manifest {
+    let (files, t_ms, source, fps, sensor_material, correction) = if let Some(m) = manifest {
         let files = (0..m.frames)
             .map(|i| crate::paths::confine(dir, &frame_file_name(i)))
             .collect::<Result<Vec<_>, _>>()?;
         let t = (m.t_ms.len() == m.frames).then_some(m.t_ms);
-        (files, t, m.source, m.fps_nominal, m.sensor_material)
+        (
+            files,
+            t,
+            m.source,
+            m.fps_nominal,
+            m.sensor_material,
+            m.correction,
+        )
     } else if let Ok(bytes) = fs::read(dir.join("manifest.json")) {
         let m: crate::dat::SequenceManifest =
             serde_json::from_slice(&bytes).map_err(|e| open_error("bad_file", e.to_string()))?;
@@ -129,7 +142,7 @@ pub fn open_recording(dir: &Path) -> Result<RecordingIndex, RecordError> {
             .iter()
             .map(|name| crate::paths::confine(dir, name))
             .collect::<Result<Vec<_>, _>>()?;
-        (files, None, RecordingSource::Studio, m.fps, None)
+        (files, None, RecordingSource::Studio, m.fps, None, None)
     } else {
         let mut names: Vec<String> = fs::read_dir(dir)
             .map_err(|e| open_error("not_found", e.to_string()))?
@@ -143,7 +156,14 @@ pub fn open_recording(dir: &Path) -> Result<RecordingIndex, RecordError> {
             .iter()
             .map(|n| crate::paths::confine(dir, n))
             .collect::<Result<Vec<_>, _>>()?;
-        (files, None, RecordingSource::Camera, NOMINAL_FPS, None)
+        (
+            files,
+            None,
+            RecordingSource::Camera,
+            NOMINAL_FPS,
+            None,
+            None,
+        )
     };
     let first = files
         .first()
@@ -157,6 +177,7 @@ pub fn open_recording(dir: &Path) -> Result<RecordingIndex, RecordError> {
         source,
         fps_nominal: fps,
         sensor_material,
+        correction,
         files,
     })
 }
@@ -268,6 +289,7 @@ pub fn write_trimmed_recording(
         fps_nominal: rec.fps_nominal,
         t_ms,
         sensor_material: rec.sensor_material,
+        correction: rec.correction,
     };
     let json = serde_json::to_vec(&manifest).map_err(|e| open_error("other", e.to_string()))?;
     write_atomic(&dest.join(RECORDING_MANIFEST), &json)?;
@@ -371,6 +393,9 @@ pub struct RecordingOptions {
     pub sensor_material: Option<Material>,
     /// Time-lapse: keep at most one frame per this many milliseconds.
     pub min_interval_ms: Option<u32>,
+    /// The camera's temperature correction, folded into the calibration of every frame taken
+    /// in the measuring range the recording started in.
+    pub correction: Option<TempCorrection>,
 }
 
 impl RecordingOptions {
@@ -380,6 +405,7 @@ impl RecordingOptions {
             source: RecordingSource::Studio,
             sensor_material,
             min_interval_ms: None,
+            correction: None,
         }
     }
 
@@ -389,7 +415,29 @@ impl RecordingOptions {
             source: RecordingSource::Timelapse,
             sensor_material,
             min_interval_ms: Some(interval_ms.max(1)),
+            correction: None,
         }
+    }
+
+    /// Record with the camera's temperature correction (an identity correction is none).
+    #[must_use]
+    pub fn with_correction(mut self, correction: Option<TempCorrection>) -> Self {
+        self.correction = correction.filter(|c| !c.is_identity());
+        self
+    }
+}
+
+/// True for the camera's wide measuring range (−10 to 450 °C), from the frame's calibration
+/// slope. Twin of `rangeOfSlope` in `app/src/lib/correction.ts`: corrections are kept per range.
+fn wide_range(cal_slope: f32) -> bool {
+    cal_slope > 0.05
+}
+
+/// Fold `correction` into a `.DAT`'s calibration before it is saved: the capture then reads
+/// corrected everywhere (opened, charted, exported) without anything applying it again.
+pub fn fold_correction(dat: &mut ThermalDat, correction: Option<TempCorrection>) {
+    if let Some(c) = correction.filter(|c| !c.is_identity()) {
+        (dat.cal_offset, dat.cal_slope) = c.apply(dat.cal_offset, dat.cal_slope);
     }
 }
 
@@ -413,6 +461,9 @@ pub struct RecordingWriter<S: FrameSink = StdSink> {
     last_space_check_t: u32,
     frames_since_space_check: u32,
     stopped: Option<(StopReason, Option<String>)>,
+    /// The measuring range the correction belongs to (wide or not): the first frame's. Frames
+    /// after a range switch are written uncorrected.
+    correction_wide: Option<bool>,
 }
 
 impl<S: FrameSink> RecordingWriter<S> {
@@ -442,6 +493,7 @@ impl<S: FrameSink> RecordingWriter<S> {
             last_space_check_t: 0,
             frames_since_space_check: 0,
             stopped: None,
+            correction_wide: None,
         };
         w.write_manifest()?;
         Ok(w)
@@ -505,7 +557,11 @@ impl<S: FrameSink> RecordingWriter<S> {
                 }
             }
         }
-        let bytes = ThermalDat::from_frame(frame, DAT_COLOR_SCHEME, 0).to_bytes();
+        let mut dat = ThermalDat::from_frame(frame, DAT_COLOR_SCHEME, 0);
+        let wide = wide_range(frame.meta.cal_slope);
+        let same_range = *self.correction_wide.get_or_insert(wide) == wide;
+        fold_correction(&mut dat, self.opts.correction.filter(|_| same_range));
+        let bytes = dat.to_bytes();
         let path = self.dir.join(frame_file_name(self.t_ms.len()));
         if let Err(e) = self.sink.write_frame(&path, &bytes) {
             let _ = fs::remove_file(&path);
@@ -547,6 +603,7 @@ impl<S: FrameSink> RecordingWriter<S> {
             fps_nominal: self.fps_nominal(),
             t_ms: self.t_ms.clone(),
             sensor_material: self.opts.sensor_material,
+            correction: self.opts.correction,
         };
         serde_json::to_vec(&m).unwrap_or_default()
     }

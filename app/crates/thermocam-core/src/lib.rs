@@ -9,6 +9,7 @@ pub mod disk_cache;
 pub mod export;
 pub mod flasher;
 pub mod imaging;
+pub mod orientation;
 pub mod palettes;
 pub mod paths;
 pub mod picture;

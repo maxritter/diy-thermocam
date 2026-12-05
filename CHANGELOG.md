@@ -4,6 +4,25 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.2.0] - 2026-12-05
+
+### Added
+- **Rotate in quarter turns and mirror (Live › Image options):** 0°, 90°, 180° or 270°. Regions, labels, the cursor reading and exported pictures turn with the image; `.DAT` files keep the sensor's orientation. This replaces the Rotate 180° switch, whose regions did not follow the picture.
+- **Two highlight bands:** each band paints above, below or between temperatures in its own color and is marked on the color scale.
+- **Changes since a reference:** pin a moment, then see what warmed up or cooled down since, on the image, the cursor and each region's reading.
+- **Webcam picture (macOS and Windows):** blend a webcam's picture or its outlines with the thermal image, lined up by dragging. Display only. On Linux, Studio now turns on WebKitGTK's camera access for its own page; the webcam there also needs GStreamer's camera plugins and is not yet tested.
+- **Chart markers:** markers A and B on the Over time chart, and in the recording player, show min, average, max, change and rate between them. **Save PNG…** saves the chart.
+- **More alarm conditions:** between, outside, rises faster than and falls faster than; a sound action; alarms that fire once and switch themselves off.
+- **Capture names:** name and number captures after the job, such as `Kitchen 001.DAT`, for snapshots, recordings, time-lapses and alarm captures.
+- **Export several captures at once:** pictures, temperatures, TIFFs, a summary table and one report for every selected capture, optionally measured with Live's regions.
+- **Report header:** reports open with a title, site, inspector and date, then a summary table. Studio remembers the header for the next report.
+- **Temperature correction (Camera › Accuracy):** check the camera against one or two references of known temperature. Studio corrects every reading for that camera and measuring range, and captures saved while it is on keep the corrected readings.
+
+### Fixed
+- **Camera name:** a V3 or V4 camera now reads **Thermocam V3/V4** everywhere. Before, the top bar said V4 and the Camera page said V3 for the same camera; firmware 4.x reports both boards alike.
+- **Update dialog date:** the release date reads day first, such as 5 Dec 2026, like the rest of Studio.
+- **Save error:** when Studio may not write to the captures folder (a read-only drive, missing permission or a macOS privacy block), the message now says so instead of calling the folder read-only.
+
 ## [4.0.3] - 2026-12-05
 
 ### Changed

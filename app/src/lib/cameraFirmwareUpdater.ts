@@ -46,6 +46,10 @@ export interface CameraFirmwareController {
   availableUpdate(): FirmwareCheckResult | null;
 }
 
+/**
+ * The connected camera's name. Firmware 4.x reports every Teensy 4.1 board as hardware 3, so a
+ * V3 and a V4 look the same to Studio: both read "Thermocam V3/V4".
+ */
 export function cameraModelLabel(hwVersion: number | null | undefined): string {
   switch (hwVersion) {
     case 1:
@@ -53,9 +57,8 @@ export function cameraModelLabel(hwVersion: number | null | undefined): string {
     case 2:
       return "Thermocam V2";
     case 3:
-      return "Thermocam V3";
     case 4:
-      return "Thermocam V4";
+      return "Thermocam V3/V4";
     default:
       return "Thermocam";
   }

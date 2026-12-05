@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { decimateMinMax, MAX_POINTS, type SeriesSample, SessionSeries, WINDOWS } from "./series";
+import {
+  decimateMinMax,
+  MAX_POINTS,
+  type SeriesSample,
+  SessionSeries,
+  spanStats,
+  WINDOWS,
+} from "./series";
 
 /** A noisy signal with one hot spike and one cold dip somewhere in the middle. */
 function signal(n: number): SeriesSample[] {
@@ -61,5 +68,31 @@ describe("the live session series", () => {
     expect(s.points("box", "all", 100)).toEqual([{ t: 100, v: 25 }]);
     s.clear();
     expect(s.points("max", "all", 100)).toEqual([]);
+  });
+});
+
+describe("markers: what happened between two times", () => {
+  test("lowest, average, highest, change and rate of a steady climb", () => {
+    const pts = Array.from({ length: 61 }, (_, i) => ({ t: i * 1000, v: 20 + i * 0.05 }));
+    const s = spanStats(pts);
+    expect(s?.min).toBeCloseTo(20, 9);
+    expect(s?.max).toBeCloseTo(23, 9);
+    expect(s?.avg).toBeCloseTo(21.5, 9);
+    expect(s?.change).toBeCloseTo(3, 9);
+    expect(s?.ratePerMin).toBeCloseTo(3, 9);
+    expect(spanStats([])).toBeNull();
+  });
+
+  test("between() reads from the finest window that still holds the start", () => {
+    const series = new SessionSeries();
+    for (let t = 0; t <= 400_000; t += 250) series.append(t, { a: t / 1000 });
+    // The last minute holds 340 s on; 100 s is only in the 5- and 30-minute windows.
+    const recent = series.between("a", 380_000, 390_000);
+    expect(recent[0].t).toBeGreaterThanOrEqual(380_000);
+    expect(recent[recent.length - 1].t).toBeLessThanOrEqual(390_000);
+    const older = series.between("a", 100_000, 120_000);
+    expect(older.length).toBeGreaterThan(0);
+    expect(older[0].t).toBeGreaterThanOrEqual(100_000);
+    expect(series.between("a", 120_000, 100_000).length).toBe(older.length);
   });
 });

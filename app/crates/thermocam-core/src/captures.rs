@@ -9,6 +9,8 @@ use serde::Serialize;
 
 use crate::dat::ThermalDat;
 use crate::protocol::codec::FrameRaw;
+use crate::radiometry::TempCorrection;
+use crate::recording::fold_correction;
 
 /// Firmware colour scheme written into snapshot `.DAT` files (Ironblack).
 pub const SNAPSHOT_COLOR_SCHEME: u8 = 10;
@@ -317,12 +319,165 @@ pub fn list_captures(dir: &Path) -> io::Result<Vec<LocalCapture>> {
     Ok(out)
 }
 
+/// The longest capture name kept, in characters (before the number).
+pub const MAX_NAME_CHARS: usize = 60;
+
+/// A capture name the person typed, made safe for a file name on every system: path separators,
+/// reserved characters and control characters become spaces, runs of spaces collapse, and
+/// leading or trailing dots and spaces go. Empty when nothing usable is left.
+#[must_use]
+pub fn clean_capture_name(name: &str) -> String {
+    let mapped: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let collapsed = mapped.split_whitespace().collect::<Vec<_>>().join(" ");
+    let trimmed = collapsed.trim_matches(['.', ' ']);
+    let short: String = trimmed.chars().take(MAX_NAME_CHARS).collect();
+    let short = short.trim_end_matches(['.', ' ']).to_string();
+    // Windows refuses these names whatever the extension.
+    let upper = short.to_ascii_uppercase();
+    let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((upper.starts_with("COM") || upper.starts_with("LPT"))
+            && upper.len() == 4
+            && upper.as_bytes()[3].is_ascii_digit());
+    if reserved {
+        format!("{short} capture")
+    } else {
+        short
+    }
+}
+
+/// Every name in `dir` (one level) that a capture number continues after: unlike
+/// [`list_captures`] this keeps edits (`.thermo.json`) whose capture is gone, so a new capture
+/// never takes the number of a stale edit. The UI shows the next name from this list.
+#[must_use]
+pub fn capture_folder_names(dir: &Path) -> Vec<String> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .collect()
+}
+
+/// `"<name> 001"`, the number after the highest one already in `dir` for that name (files,
+/// recording folders and edits alike, any extension, any letter case). Numbers have at least
+/// three digits.
+#[must_use]
+pub fn next_numbered_stem(dir: &Path, name: &str) -> String {
+    let prefix = format!("{name} ").to_lowercase();
+    let mut highest = 0u32;
+    for file in capture_folder_names(dir) {
+        let file = file.to_lowercase();
+        let Some(rest) = file.strip_prefix(&prefix) else {
+            continue;
+        };
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        let after = &rest[digits.len()..];
+        // "Kitchen 004.dat", "Kitchen 004" (a recording) or "Kitchen 004-2.dat".
+        let ends_well = after.is_empty() || after.starts_with('.') || after.starts_with('-');
+        if !digits.is_empty() && ends_well {
+            if let Ok(n) = digits.parse::<u32>() {
+                highest = highest.max(n);
+            }
+        }
+    }
+    format!("{name} {:03}", highest.saturating_add(1))
+}
+
+/// The stem for the next capture: the cleaned name with its next number, or the time when no
+/// name is set (`YYYYMMDDHHMMSS`, the camera's own scheme).
+#[must_use]
+pub fn capture_stem(dir: &Path, name: Option<&str>, now: LocalStamp) -> String {
+    match name.map(clean_capture_name) {
+        Some(n) if !n.is_empty() => next_numbered_stem(dir, &n),
+        _ => now.to_name(),
+    }
+}
+
 /// Save `frame` as `YYYYMMDDHHMMSS.DAT` (V4 layout, 38,805 bytes for 160 × 120) in `dir`.
 pub fn write_snapshot(
     dir: &Path,
     frame: &FrameRaw,
     now: LocalStamp,
 ) -> Result<PathBuf, CaptureError> {
-    let dat = ThermalDat::from_frame(frame, SNAPSHOT_COLOR_SCHEME, 0);
-    write_new_file(dir, &now.to_name(), "DAT", &dat.to_bytes())
+    write_snapshot_named(dir, frame, &now.to_name(), None)
+}
+
+/// Save `frame` as `<stem>.DAT` in `dir`, never overwriting (`<stem>-2.DAT` when taken). A
+/// temperature correction is folded into the file's calibration, so the snapshot keeps the
+/// corrected readings wherever it is opened.
+pub fn write_snapshot_named(
+    dir: &Path,
+    frame: &FrameRaw,
+    stem: &str,
+    correction: Option<TempCorrection>,
+) -> Result<PathBuf, CaptureError> {
+    let mut dat = ThermalDat::from_frame(frame, SNAPSHOT_COLOR_SCHEME, 0);
+    fold_correction(&mut dat, correction);
+    write_new_file(dir, stem, "DAT", &dat.to_bytes())
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn names_are_cleaned_for_every_system() {
+        assert_eq!(clean_capture_name("  Kitchen  "), "Kitchen");
+        assert_eq!(clean_capture_name("Panel 3/4: east"), "Panel 3 4 east");
+        assert_eq!(clean_capture_name("a\\b*c?d\"e<f>g|h"), "a b c d e f g h");
+        assert_eq!(clean_capture_name("..hidden.."), "hidden");
+        assert_eq!(clean_capture_name("tab\there"), "tab here");
+        assert_eq!(clean_capture_name("   "), "");
+        assert_eq!(clean_capture_name("CON"), "CON capture");
+        assert_eq!(clean_capture_name("com1"), "com1 capture");
+        assert_eq!(clean_capture_name("Küche Süd"), "Küche Süd");
+        assert_eq!(
+            clean_capture_name(&"x".repeat(80)).chars().count(),
+            MAX_NAME_CHARS
+        );
+    }
+
+    #[test]
+    fn numbers_continue_after_the_highest_in_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(next_numbered_stem(dir.path(), "Kitchen"), "Kitchen 001");
+        for f in [
+            "Kitchen 001.DAT",
+            "kitchen 007.dat",
+            "Kitchen 003-2.DAT",
+            "Kitchen 1000x.DAT",
+        ] {
+            fs::write(dir.path().join(f), b"x").unwrap();
+        }
+        fs::create_dir(dir.path().join("Kitchen 009")).unwrap();
+        fs::write(dir.path().join("Kitchenette 050.DAT"), b"x").unwrap();
+        fs::write(dir.path().join("Hall 099.DAT"), b"x").unwrap();
+        assert_eq!(next_numbered_stem(dir.path(), "Kitchen"), "Kitchen 010");
+        assert_eq!(next_numbered_stem(dir.path(), "Hall"), "Hall 100");
+    }
+
+    #[test]
+    fn no_name_uses_the_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = LocalStamp {
+            year: 2026,
+            month: 12,
+            day: 5,
+            hour: 14,
+            minute: 3,
+            second: 12,
+        };
+        assert_eq!(capture_stem(dir.path(), None, now), "20261205140312");
+        assert_eq!(capture_stem(dir.path(), Some("  "), now), "20261205140312");
+        assert_eq!(capture_stem(dir.path(), Some("Roof"), now), "Roof 001");
+    }
 }

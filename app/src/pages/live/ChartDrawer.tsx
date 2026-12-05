@@ -1,5 +1,7 @@
-import { Copy, Download } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftRight, Copy, Download, Eraser, ImageDown, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { toasts } from "@/app/Toasts";
+import { backend } from "@/lib/backend";
 import type { FrameStore } from "@/lib/frameStore";
 import { perf } from "@/lib/perf";
 import { roiColor, rowStat } from "@/lib/regions";
@@ -7,8 +9,22 @@ import { type ChartWindow, type SeriesSample, type SessionSeries, WINDOWS } from
 import { formatTemp, fromCelsius, sampleLineProfile } from "@/lib/thermal";
 import type { RadiometryParams, Roi, TempUnit } from "@/lib/types";
 import { useSampledFrame } from "@/lib/useFrame";
+import { chartFileName, chartPng, type LegendEntry } from "./chartImage";
+import {
+  type MarkerId,
+  type Markers,
+  markedSpan,
+  markerKey,
+  NO_MARKERS,
+  placeMarker,
+  type StatRow,
+  spanDuration,
+  statRows,
+  wallClock,
+} from "./chartMarkers";
 
 const SM = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
+const IC = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 
 /** Height of the drawer folded to one line: the cards' title rows. */
 export const FOLDED_HEIGHT = 54;
@@ -100,9 +116,91 @@ export interface Plot {
   color: string;
 }
 
+/** Markers A and B on a LineChart, in the chart's own x units. */
+export interface ChartMarkerProps {
+  value: Markers;
+  onChange: (m: Markers) => void;
+  /** A marker's time on its flag and for screen readers ("14:02:22"). */
+  label: (t: number) => string;
+  /** Where the markers may go; Home and End jump here. */
+  min: number;
+  max: number;
+  /** One arrow press (1 s) and one with Shift (10 s). */
+  step: number;
+  bigStep: number;
+}
+
+/** Room above the plot for the markers' A/B flags. */
+const FLAG_ROOM = 22;
+/** About how wide a flag's clock time is, to keep it inside the chart. */
+const WHEN_WIDTH = 64;
+
+function MarkerFlag({
+  id,
+  t,
+  x,
+  top,
+  bottom,
+  whenLeft,
+  m,
+  onDragStart,
+}: {
+  id: MarkerId;
+  t: number;
+  x: number;
+  top: number;
+  bottom: number;
+  whenLeft: boolean;
+  m: ChartMarkerProps;
+  onDragStart: (id: MarkerId, e: React.PointerEvent<SVGGElement>) => void;
+}): React.JSX.Element {
+  const name = id.toUpperCase();
+  const when = m.label(t);
+  return (
+    <g
+      className="st-marker"
+      data-marker={id}
+      transform={`translate(${x.toFixed(1)} 0)`}
+      tabIndex={0}
+      role="slider"
+      aria-label={`Marker ${name}`}
+      aria-valuemin={m.min}
+      aria-valuemax={m.max}
+      aria-valuenow={t}
+      aria-valuetext={when}
+      onPointerDown={(e) => onDragStart(id, e)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          m.onChange(NO_MARKERS);
+          return;
+        }
+        const next = markerKey(t, e.key, e.shiftKey, m);
+        if (next === null) return;
+        // The arrows belong to the marker, not to the page's previous/next capture keys.
+        e.preventDefault();
+        e.stopPropagation();
+        m.onChange({ ...m.value, [id]: next });
+      }}
+    >
+      <line x1={0} x2={0} y1={top} y2={bottom} />
+      <rect className="hit" x={-8} y={0} width={16} height={bottom} />
+      <rect className="flag" x={-9} y={2} width={18} height={16} rx={4} />
+      <text className="lbl" x={0} y={14} textAnchor="middle">
+        {name}
+      </text>
+      <text className="when" x={whenLeft ? -13 : 13} y={14} textAnchor={whenLeft ? "end" : "start"}>
+        {when}
+      </text>
+    </g>
+  );
+}
+
 /**
  * A line chart drawn like studio.js renderTimeChart: gridlines, °-labels and the lines, with an
- * optional line at `cursor` (the recording player's current frame).
+ * optional line at `cursor` (the recording player's current frame) and optional markers A and B
+ * (a click places A, then B; drag either; arrow keys move the focused one).
  */
 export function LineChart({
   plots,
@@ -112,6 +210,8 @@ export function LineChart({
   unit,
   label,
   cursor,
+  markers,
+  svgRef,
 }: {
   plots: Plot[];
   from: number;
@@ -120,11 +220,15 @@ export function LineChart({
   unit: TempUnit;
   label: string;
   cursor?: number | null;
+  markers?: ChartMarkerProps;
+  /** The drawn chart, for Save PNG…. */
+  svgRef?: React.RefObject<SVGSVGElement | null>;
 }): React.JSX.Element {
   const [ref, W, H] = useSize<SVGSVGElement>();
+  const dragRef = useRef<MarkerId | null>(null);
   const L = 34;
   const R = 8;
-  const T = 6;
+  const T = markers ? FLAG_ROOM : 6;
   const B = 18;
   let lo = Number.POSITIVE_INFINITY;
   let hi = Number.NEGATIVE_INFINITY;
@@ -140,14 +244,87 @@ export function LineChart({
   const xOf = (t: number) => L + ((t - from) / span) * (W - L - R);
   const yOf = (v: number) => T + (1 - (v - grid.lo) / (grid.hi - grid.lo)) * (H - T - B);
   const last = xLabels.length - 1;
+
+  const tAt = (clientX: number): number => {
+    const box = ref.current?.getBoundingClientRect();
+    const x = box ? ((clientX - box.left) / Math.max(1, box.width)) * W : L;
+    const t = from + ((x - L) / Math.max(1, W - L - R)) * span;
+    return markers ? Math.max(markers.min, Math.min(markers.max, t)) : t;
+  };
+
+  const startDrag = (id: MarkerId, e: React.PointerEvent<Element>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragRef.current = id;
+    ref.current?.setPointerCapture?.(e.pointerId);
+    (e.currentTarget as SVGGElement | SVGSVGElement).focus?.();
+  };
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!markers || e.button !== 0) return;
+    const box = ref.current?.getBoundingClientRect();
+    const x = box ? ((e.clientX - box.left) / Math.max(1, box.width)) * W : 0;
+    if (x < L || x > W - R) return;
+    const { markers: next, placed } = placeMarker(markers.value, tAt(e.clientX));
+    if (!placed) return;
+    markers.onChange(next);
+    e.preventDefault();
+    dragRef.current = placed;
+    ref.current?.setPointerCapture?.(e.pointerId);
+    // The new marker takes the focus once it is drawn, so the arrow keys move it.
+    requestAnimationFrame(() => {
+      ref.current?.querySelector<SVGGElement>(`[data-marker="${placed}"]`)?.focus();
+    });
+  };
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const id = dragRef.current;
+    if (!markers || !id) return;
+    markers.onChange({ ...markers.value, [id]: tAt(e.clientX) });
+  };
+
+  const endDrag = () => {
+    dragRef.current = null;
+  };
+
+  const marked = markers ? markedSpan(markers.value) : null;
+  const shown = (t: number | null): t is number => t !== null && t >= from && t <= to;
+  const flags: { id: MarkerId; t: number }[] = [];
+  if (markers && shown(markers.value.a)) flags.push({ id: "a", t: markers.value.a });
+  if (markers && shown(markers.value.b)) flags.push({ id: "b", t: markers.value.b });
+  const leftmost = flags.length === 2 ? (flags[0].t <= flags[1].t ? "a" : "b") : null;
+
   return (
-    <svg ref={ref} className="st-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+    <svg
+      ref={(el) => {
+        ref.current = el;
+        if (svgRef) svgRef.current = el;
+      }}
+      className={`st-chart${markers ? " marked" : ""}`}
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={label}
+      onPointerDown={markers ? onPointerDown : undefined}
+      onPointerMove={markers ? onPointerMove : undefined}
+      onPointerUp={markers ? endDrag : undefined}
+      onPointerCancel={markers ? endDrag : undefined}
+    >
+      {marked && marked[1] >= from && marked[0] <= to ? (
+        <rect
+          className="span"
+          x={xOf(Math.max(from, marked[0]))}
+          y={T}
+          width={Math.max(0, xOf(Math.min(to, marked[1])) - xOf(Math.max(from, marked[0])))}
+          height={Math.max(0, H - T - B)}
+        />
+      ) : null}
       <g className="grid">
         {grid.ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={yOf(t)} y2={yOf(t)} />
             <text x={L - 6} y={yOf(t) + 3.5} textAnchor="end">
-              {t}°
+              {String(t).replace("-", "−")}°
             </text>
           </g>
         ))}
@@ -187,8 +364,184 @@ export function LineChart({
           y2={H - B}
         />
       ) : null}
+      {markers
+        ? flags.map(({ id, t }) => {
+            const x = xOf(t);
+            // The left marker's time sits to its left, the right one's to its right, inside the chart.
+            const wantLeft = leftmost === null ? id === "a" : id === leftmost;
+            const whenLeft = wantLeft ? x - WHEN_WIDTH > 0 : x + WHEN_WIDTH > W;
+            return (
+              <MarkerFlag
+                key={id}
+                id={id}
+                t={t}
+                x={x}
+                top={T}
+                bottom={H - B}
+                whenLeft={whenLeft}
+                m={markers}
+                onDragStart={startDrag}
+              />
+            );
+          })
+        : null}
     </svg>
   );
+}
+
+/**
+ * The table under a chart with both markers: the stretch's times and length, then each line's
+ * min, average, max, change and change per minute. Esc or ✕ removes the markers.
+ */
+export function MarkerStats({
+  span,
+  rows,
+  onRemove,
+}: {
+  /** "14:02:22 → 14:02:52 · 30 s". */
+  span: string;
+  rows: StatRow[];
+  onRemove: () => void;
+}): React.JSX.Element {
+  return (
+    <div className="st-mstats">
+      <div className="head">
+        <ArrowLeftRight {...SM} />
+        <b>{span}</b>
+        <button
+          className="st-icon-btn"
+          type="button"
+          aria-label="Remove markers"
+          title="Remove markers · Esc"
+          onClick={onRemove}
+        >
+          <X {...SM} />
+        </button>
+      </div>
+      <table className="st-mtable">
+        <thead>
+          <tr>
+            <th>Line</th>
+            <th>Min</th>
+            <th>Avg</th>
+            <th>Max</th>
+            <th>Δ</th>
+            <th>Δ / min</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} data-line={r.key}>
+              <td>
+                <span className="sw" style={{ background: r.color }} />
+                {r.label}
+              </td>
+              <td className="mono">{r.min}</td>
+              <td className="mono">{r.avg}</td>
+              <td className="mono">{r.max}</td>
+              <td className="mono">{r.change}</td>
+              <td className="mono">{r.rate}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The chart's icon buttons: Copy, Save PNG…, Save CSV…, then Clear after a separator. */
+export function ChartTools({
+  onCopy,
+  onSavePng,
+  onSaveCsv,
+  onClear,
+  disabled = false,
+}: {
+  onCopy: () => void;
+  onSavePng: () => void;
+  onSaveCsv: () => void;
+  onClear?: () => void;
+  /** Nothing to copy or save yet (the recording's chart still reading). */
+  disabled?: boolean;
+}): React.JSX.Element {
+  const tools: [string, typeof Copy, () => void, boolean][] = [
+    ["Copy", Copy, onCopy, disabled],
+    ["Save PNG…", ImageDown, onSavePng, disabled],
+    ["Save CSV…", Download, onSaveCsv, false],
+  ];
+  return (
+    <>
+      {tools.map(([name, Icon, run, off]) => (
+        <button
+          key={name}
+          className="st-icon-btn"
+          type="button"
+          aria-label={name}
+          title={name}
+          disabled={off}
+          onClick={run}
+        >
+          <Icon {...IC} />
+        </button>
+      ))}
+      {onClear ? (
+        <>
+          <span className="st-vsep" aria-hidden="true" />
+          <button
+            className="st-icon-btn"
+            type="button"
+            aria-label="Clear"
+            title="Clear"
+            onClick={onClear}
+          >
+            <Eraser {...IC} />
+          </button>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** Height of an element, kept current. */
+export function useHeight<T extends Element>(): [React.RefCallback<T>, number] {
+  const [h, setH] = useState(0);
+  const roRef = useRef<ResizeObserver | null>(null);
+  const cb = useCallback((el: T | null) => {
+    roRef.current?.disconnect();
+    roRef.current = null;
+    if (!el) {
+      setH(0);
+      return;
+    }
+    const update = () => setH(Math.round(el.getBoundingClientRect().height));
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    roRef.current = ro;
+  }, []);
+  return [cb, h];
+}
+
+/** Save PNG… of a chart, with the toast that says where it went. */
+export async function saveChartImage(
+  svg: SVGSVGElement | null,
+  legend: LegendEntry[],
+  notify: (text: string, ok: boolean) => void,
+): Promise<void> {
+  if (!svg) return;
+  try {
+    const bytes = await chartPng(svg, legend);
+    const saved = await backend.saveFile(chartFileName(), bytes, "image/png");
+    notify(`Saved ${saved}`, true);
+  } catch (err) {
+    const e = err as { kind?: string; detail?: unknown };
+    if (e?.kind === "cancelled") return;
+    notify(
+      `Couldn’t save the chart: ${String(e?.detail ?? (err as Error)?.message ?? err)}`,
+      false,
+    );
+  }
 }
 
 export interface ChartDrawerProps {
@@ -238,6 +591,24 @@ export function ChartDrawer({
   const now = series.now();
   const w = WINDOWS.find((x) => x.id === chartWindow) ?? WINDOWS[0];
   const from = w.ms === null ? 0 : now - w.ms;
+
+  // Markers keep their time since the start while the chart scrolls; the table reads the whole
+  // stretch from the series even after a marker left the window. They belong to one session: a
+  // new one (a reconnect, Clear) starts without them, since their times pointed into the old one.
+  const [marked, setMarked] = useState(() => ({ session: series.startedAt, markers: NO_MARKERS }));
+  const markers: Markers = marked.session === series.startedAt ? marked.markers : NO_MARKERS;
+  const setMarkers = (m: Markers) => setMarked({ session: series.startedAt, markers: m });
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [statsRef, statsH] = useHeight<HTMLDivElement>();
+  const markedTimes = markedSpan(markers);
+  const markerClock = (t: number) => wallClock(series.startedAt + t);
+  const stats = markedTimes
+    ? {
+        span: `${markerClock(markedTimes[0])} → ${markerClock(markedTimes[1])} · ${spanDuration(markedTimes[1] - markedTimes[0])}`,
+        rows: statRows(lines, (key) => series.between(key, markedTimes[0], markedTimes[1]), unit),
+      }
+    : null;
+  const removeMarkers = () => setMarkers(NO_MARKERS);
   // `frame` is only read so the chart redraws with the sampled store (at most 4 times a second).
   const plots = frame
     ? lines.map((l) => ({
@@ -312,11 +683,18 @@ export function ChartDrawer({
     onCopy(rows.join("\n"), `Temperatures along ${along?.label ?? "the line"}`);
   };
 
-  const h = folded ? FOLDED_HEIGHT : (dragH ?? height);
+  // The marker table adds its own height, so the chart keeps the size the person chose.
+  const h = folded ? FOLDED_HEIGHT : (dragH ?? height) + (stats ? statsH + 8 : 0);
 
   return (
     <div
       className={`st-drawer${folded ? " folded" : ""}`}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && (markers.a !== null || markers.b !== null)) {
+          e.preventDefault();
+          removeMarkers();
+        }
+      }}
       style={{
         height: h,
         gridTemplateColumns: along ? "minmax(0, 1.6fr) minmax(0, 1fr)" : "minmax(0, 1fr)",
@@ -329,7 +707,10 @@ export function ChartDrawer({
         onPointerDown={startResize}
         onDoubleClick={() => setFolded((f) => !f)}
       />
-      <section className="st-card" aria-label="Readings over time">
+      <section
+        className={`st-card${stats && !folded ? " has-stats" : ""}`}
+        aria-label="Readings over time"
+      >
         <div className="st-card-h">
           <h3>Over time</h3>
           <div className="st-row-actions">
@@ -346,17 +727,19 @@ export function ChartDrawer({
                 </option>
               ))}
             </select>
-            <button className="tc-btn tc-btn-sm tc-btn-ghost" type="button" onClick={copyOverTime}>
-              <Copy {...SM} />
-              Copy
-            </button>
-            <button className="tc-btn tc-btn-sm tc-btn-ghost" type="button" onClick={onSaveCsv}>
-              <Download {...SM} />
-              Save CSV…
-            </button>
-            <button className="tc-btn tc-btn-sm tc-btn-ghost" type="button" onClick={onClear}>
-              Clear
-            </button>
+            <ChartTools
+              onCopy={copyOverTime}
+              onSavePng={() =>
+                void saveChartImage(svgRef.current, lines, (text, ok) =>
+                  toasts.show({ tone: ok ? "ok" : "error", text }),
+                )
+              }
+              onSaveCsv={onSaveCsv}
+              onClear={() => {
+                removeMarkers();
+                onClear();
+              }}
+            />
           </div>
         </div>
         {folded ? null : (
@@ -376,7 +759,22 @@ export function ChartDrawer({
               xLabels={axisLabels(chartWindow, from, now)}
               unit={unit}
               label={`The value of each row, ${w.label.toLowerCase()}`}
+              svgRef={svgRef}
+              markers={{
+                value: markers,
+                onChange: setMarkers,
+                label: markerClock,
+                min: Math.max(0, from),
+                max: Math.max(now, from + 1),
+                step: 1000,
+                bigStep: 10_000,
+              }}
             />
+            {stats ? (
+              <div ref={statsRef}>
+                <MarkerStats span={stats.span} rows={stats.rows} onRemove={removeMarkers} />
+              </div>
+            ) : null}
           </>
         )}
       </section>

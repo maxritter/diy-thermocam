@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use thermocam_core::captures::CaptureErrorKind;
 use thermocam_core::captures::{
-    check_writable, default_captures_dir, list_captures, unique_path, write_snapshot, LocalStamp,
+    capture_folder_names, check_writable, default_captures_dir, list_captures, next_numbered_stem,
+    unique_path, write_snapshot, LocalStamp,
 };
 use thermocam_core::dat::{ThermalDat, LEPTON3_BIG_SIZE};
 use thermocam_core::protocol::transport::generate_demo_frame;
@@ -33,6 +34,26 @@ fn snapshot_is_a_v4_dat_named_after_the_local_time() {
     assert_eq!(dat.pixels, frame.pixels);
     assert_eq!(dat.min_raw, frame.meta.min_raw);
     assert_eq!(dat.max_raw, frame.meta.max_raw);
+}
+
+#[test]
+fn an_edit_whose_capture_is_gone_keeps_its_number_and_is_in_the_folder_names() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("Kitchen 008.DAT"), b"x").unwrap();
+    fs::write(dir.path().join("Kitchen 009.DAT.thermo.json"), b"{}").unwrap();
+    // The library hides the edit, so the next name must come from the folder names.
+    let listed: Vec<String> = list_captures(dir.path())
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(listed, ["Kitchen 008.DAT"]);
+    let mut names = capture_folder_names(dir.path());
+    names.sort();
+    assert_eq!(names, ["Kitchen 008.DAT", "Kitchen 009.DAT.thermo.json"]);
+    // A new capture never picks up the stale edit's notes and regions.
+    assert_eq!(next_numbered_stem(dir.path(), "Kitchen"), "Kitchen 010");
+    assert!(capture_folder_names(&dir.path().join("missing")).is_empty());
 }
 
 #[test]

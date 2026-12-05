@@ -7,7 +7,7 @@ import { generateDemoFrame } from "@/lib/thermal";
 import type { ThermalFrame } from "@/lib/types";
 import { renderApp } from "@/test/render";
 import { CapturesPage, type CapturesPageProps } from "./CapturesPage";
-import { tellingPoint } from "./Library";
+import { takenOf, tellingPoint } from "./Library";
 
 type Api = typeof capturesApi;
 
@@ -116,6 +116,15 @@ describe("the telling temperature", () => {
     // ε 0.95 against a 22 °C room reads a little above the apparent 56 °C.
     const chip = await screen.findByTitle("Hottest point");
     expect(chip.textContent).toMatch(/^5[67]\.\d °C$/);
+  });
+});
+
+describe("when a capture was taken", () => {
+  test("from a date-and-time name, else from the file's time for a named capture", () => {
+    expect(takenOf(camItem("20261125101500.DAT"))?.getFullYear()).toBe(2026);
+    const at = new Date(2026, 11, 5, 14, 3).getTime();
+    expect(takenOf(camItem("Kitchen 004.DAT", { mtimeMs: at }))?.getTime()).toBe(at);
+    expect(takenOf(camItem("Kitchen 004.DAT"))).toBeNull();
   });
 });
 

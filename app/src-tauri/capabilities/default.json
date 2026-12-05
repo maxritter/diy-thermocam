@@ -15,7 +15,8 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://github.com/maxritter/diy-thermocam/*" },
-        { "url": "https://www.diy-thermocam.net/*" }
+        { "url": "https://www.diy-thermocam.net/*" },
+        { "url": "x-apple.systempreferences:com.apple.preference.security*" }
       ]
     },
     "notification:default",

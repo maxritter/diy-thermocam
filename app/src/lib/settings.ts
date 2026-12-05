@@ -1,5 +1,8 @@
+import { MAX_NAME_CHARS } from "./captureNames";
+import { parseCorrections, type SavedCorrections } from "./correction";
 import { clampPanelWidth, PANEL_WIDTH } from "./panelWidth";
 import type { TempUnit } from "./types";
+import { DEFAULT_WEBCAM, parseWebcam, type WebcamSettings } from "./webcam";
 
 /** Studio's own settings. Rust stores them in `app_config_dir()/settings.json`; the browser
  * preview, and the app until that command exists, keeps the same keys in localStorage. */
@@ -21,7 +24,21 @@ export interface StudioSettings {
   last_firmware_path: string | null;
   /** Check GitHub Releases silently on launch for newer signed Studio builds. */
   auto_update: boolean;
+  /** The last report's title, site and inspector, for the next report (notes are not kept). */
+  report_title: string;
+  report_site: string;
+  report_inspector: string;
+  /** Temperature corrections per camera and measuring range (`correction.ts`). */
+  corrections: SavedCorrections;
+  /** Captures are named by date and time, or "<capture_name> 001", "… 002". */
+  capture_naming: CaptureNaming;
+  /** Kept while naming by date and time, so switching back restores it. */
+  capture_name: string;
+  /** Live's webcam picture: which webcam, how it is shown, and its line-up per webcam. */
+  webcam: WebcamSettings;
 }
+
+export type CaptureNaming = "time" | "name";
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type ButtonAction = "snapshot" | "record" | "nothing";
@@ -65,6 +82,13 @@ export function defaultSettings(locale: string = systemLocale()): StudioSettings
     last_range: { mode: "auto", min_c: null, max_c: null },
     last_firmware_path: null,
     auto_update: true,
+    report_title: "",
+    report_site: "",
+    report_inspector: "",
+    corrections: {},
+    capture_naming: "time",
+    capture_name: "",
+    webcam: DEFAULT_WEBCAM,
   };
 }
 
@@ -76,6 +100,10 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 
 function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.slice(0, 200) : "";
 }
 
 function finiteOrNull(value: unknown): number | null {
@@ -126,6 +154,14 @@ export function parseSettings(value: unknown, locale?: string): StudioSettings {
         ? v.last_firmware_path
         : null,
     auto_update: bool(v.auto_update, d.auto_update),
+    report_title: text(v.report_title),
+    report_site: text(v.report_site),
+    report_inspector: text(v.report_inspector),
+    corrections: parseCorrections(v.corrections),
+    capture_naming: oneOf(v.capture_naming, ["time", "name"] as const, d.capture_naming),
+    capture_name:
+      typeof v.capture_name === "string" ? v.capture_name.slice(0, MAX_NAME_CHARS * 2) : "",
+    webcam: parseWebcam(v.webcam),
   };
 }
 

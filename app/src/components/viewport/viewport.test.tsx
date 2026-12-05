@@ -45,6 +45,8 @@ const PIPELINE: DisplayPipeline = {
   flip_horizontal: false,
   histogram_eq: false,
   isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
+  isotherm2: { mode: "off", low_c: 40, high_c: 60, color: [56, 189, 248] },
+  quarter_turns: 0,
 };
 
 interface HarnessState {

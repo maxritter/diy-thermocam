@@ -49,6 +49,8 @@ pub async fn cmd_thumbnail(
                 sensor_material: None,
                 overlays: Default::default(),
                 scale: THUMB_SCALE,
+                orientation: Default::default(),
+                correction: None,
             };
             render_png(&PictureFrame::from_dat(&dat), &spec, &palette)
                 .map(|(_, _, png)| png)

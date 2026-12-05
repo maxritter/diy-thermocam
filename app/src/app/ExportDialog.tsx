@@ -5,9 +5,11 @@ import {
   Clock,
   Copy,
   File,
+  FileCode,
   FileImage,
   FileVideo,
   Film,
+  Globe,
   Image,
   type LucideIcon,
   Ruler,
@@ -19,12 +21,15 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type ColorRange, shownRange } from "@/lib/colorRange";
+import type { TempCorrection } from "@/lib/correction";
+import { orientationOf, pixelToView, viewSize } from "@/lib/orientation";
 import { paletteGradientCss, samplePalette } from "@/lib/palettes";
 import type {
   DisplayPipeline,
   ExportResolution,
   Palette,
   RadiometryParams,
+  ReportRequest,
   Roi,
   TempUnit,
   ThermalFrame,
@@ -100,6 +105,8 @@ export interface ExportChoices {
   videoSize: FixedResolution;
   data: DataKind;
   title: string;
+  site: string;
+  inspector: string;
   notes: string;
   reportFormat: "html" | "md";
 }
@@ -115,17 +122,29 @@ const DEFAULT_CHOICES: ExportChoices = {
   videoSize: "full_hd1080p",
   data: "csv",
   title: "",
+  site: "",
+  inspector: "",
   notes: "",
   reportFormat: "html",
 };
 
+/** The choices a fresh dialog starts with (the batch export builds on them). */
+export function defaultExportChoices(): ExportChoices {
+  return { ...DEFAULT_CHOICES };
+}
+
 const CHOICES_KEY = "thermocam.export";
 
-/** The dialog remembers its last choices (this browser's storage; notes are not kept). */
+/**
+ * The dialog remembers its last choices (this browser's storage). The report's title, site and
+ * inspector live in Studio's settings instead; notes are not kept.
+ */
 function readChoices(): ExportChoices {
   try {
     const raw = JSON.parse(localStorage.getItem(CHOICES_KEY) ?? "null");
-    if (raw && typeof raw === "object") return { ...DEFAULT_CHOICES, ...raw, notes: "" };
+    if (raw && typeof raw === "object") {
+      return { ...DEFAULT_CHOICES, ...raw, title: "", site: "", inspector: "", notes: "" };
+    }
   } catch {
     // Storage unavailable: the defaults.
   }
@@ -134,7 +153,7 @@ function readChoices(): ExportChoices {
 
 function writeChoices(c: ExportChoices): void {
   try {
-    const { notes: _notes, ...kept } = c;
+    const { notes: _n, title: _t, site: _s, inspector: _i, ...kept } = c;
     localStorage.setItem(CHOICES_KEY, JSON.stringify(kept));
   } catch {
     // Storage unavailable: choices last for this session.
@@ -162,6 +181,15 @@ export interface ExportApi {
   /** `export-progress` events while a video is written. */
   onProgress(cb: (p: ExportProgress) => void): Promise<() => void>;
   reveal(path: string): Promise<void>;
+  /** `cmd_export_report`: the report, with its header; resolves with the written path. */
+  exportReport(req: ReportRequest): Promise<string>;
+}
+
+/** A report's title, site and inspector: remembered in settings for the next report. */
+export interface ReportHeaderFields {
+  title: string;
+  site: string;
+  inspector: string;
 }
 
 export interface ExportSource {
@@ -172,6 +200,8 @@ export interface ExportSource {
   pipeline: DisplayPipeline;
   rois: Roi[];
   unit: TempUnit;
+  /** Live's temperature correction while it is on; a .DAT of the live frame holds it. */
+  correction?: TempCorrection | null;
 }
 
 export interface RecordingRef {
@@ -194,6 +224,12 @@ export interface ExportDialogProps {
   initialVideoFrom?: "video" | "timelapse";
   onCopyImage: () => void;
   platform?: Platform;
+  /** The last report's title, site and inspector (settings). */
+  reportHeader?: ReportHeaderFields;
+  /** Remembers them when a report is exported. */
+  onReportHeaderChange?: (h: ReportHeaderFields) => void;
+  locale?: string;
+  now?: () => Date;
 }
 
 function durationShort(ms: number): string {
@@ -255,26 +291,12 @@ export function exportRequest(
         ...base,
         kind: c.data,
         rois: [],
-        ...(c.data === "dat" ? {} : pixels),
+        // Rust writes the camera's own frame, so the .DAT gets Live's correction as a Snapshot does.
+        ...(c.data === "dat" ? { correction: src.correction ?? null } : pixels),
       },
     };
   }
-  if (c.tab === "report") {
-    return {
-      label: "the report",
-      req: {
-        ...base,
-        kind: c.reportFormat,
-        resolution: "full_hd1080p",
-        rois: src.rois,
-        show_colorbar: true,
-        show_hud: true,
-        title: c.title.trim() || "Thermal inspection",
-        notes: c.notes,
-        ...pixels,
-      },
-    };
-  }
+  // Report goes through `reportRequest` and `cmd_export_report`.
   return {
     label: c.imageFormat === "png" ? "PNG" : "JPEG",
     req: {
@@ -289,10 +311,77 @@ export function exportRequest(
   };
 }
 
+/** "5 Dec 2026": day, month, year in Studio's order everywhere, the month in the locale. */
+export function reportDate(d: Date, locale?: string): string {
+  let month: string;
+  try {
+    month = new Intl.DateTimeFormat(locale, { month: "short" }).format(d);
+  } catch {
+    month = d.toDateString().slice(4, 7);
+  }
+  return `${d.getDate()} ${month} ${d.getFullYear()}`;
+}
+
+/**
+ * What `cmd_export_report` receives for Live's frame: the same header and layout as a report of
+ * several captures, with one capture. The picture is drawn as Image draws it, with the scale and
+ * the regions.
+ */
+export function reportRequest(
+  c: ExportChoices,
+  src: ExportSource,
+  now: Date,
+  locale?: string,
+): ReportRequest | null {
+  const fr = src.frame;
+  if (!fr) return null;
+  const { req } = exportRequest({ ...c, tab: "image", colorbar: true, labels: true }, src, {
+    video: null,
+    timelapse: null,
+  });
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(
+    2,
+    "0",
+  )}:${String(now.getSeconds()).padStart(2, "0")}`;
+  return {
+    output_path: null,
+    header: {
+      title: c.title.trim(),
+      site: c.site.trim(),
+      inspector: c.inspector.trim(),
+      date: reportDate(now, locale),
+      camera: "DIY-Thermocam",
+      notes: c.notes,
+    },
+    captures: [
+      {
+        name: "Live",
+        taken: `${reportDate(now, locale)} · ${time}`,
+        notes: "",
+        pixels: Array.from(fr.pixels),
+        width: fr.width,
+        height: fr.height,
+        min_raw: req.min_raw as number,
+        max_raw: req.max_raw as number,
+        palette_id: src.palette.id,
+        rad: req.rad as RadiometryParams,
+        pipeline: req.pipeline as DisplayPipeline,
+        rois: src.rois,
+      },
+    ],
+    resolution: "full_hd1080p",
+    show_colorbar: true,
+    show_hud: true,
+    unit: src.unit,
+    format: c.reportFormat,
+  };
+}
+
 /** The frame in the chosen palette and range, small. */
 function Preview({ source }: { source: () => ExportSource }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [palette, setPalette] = useState<Palette | null>(null);
+  const [aspect, setAspect] = useState("4 / 3");
   useEffect(() => {
     const src = source();
     setPalette(src.palette);
@@ -301,25 +390,32 @@ function Preview({ source }: { source: () => ExportSource }): React.JSX.Element 
     if (!cv || !fr) return;
     const ctx = cv.getContext?.("2d");
     if (!ctx) return;
-    cv.width = fr.width;
-    cv.height = fr.height;
-    const img = ctx.createImageData(fr.width, fr.height);
+    // Turned as Live shows it, as the exported picture will be.
+    const size = { width: fr.width, height: fr.height };
+    const o = orientationOf(src.pipeline);
+    const vs = viewSize(size, o);
+    setAspect(`${vs.width} / ${vs.height}`);
+    cv.width = vs.width;
+    cv.height = vs.height;
+    const img = ctx.createImageData(vs.width, vs.height);
     const [lo, hi] = shownRange(src.range, fr);
     const span = Math.max(1, hi - lo);
     for (let i = 0; i < fr.pixels.length; i++) {
       const t = Math.max(0, Math.min(1, (fr.pixels[i] - lo) / span));
       const [r, g, b] = samplePalette(src.palette, t);
-      img.data[i * 4] = r;
-      img.data[i * 4 + 1] = g;
-      img.data[i * 4 + 2] = b;
-      img.data[i * 4 + 3] = 255;
+      const [vx, vy] = pixelToView(i % fr.width, Math.floor(i / fr.width), size, o);
+      const j = vy * vs.width + vx;
+      img.data[j * 4] = r;
+      img.data[j * 4 + 1] = g;
+      img.data[j * 4 + 2] = b;
+      img.data[j * 4 + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
   }, [source]);
   return (
     <div className="lv-preview">
       <div className="pv" aria-hidden="true">
-        <div className="im">
+        <div className="im" style={{ aspectRatio: aspect }}>
           <canvas ref={ref} width={160} height={120} />
         </div>
         <div
@@ -352,15 +448,22 @@ export function ExportDialog({
   initialVideoFrom,
   onCopyImage,
   platform,
+  reportHeader,
+  onReportHeaderChange,
+  locale,
+  now = () => new Date(),
 }: ExportDialogProps): React.JSX.Element {
   const [c, setC] = useState<ExportChoices>(readChoices);
   const [busy, setBusy] = useState<{ label: string; pct: number | null } | null>(null);
+  const headerRef = useRef(reportHeader);
+  headerRef.current = reportHeader;
 
   useEffect(() => {
     if (!open) return;
     const stored = readChoices();
     setC({
       ...stored,
+      ...(headerRef.current ?? {}),
       ...(initialTab ? { tab: initialTab } : {}),
       ...(initialTab === "video" && initialVideoFrom ? { videoFrom: initialVideoFrom } : {}),
     });
@@ -388,7 +491,11 @@ export function ExportDialog({
     (c.tab !== "video" && !(c.tab === "data" && c.data === "frames") && !source().frame);
 
   const run = async () => {
-    const { req, label } = exportRequest(choices, source(), recordings);
+    const report = c.tab === "report" ? reportRequest(choices, source(), now(), locale) : null;
+    const { req, label } =
+      c.tab === "report"
+        ? { req: {}, label: "the report" }
+        : exportRequest(choices, source(), recordings);
     setBusy({ label, pct: null });
     let off: (() => void) | null = null;
     try {
@@ -397,7 +504,13 @@ export function ExportDialog({
           setBusy({ label, pct: Math.round((p.done / p.total) * 100) });
         }
       });
-      const path = await api.exportMedia(req);
+      let path: string;
+      if (report) {
+        onReportHeaderChange?.({ title: c.title, site: c.site, inspector: c.inspector });
+        path = await api.exportReport(report);
+      } else {
+        path = await api.exportMedia(req);
+      }
       toasts.show({
         tone: "ok",
         text: `Exported ${baseName(path)}`,
@@ -613,6 +726,24 @@ export function ExportDialog({
                     onChange={(e) => update({ title: e.target.value })}
                   />
                 </label>
+                <div className="st-two">
+                  <label className="st-field">
+                    <span>Site</span>
+                    <input
+                      className="st-input"
+                      value={c.site}
+                      onChange={(e) => update({ site: e.target.value })}
+                    />
+                  </label>
+                  <label className="st-field">
+                    <span>Inspected by</span>
+                    <input
+                      className="st-input"
+                      value={c.inspector}
+                      onChange={(e) => update({ inspector: e.target.value })}
+                    />
+                  </label>
+                </div>
                 <label className="st-field">
                   <span>Notes</span>
                   <textarea
@@ -630,13 +761,10 @@ export function ExportDialog({
                     value={c.reportFormat}
                     onChange={(v) => update({ reportFormat: v })}
                     options={[
-                      { id: "html", label: "Web page (HTML)" },
-                      { id: "md", label: "Markdown" },
+                      { id: "html", label: "HTML", icon: Globe },
+                      { id: "md", label: "Markdown", icon: FileCode },
                     ]}
                   />
-                  <span className="st-hint">
-                    Includes the image, the scale and every region’s readings.
-                  </span>
                 </div>
               </div>
             )}

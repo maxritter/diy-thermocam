@@ -10,16 +10,21 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   Usb,
   X,
 } from "lucide-react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CameraState } from "@/app/CameraChip";
+import type { ExportSource, ReportHeaderFields } from "@/app/ExportDialog";
 import { isMacPlatform, isTypingTarget } from "@/app/shortcuts";
+import { currentPlatform as appPlatform, toasts as appToasts, type ToastStore } from "@/app/Toasts";
 import type { CaptureItem, CardInfo, capturesApi } from "@/lib/api/captures";
+import { backend } from "@/lib/backend";
 import { folderLabel } from "@/lib/settings";
 import { formatTemp, rawToObjectC } from "@/lib/thermal";
 import type { Material, TempUnit, ThermalFrame } from "@/lib/types";
+import { type BatchExportApi, BatchExportDialog } from "./BatchExportDialog";
 import { CaptureCard } from "./CaptureCard";
 import { currentPlatform, DeleteDialog } from "./DeleteDialog";
 import { DEFAULT_MATERIAL } from "./edits";
@@ -79,6 +84,29 @@ export interface LibraryProps {
   /** Bumped by the page to reload after a capture's edits changed its name. */
   reloadKey?: number;
   unit?: TempUnit;
+  /** Live's display settings and regions, for Export… of the selected captures. */
+  live?: () => ExportSource;
+  reportHeader?: ReportHeaderFields;
+  onReportHeaderChange?: (h: ReportHeaderFields) => void;
+  /** The batch export's calls; tests pass stubs. */
+  batchApi?: BatchExportApi;
+  toasts?: ToastStore;
+}
+
+const NO_HEADER: ReportHeaderFields = { title: "", site: "", inspector: "" };
+
+/** The batch export's calls to Rust. */
+function defaultBatchApi(api: CapturesApi): BatchExportApi {
+  return {
+    pickFolder: () => backend.pickDirectory(),
+    loadFirstFrame: (item) => api.loadFirstFrame(item),
+    sidecarLoad: (ref) => api.sidecarLoad(ref),
+    exportMedia: (req) => backend.exportMedia(req),
+    exportReport: (req) => backend.exportReport(req),
+    saveFile: (name, data, mime, path) => backend.saveFile(name, data, mime, path),
+    reveal: (path) => api.revealInFolder(path),
+    openReport: (path) => backend.openReport(path),
+  };
 }
 
 /** A capture's telling point: raw value, hot or cold, and its calibration. */
@@ -126,9 +154,17 @@ function sortEntries(entries: LibraryEntry[], order: SortOrder): LibraryEntry[] 
   return out;
 }
 
+/**
+ * When a capture was taken: from a date-and-time file name, otherwise (a named capture such as
+ * "Kitchen 004.DAT") from the file's modified time.
+ */
+export function takenOf(item: CaptureItem): Date | null {
+  return parseCaptureName(item.fileName).taken ?? (item.mtimeMs ? new Date(item.mtimeMs) : null);
+}
+
 /** Newest first, whatever the sort: pictures fill in from the top of a newest-first list. */
 function newestFirst(items: CaptureItem[]): CaptureItem[] {
-  const time = (i: CaptureItem) => parseCaptureName(i.fileName).taken?.getTime() ?? i.mtimeMs ?? 0;
+  const time = (i: CaptureItem) => takenOf(i)?.getTime() ?? 0;
   return [...items].sort((a, b) => time(b) - time(a));
 }
 
@@ -176,7 +212,14 @@ export function Library({
   now = () => new Date(),
   reloadKey = 0,
   unit = "celsius",
+  live: liveSource,
+  reportHeader = NO_HEADER,
+  onReportHeaderChange,
+  batchApi,
+  toasts = appToasts,
 }: LibraryProps): React.JSX.Element {
+  const [exporting, setExporting] = useState(false);
+  const batch = useMemo(() => batchApi ?? defaultBatchApi(api), [batchApi, api]);
   const [listings, setListings] = useState<Record<Tab, Listing>>({
     camera: { status: "loading" },
     computer: { status: "loading" },
@@ -370,7 +413,7 @@ export function Library({
         item,
         title,
         meta,
-        taken: parseCaptureName(item.fileName).taken,
+        taken: takenOf(item),
         other: item.kind === "other",
       };
     });
@@ -403,7 +446,7 @@ export function Library({
           item,
           title: cardText(item.fileName, null, "", locale).title,
           meta: "",
-          taken: parseCaptureName(item.fileName).taken,
+          taken: takenOf(item),
           other: false,
         },
       ]);
@@ -858,6 +901,22 @@ export function Library({
       {selected.length > 0 && listing.status === "ready" ? (
         <div className="cp-selbar" role="toolbar" aria-label="Selected captures">
           <span className="n">{selected.length} selected</span>
+          {liveSource ? (
+            <button
+              className="tc-btn tc-btn-sm"
+              type="button"
+              disabled={!selected.some((e) => e.item.kind === "snapshot")}
+              title={
+                selected.some((e) => e.item.kind === "snapshot")
+                  ? undefined
+                  : "Export recordings from their player"
+              }
+              onClick={() => setExporting(true)}
+            >
+              <Upload {...SM} />
+              Export…
+            </button>
+          ) : null}
           {tab === "camera" ? (
             <button
               className="tc-btn tc-btn-sm"
@@ -896,6 +955,22 @@ export function Library({
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
       />
+      {liveSource ? (
+        <BatchExportDialog
+          open={exporting}
+          onOpenChange={setExporting}
+          entries={selected}
+          pictures={pictures}
+          api={batch}
+          live={liveSource}
+          reportHeader={reportHeader}
+          onReportHeaderChange={(h) => onReportHeaderChange?.(h)}
+          toasts={toasts}
+          platform={appPlatform()}
+          locale={locale}
+          now={now}
+        />
+      ) : null}
     </div>
   );
 }

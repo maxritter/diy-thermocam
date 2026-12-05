@@ -1,4 +1,6 @@
 import { useMemo, useRef } from "react";
+import { bandEdges, rgbCss } from "@/lib/bands";
+import { changeGradientCss, formatChange } from "@/lib/changes";
 import {
   type ColorRange,
   dragRange,
@@ -11,7 +13,7 @@ import {
 import type { FrameStore } from "@/lib/frameStore";
 import { paletteGradientCss } from "@/lib/palettes";
 import { formatTemp, fromCelsius, objectCToRaw, rawToObjectC, toCelsius } from "@/lib/thermal";
-import type { Palette, RadiometryParams, TempUnit } from "@/lib/types";
+import type { IsothermConfig, Palette, RadiometryParams, TempUnit } from "@/lib/types";
 import { useSampledFrame } from "@/lib/useFrame";
 
 interface ColorbarHistogramProps {
@@ -25,6 +27,30 @@ interface ColorbarHistogramProps {
   onUnitChange?: (unit: TempUnit) => void;
   /** Boost contrast is on: the scale is no longer even. */
   boosted?: boolean;
+  /** Highlight bands that paint, band 1 first: each is outlined on the bar at its edges. */
+  bands?: IsothermConfig[];
+  /** The image shows changes: the scale reads ± this many °C, unchanged in the middle. */
+  changeSpanC?: number | null;
+}
+
+/** Where a band sits on the bar (0 is the top) and which of its edges get a label. */
+export function bandOnScale(
+  band: IsothermConfig,
+  fracOf: (c: number) => number,
+): { top: number; bottom: number; labels: { frac: number; c: number }[] } | null {
+  const { lowC, highC } = bandEdges(band);
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  const top = highC === null ? 0 : clamp(fracOf(highC));
+  const bottom = lowC === null ? 1 : clamp(fracOf(lowC));
+  if (!(bottom > top)) return null;
+  const labels: { frac: number; c: number }[] = [];
+  for (const c of [highC, lowC]) {
+    if (c === null) continue;
+    const f = fracOf(c);
+    // An edge at an end of the bar is read from the end's own label.
+    if (f > 0.03 && f < 0.97) labels.push({ frac: f, c });
+  }
+  return { top, bottom, labels };
 }
 
 const BINS = 48;
@@ -63,6 +89,8 @@ export function ColorbarHistogram({
   unit,
   onUnitChange,
   boosted = false,
+  bands = [],
+  changeSpanC = null,
 }: ColorbarHistogramProps): React.JSX.Element {
   const frame = useSampledFrame(store);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -81,14 +109,43 @@ export function ColorbarHistogram({
     () => (frame && hi > lo ? histogramPath(frame.pixels, lo, hi) : ""),
     [frame, lo, hi],
   );
-  const ticks =
+  const fracOf = (c: number) => (hi - objectCToRaw(c, rad)) / (hi - lo);
+  const marks =
     hi > lo
-      ? scaleTicks(
-          fromCelsius(loC, unit),
-          fromCelsius(hiC, unit),
-          (v) => (hi - objectCToRaw(toCelsius(v, unit), rad)) / (hi - lo),
-        )
+      ? bands.flatMap((b) => {
+          const m = bandOnScale(b, fracOf);
+          return m ? [{ ...m, color: rgbCss(b.color) }] : [];
+        })
       : [];
+  const labelFracs = marks.flatMap((m) => m.labels.map((l) => l.frac));
+  const ticks = (
+    hi > lo
+      ? scaleTicks(fromCelsius(loC, unit), fromCelsius(hiC, unit), (v) =>
+          fracOf(toCelsius(v, unit)),
+        )
+      : []
+  ).filter((t) => labelFracs.every((f) => Math.abs(f - t.frac) > 0.05));
+
+  if (changeSpanC !== null) {
+    // "+100 °C" fits the scale's column; small spans keep their tenth.
+    const spanDecimals = changeSpanC >= 10 ? 0 : 1;
+    return (
+      <div className="st-cbar changes">
+        <span />
+        <span />
+        <div className="track">
+          <span className="end top">{formatChange(changeSpanC, unit, spanDecimals)}</span>
+          <div className="grad" style={{ background: changeGradientCss(changeSpanC) }} />
+          <span className="tick zero" style={{ top: "50%" }}>
+            0
+          </span>
+          <span className="end bot">{formatChange(-changeSpanC, unit, spanDecimals)}</span>
+        </div>
+        <span />
+        <span />
+      </div>
+    );
+  }
 
   const startDrag = (kind: RangeDrag, e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
@@ -182,11 +239,33 @@ export function ColorbarHistogram({
           onPointerDown={(e) => startDrag("min", e)}
           onDoubleClick={() => onRangeChange(rangeAfterDoubleClick())}
         />
+        {marks.map((m) => (
+          <span
+            key={`${m.color}-${m.top}`}
+            className="band"
+            style={{
+              top: `${m.top * 100}%`,
+              height: `${(m.bottom - m.top) * 100}%`,
+              color: m.color,
+            }}
+          />
+        ))}
         {ticks.map((t) => (
           <span key={t.value} className="tick" style={{ top: `${t.frac * 100}%` }}>
             {t.value}
           </span>
         ))}
+        {marks.flatMap((m) =>
+          m.labels.map((l) => (
+            <span
+              key={`${m.color}-${l.frac}`}
+              className="band-edge"
+              style={{ top: `${l.frac * 100}%`, color: m.color }}
+            >
+              {fromCelsius(l.c, unit).toFixed(1).replace("-", "−")}
+            </span>
+          )),
+        )}
         {endLabel(loC, "bot")}
       </div>
       <span />

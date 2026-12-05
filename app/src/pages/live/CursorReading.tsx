@@ -1,3 +1,4 @@
+import { formatChange, pixelChange, type Reference } from "@/lib/changes";
 import type { FrameStore } from "@/lib/frameStore";
 import { perf } from "@/lib/perf";
 import { formatTemp, rawToObjectC } from "@/lib/thermal";
@@ -21,6 +22,8 @@ interface CursorReadingProps {
   unit: TempUnit;
   tool: RoiTool;
   engineeringDetails: boolean;
+  /** While the image shows changes: the reading is the change since this reference. */
+  changeRef?: Reference | null;
 }
 
 /**
@@ -33,6 +36,7 @@ export function CursorReading({
   unit,
   tool,
   engineeringDetails,
+  changeRef = null,
 }: CursorReadingProps): React.JSX.Element | null {
   const hover = useHover(store);
   const frame = useSampledFrame(store);
@@ -41,10 +45,15 @@ export function CursorReading({
   if (hint) return <div className="st-readout">{hint}</div>;
   if (!hover || !frame || hover.x >= frame.width || hover.y >= frame.height) return null;
   const raw = frame.pixels[hover.y * frame.width + hover.x];
+  const change = changeRef ? pixelChange(frame, rad, changeRef, hover.x, hover.y) : null;
   return (
     <div className={engineeringDetails ? "st-readout two-line" : "st-readout"} aria-live="off">
       <span>
-        Cursor <strong>{formatTemp(rawToObjectC(raw, rad), unit)}</strong> at {hover.x}, {hover.y}
+        Cursor{" "}
+        <strong>
+          {change !== null ? formatChange(change, unit) : formatTemp(rawToObjectC(raw, rad), unit)}
+        </strong>{" "}
+        at {hover.x}, {hover.y}
       </span>
       {engineeringDetails ? (
         <span className="st-readout-eng">

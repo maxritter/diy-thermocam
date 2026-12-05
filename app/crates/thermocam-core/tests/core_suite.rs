@@ -391,6 +391,7 @@ fn full_hd_1080p_upscaler_png_mp4_gif_tiff_csv_and_reports() {
             high_c: 62.0,
             color: [0, 230, 160],
         },
+        ..DisplayPipeline::default()
     };
     let rois = vec![
         Roi {

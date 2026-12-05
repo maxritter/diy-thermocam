@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   type AlarmRule,
+  afterFiring,
   alarmBanner,
   alarmSentence,
   createAlarmEngine,
@@ -150,24 +151,25 @@ describe("alarms fire once per crossing and once per cooldown", () => {
 
 describe("alarm words", () => {
   test("the sentence is the name", () => {
-    expect(alarmSentence(rule({ targetName: "MCU" }), "celsius")).toBe("MCU above 48.5 °C");
+    // A no-break space keeps the unit on the limit's line.
+    expect(alarmSentence(rule({ targetName: "MCU" }), "celsius")).toBe("MCU above 48.5 °C");
     expect(
       alarmSentence(
         rule({ targetName: "Coldest point", direction: "below", limitC: 26.85 }),
         "kelvin",
       ),
-    ).toBe("Coldest point below 300.0 K");
+    ).toBe("Coldest point below 300.0 K");
   });
 
   test("the banner says what happened and the value now", () => {
     expect(alarmBanner(rule({ targetName: "MCU" }), 52.7, "celsius")).toBe(
-      "MCU is above 48.5 °C · 52.7 °C now",
+      "MCU is above 48.5 °C · 52.7 °C now",
     );
   });
 
   test("a difference region's limit is a difference", () => {
     const r = rule({ targetName: "Reg-Fin", limitC: 10, delta: true });
-    expect(alarmSentence(r, "fahrenheit")).toBe("Reg-Fin above 18.0 °F");
+    expect(alarmSentence(r, "fahrenheit")).toBe("Reg-Fin above 18.0 °F");
   });
 });
 
@@ -185,5 +187,71 @@ describe("a deleted region turns its alarm off", () => {
       ["v", true, false],
     ]);
     expect(reconcileRegions(next, new Set(["vrm"]))).toBe(next);
+  });
+});
+
+describe("ranges, rates and once-only alarms", () => {
+  test("between fires on entering the range, outside on leaving it", () => {
+    const values = [20, 25, 31, 40, 44, 50, 46, 35];
+    const between = run(
+      [rule({ direction: "between", limitC: 30, limitHighC: 45 })],
+      values,
+      10_000,
+    );
+    expect(between.fired.map((f) => f.value)).toEqual([31, 35]);
+    const outside = run(
+      [rule({ direction: "outside", limitC: 45, limitHighC: 30 })],
+      values,
+      10_000,
+    );
+    // Starts outside (20), enters at 31, leaves at 50, back in at 35.
+    expect(outside.fired.map((f) => f.value)).toEqual([20, 50]);
+  });
+
+  test("rises faster than: a steady climb of 3 °C/min fires once it has 5 s of readings", () => {
+    // One reading a second, climbing 0.05 °C a second = 3 °C a minute.
+    const values = Array.from({ length: 20 }, (_, i) => 30 + i * 0.05);
+    const { fired, engine } = run([rule({ direction: "rises", limitC: 2 })], values, 1000);
+    expect(fired.map((f) => f.at)).toEqual([5000]);
+    expect(engine.rate("a1")).toBeCloseTo(3, 6);
+    const slow = run([rule({ direction: "rises", limitC: 4 })], values, 1000);
+    expect(slow.fired).toEqual([]);
+  });
+
+  test("falls faster than reads a falling rate", () => {
+    const values = Array.from({ length: 12 }, (_, i) => 80 - i * 0.1);
+    const { fired } = run([rule({ direction: "falls", limitC: 5 })], values, 1000);
+    expect(fired.length).toBe(1);
+  });
+
+  test("a once-only rule ignores the cooldown, and afterFiring switches it off", () => {
+    const r = rule({ once: true, cooldownS: 600 });
+    const { fired } = run([r], [40, 50], 1000);
+    expect(fired.length).toBe(1);
+    const off = afterFiring(r, 1000);
+    expect(off.enabled).toBe(false);
+    expect(off.firedAt).toBe(1000);
+    expect(afterFiring(rule(), 1000)).toEqual(rule());
+  });
+
+  test("sentences for every condition", () => {
+    expect(
+      alarmSentence(
+        rule({ direction: "between", limitC: 30, limitHighC: 45, targetName: "Box 1" }),
+        "celsius",
+      ),
+    ).toBe("Box 1 between 30.0 and 45.0 °C");
+    expect(
+      alarmSentence(
+        rule({ direction: "outside", limitC: 45, limitHighC: 30, targetName: "Box 1" }),
+        "celsius",
+      ),
+    ).toBe("Box 1 outside 30.0 to 45.0 °C");
+    expect(
+      alarmSentence(rule({ direction: "rises", limitC: 2, targetName: "Hottest" }), "fahrenheit"),
+    ).toBe("Hottest rises faster than 3.6 °F/min");
+    expect(
+      alarmBanner(rule({ direction: "falls", limitC: 1, targetName: "Pan" }), 80, "celsius"),
+    ).toBe("Pan falls faster than 1.0 °C/min · 80.0 °C now");
   });
 });

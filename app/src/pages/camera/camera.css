@@ -656,3 +656,202 @@ details.cm-more.boxed > summary {
   gap: 6px;
   flex: none;
 }
+
+/* Temperature correction (camera.html#correction): the Accuracy card and the check dialog. */
+.cm-title-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface-2);
+  color: var(--tc-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+button.cm-chip {
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+button.cm-chip:hover {
+  color: var(--tc-text);
+  border-color: var(--tc-border-strong);
+}
+
+.cm-chip.ok {
+  color: var(--tc-pass);
+  border-color: var(--tc-pass-line);
+  background: var(--tc-pass-soft);
+}
+
+.cm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-dialog.cm-check {
+  width: 680px;
+}
+
+.cm-steps {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tc-text-muted);
+}
+
+.cm-steps span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cm-steps span b {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--tc-border-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cm-steps span.on {
+  color: var(--tc-text);
+}
+
+.cm-steps span.on b {
+  background: var(--tc-text);
+  border-color: var(--tc-text);
+  color: var(--tc-bg);
+}
+
+.cm-steps span.done b {
+  background: var(--tc-pass-soft);
+  border-color: var(--tc-pass-line);
+  color: var(--tc-pass);
+}
+
+.cm-steps i {
+  flex: 0 0 18px;
+  align-self: center;
+  height: 1px;
+  background: var(--tc-border);
+}
+
+.cm-check-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.cm-check-side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.cm-check-side > p {
+  margin: 0;
+}
+
+.cm-ref-img {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+
+.cm-ref-img canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.cm-ref-box {
+  position: absolute;
+  border: 1.5px solid #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+}
+
+.cm-reading {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cm-reading .st-stat .v {
+  font-size: 22px;
+}
+
+.cm-check-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+}
+
+.cm-check-problem {
+  margin: 0;
+}
+
+.cm-result {
+  display: grid;
+  gap: 12px;
+}
+
+.cm-result > .cm-chip {
+  justify-self: start;
+}
+
+.cm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-table th,
+.cm-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--tc-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cm-table th {
+  color: var(--tc-text-muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.cm-table th:first-child,
+.cm-table td:first-child {
+  text-align: left;
+}
+
+.cm-table td.mono {
+  font-family: var(--font-mono);
+}
+
+.cm-check .cm-table td svg.lucide {
+  display: inline-block;
+  vertical-align: -2px;
+}

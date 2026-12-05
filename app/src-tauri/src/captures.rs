@@ -8,10 +8,11 @@ use tauri::{Manager, State};
 
 use thermocam_core::atomic_file::write_atomic;
 use thermocam_core::captures::{
-    check_writable, default_captures_dir, list_captures, trash_targets, write_snapshot,
-    LocalCapture,
+    capture_folder_names, capture_stem, check_writable, default_captures_dir, list_captures,
+    trash_targets, write_snapshot_named, LocalCapture,
 };
 use thermocam_core::picture::{render_png, PictureFrame, RenderSpec};
+use thermocam_core::radiometry::TempCorrection;
 use thermocam_core::sidecar::edits_file_for;
 
 use crate::error::{CmdError, CmdResult};
@@ -64,6 +65,16 @@ pub async fn cmd_captures_list(app: tauri::AppHandle) -> CmdResult<Vec<LocalCapt
         .map_err(|e| CmdError::other(e.to_string()))?
 }
 
+/// Every name in the Captures folder, edits whose capture is gone included: the names
+/// `capture_stem` numbers from, so the next-name preview shows the name a capture gets.
+#[tauri::command]
+pub async fn cmd_capture_folder_names(app: tauri::AppHandle) -> CmdResult<Vec<String>> {
+    let dir = captures_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || Ok(capture_folder_names(&dir)))
+        .await
+        .map_err(|e| CmdError::other(e.to_string()))?
+}
+
 #[derive(Serialize)]
 pub struct SnapshotInfo {
     pub path: String,
@@ -79,13 +90,17 @@ pub fn latest_frame(state: &AppState) -> CmdResult<Arc<thermocam_core::protocol:
         .ok_or_else(|| CmdError::new("no_frame", "No image has arrived from the camera yet."))
 }
 
-/// Saves the latest frame as `YYYYMMDDHHMMSS.DAT` in the Captures folder, with no dialog.
-/// With `png`, also renders it to `YYYYMMDDHHMMSS.png` beside the `.DAT` (PNG on snapshot).
+/// Saves the latest frame as `YYYYMMDDHHMMSS.DAT` in the Captures folder, with no dialog, or
+/// as `<name> 001.DAT` (the next free number) when the person named their captures.
+/// With `png`, also renders it to a PNG of the same name beside the `.DAT` (PNG on snapshot).
+/// The camera's temperature `correction`, when on, goes into the `.DAT`'s calibration.
 #[tauri::command]
 pub async fn cmd_snapshot(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     png: Option<RenderSpec>,
+    name: Option<String>,
+    correction: Option<TempCorrection>,
 ) -> CmdResult<SnapshotInfo> {
     let frame = latest_frame(&state)?;
     let dir = captures_dir(&app)?;
@@ -97,7 +112,8 @@ pub async fn cmd_snapshot(
         None => None,
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let path = write_snapshot(&dir, &frame, local_now())?;
+        let stem = capture_stem(&dir, name.as_deref(), local_now());
+        let path = write_snapshot_named(&dir, &frame, &stem, correction)?;
         let png_path = match (png, palette) {
             (Some(spec), Some(palette)) => {
                 let (_, _, bytes) = render_png(&PictureFrame::from_frame(&frame), &spec, &palette)

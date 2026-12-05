@@ -24,12 +24,14 @@ import type {
   TempUnit,
   ThermalFrame,
 } from "@/lib/types";
-import { CaptureBar } from "./CaptureBar";
+import { DEFAULT_WEBCAM, type WebcamSettings } from "@/lib/webcam";
+import { CaptureBar, type CaptureNaming } from "./CaptureBar";
 import { CursorReading } from "./CursorReading";
 import type { CaptureActions } from "./captureActions";
 import { ImageTab } from "./ImageTab";
 import { type MaterialChoice, MeasureTab } from "./MeasureTab";
 import { type LiveConnection, RecordingBar } from "./RecordingBar";
+import { useLiveTools } from "./useLiveTools";
 import "./live.css";
 
 export type InspectorTab = "image" | "measure" | "alarms";
@@ -63,6 +65,9 @@ export interface LivePageProps {
   onMaterialChange: (m: MaterialChoice) => void;
   onPipelineChange: (p: DisplayPipeline) => void;
   onUnitChange: (u: TempUnit) => void;
+  /** The webcam picture's settings (Image tab › Webcam). */
+  webcam?: WebcamSettings;
+  onWebcamChange?: (w: WebcamSettings) => void;
   onRoisChange: (update: (rois: Roi[]) => Roi[]) => void;
   onSelectRoi: (id: string | null) => void;
   onToolChange: (tool: RoiTool) => void;
@@ -81,6 +86,10 @@ export interface LivePageProps {
   onCalibrate: () => void;
   onExport: () => void;
   onChangeFolder: () => void;
+  /** How captures are named (the tag button left of Snapshot). */
+  naming?: CaptureNaming;
+  /** While the temperature correction is on: Measure's badge opens the Camera page. */
+  onOpenCorrection?: () => void;
   /** Shown instead of the image: Connect your Thermocam, or a connection error. */
   stageNotice: ReactNode | null;
 
@@ -169,6 +178,14 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
 
   const stageStyle = { "--ih": `${stage.ih}px`, "--cbh": `${stage.cbh}px` } as CSSProperties;
   const lost = props.connection === "lost";
+  const tools = useLiveTools({
+    store,
+    rad: view.rad,
+    pipeline: view.pipeline,
+    away: vacant || lost || props.connection === "none",
+    webcam: props.webcam ?? DEFAULT_WEBCAM,
+    onWebcamChange: props.onWebcamChange ?? (() => {}),
+  });
   const stageClass = [
     "st-stage",
     props.chartsOpen && !vacant ? "short" : "",
@@ -206,6 +223,7 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
                 onExport={props.onExport}
                 onTogglePanel={props.onTogglePanel}
                 onChangeFolder={props.onChangeFolder}
+                naming={props.naming}
               />
             )}
           </div>
@@ -244,6 +262,7 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
                 gridCols={view.gridCols}
                 gridRows={view.gridRows}
                 zoom={view.zoom}
+                {...tools.viewport}
                 onRoisChange={props.onRoisChange}
                 onSelectRoi={props.onSelectRoi}
                 onToolChange={props.onToolChange}
@@ -257,6 +276,7 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
                 unit={view.unit}
                 onUnitChange={props.onUnitChange}
                 boosted={view.pipeline.histogram_eq}
+                {...tools.scale}
               />
               {props.banner ? (
                 <div className="lv-banner" role="alert">
@@ -294,6 +314,7 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
                 unit={view.unit}
                 tool={view.activeTool}
                 engineeringDetails={view.engineeringDetails}
+                changeRef={tools.changeRef}
               />
               {view.showLoupe ? (
                 <Loupe
@@ -303,6 +324,7 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
                   rad={view.rad}
                   unit={view.unit}
                   engineeringDetails={view.engineeringDetails}
+                  orientation={tools.orientation}
                 />
               ) : null}
             </>
@@ -354,6 +376,7 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
               unit={view.unit}
               pipeline={view.pipeline}
               onPipelineChange={props.onPipelineChange}
+              {...tools.imageTab}
             />
           ) : props.inspectorTab === "measure" ? (
             <MeasureTab
@@ -373,6 +396,8 @@ export function LivePage(props: LivePageProps): React.JSX.Element {
               }}
               chartsOpen={props.chartsOpen}
               onChartsOpenChange={props.onChartsOpenChange}
+              changeRef={tools.changeRef}
+              onOpenCorrection={props.onOpenCorrection}
             />
           ) : (
             <div role="tabpanel" aria-label="Alarms">

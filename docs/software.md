@@ -45,8 +45,11 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - Draw spots, boxes, circles, polygons, lines and differences (keys `V S B C P L D`).
 - The **Measure** tab lists each region's min, average, max, σ and pixel count.
 - Set emissivity and reflected temperature for the image or per region.
-- **Alarms** notify, snapshot or record when a reading crosses a limit.
-- Charts log the session and show line profiles. **Save CSV…** saves every sample.
+- **Highlight** paints up to two temperature bands, each in its own color and marked on the scale.
+- **Changes** (Image tab): pin a moment, then see what warmed up (red) or cooled down (blue) since.
+- **Webcam** (Image tab, macOS and Windows): blend a webcam's picture, or its outlines, with the thermal image. Display only.
+- **Alarms** notify, snapshot, record or play a sound. A rule can watch a limit, a range (between or outside) or a rate (rises or falls faster than), and fire every time or only once.
+- Charts log the session and show line profiles. Click the chart to place markers A and B for min, average, max and rate between them. **Save PNG…** saves the chart, **Save CSV…** every sample.
 - Press `?` for keyboard shortcuts.
 
 <details>
@@ -54,7 +57,7 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 
 - The histogram sits beside the color scale.
 - Spots are 1 pixel or 3 × 3. Move, resize and rename regions on the image.
-- Smoothing, noise reduction, rotation, mirroring: **Image › More image options**.
+- Smoothing, noise reduction, rotation in quarter turns, mirroring: **Image › Image options**. Regions and labels turn with the image; `.DAT` files keep the sensor's orientation.
 - Raw sensor values, sensor temperature, frame numbers: gear menu › **Engineering details**.
 
 </details>
@@ -64,6 +67,7 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - **Snapshot** saves the frame as a `.DAT` file, then offers **Copy image**, **Save PNG…** and **Show in Finder**.
 - **Record** writes to disk until you stop it or space runs low.
 - The arrow beside Record sets a time-lapse interval and the folder.
+- The tag button beside Snapshot names captures after the job, such as `Kitchen 001.DAT`. Record, time-lapse and alarm captures use the name too.
 - **Export…** (`⌘E` / `Ctrl+E`) saves video, images, temperature data and reports.
 - Files go to **Pictures › Thermocam**. Change this in the gear menu.
 
@@ -83,6 +87,8 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - Opens `.DAT` captures from every DIY-Thermocam camera, with every Live tool.
 - Search, sort, and switch between grid and list.
 - **Compare with…** shows two captures side by side.
+- Select several captures and **Export…** saves pictures, temperatures, TIFFs, a summary table and one report, optionally measured with Live's regions.
+- Reports open with a title, site and inspector. Studio remembers them for the next report.
 - Edits save by themselves, with **Undo** and **Reset to original**. The original `.DAT` never changes.
 - Recordings play back with a chart and trim. **Export…** writes the trimmed part.
 - **Delete** asks first. Files on this computer go to the Trash or Recycle Bin.
@@ -100,6 +106,7 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - Settings apply at once and stay on the camera. A refused setting flips back with its reason.
 - **Measuring range**, **Mounted upside down**, and the screen's spot, scale and battery.
 - Camera button: **Snapshot in Studio**, **Record in Studio** or **Nothing**.
+- **Accuracy › Temperature correction:** measure one or two references of known temperature, such as ice water, and Studio corrects every reading. The correction is kept per camera and measuring range, and captures saved while it is on keep the corrected readings.
 - **Use Studio's material on the camera's screen** sends Live's emissivity and reflected temperature to the sensor.
 - It is off by default; off restores factory values. Connecting never changes the camera.
 - **Firmware updates:** Studio automatically checks GitHub Releases for your connected camera (V1, V2, V3 or V4), downloads and SHA-256-verifies the matching `.hex`, and installs it in one click. You can still flash any local build via **Custom .hex…**; see [Firmware](/docs/firmware/#with-studio-recommended).

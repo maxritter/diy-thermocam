@@ -1,0 +1,304 @@
+/* View tools from the studio-measuring-tools artifact (live.html #rotate, #highlight,
+   #changes, #webcam): Rotate's stepper, highlight bands and their marks on the color scale,
+   changes since a reference, and the webcam picture. Class names are prefixed `lv-`. */
+
+/* ---------- Image tab ---------- */
+
+/* Rotate: turn left, the angle, turn right. */
+.lv-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 1px;
+  border-radius: var(--radius);
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface-2);
+}
+
+.lv-stepper .st-icon-btn {
+  width: 26px;
+  height: 24px;
+}
+
+.lv-stepper .v {
+  min-width: 36px;
+  text-align: center;
+  font: 500 12.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A small icon button in a group's header (Add a band). */
+.st-grp-h .lv-grp-btn {
+  width: 26px;
+  height: 24px;
+}
+
+/* A highlight band: color, Above / Below / Between, value, remove. */
+.lv-band {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr) 28px;
+  gap: 8px;
+  align-items: center;
+}
+
+.lv-band .st-icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.lv-band .st-unit-in {
+  min-width: 0;
+}
+
+.lv-band .range {
+  grid-column: 2 / 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  color: var(--tc-text-dim);
+}
+
+.lv-color {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.lv-color::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 18%);
+}
+
+.lv-color:hover,
+.lv-color[data-popup-open] {
+  border-color: var(--tc-border-strong);
+}
+
+.lv-color[aria-pressed="true"] {
+  border-color: var(--tc-accent-line);
+  box-shadow: 0 0 0 2px var(--tc-accent-soft);
+}
+
+.st-pop.lv-colors {
+  width: auto;
+  grid-template-columns: repeat(6, 28px);
+  gap: 6px;
+  padding: 8px;
+}
+
+.lv-wide {
+  width: 100%;
+  justify-content: center;
+}
+
+.lv-btns {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.st-row-ctl .st-unit-in:has(.lv-span-in) {
+  width: 96px;
+}
+
+.st-grp-aside-t:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A notice inside a side-panel group (camera access is off). */
+.lv-callout {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--tc-amber-line);
+  background: var(--tc-amber-soft);
+  color: var(--tc-text);
+  font-size: 12.5px;
+}
+
+.lv-callout > svg {
+  margin-top: 2px;
+  color: var(--tc-amber-ink);
+}
+
+.lv-callout b {
+  font-weight: 600;
+}
+
+.lv-callout .st-row-actions {
+  grid-column: 2;
+}
+
+/* ---------- Measure: a region's change since the reference ---------- */
+
+.st-row-btn.lv-has-chg {
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+}
+
+.lv-chg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--tc-text-muted);
+  background: var(--tc-surface-2);
+}
+
+.lv-chg.up {
+  color: var(--tc-danger);
+  background: var(--tc-danger-soft);
+}
+
+.lv-chg.down {
+  color: var(--tc-accent-ink);
+  background: var(--tc-accent-soft);
+}
+
+/* ---------- On the image ---------- */
+
+/* A banner on the image (Since 14:02:10, Drag to line up). */
+.lv-img-banner {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 8px;
+  background: rgb(10 10 12 / 78%);
+  color: #f2f2f2;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.lv-img-banner button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: transparent;
+  color: #f2f2f2;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lv-img-banner button:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.lv-img-banner button:focus-visible {
+  outline: 2px solid var(--tc-accent);
+  outline-offset: 1px;
+}
+
+/* The webcam picture over the thermal image, under the regions. */
+.lv-webcam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+.lv-webcam-src {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Lining up: the whole image takes the drag and the scroll. */
+.lv-lineup {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  cursor: move;
+  touch-action: none;
+  box-shadow: inset 0 0 0 2px rgb(93 163 229 / 70%);
+}
+
+/* ---------- The color scale ---------- */
+
+/* A highlight band on the bar, outlined in its color, with its edges labelled. */
+.st-cbar .band {
+  position: absolute;
+  left: 25px;
+  width: 24px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.st-cbar .band-edge {
+  position: absolute;
+  left: 52px;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+/* The change scale: +span at the top, 0 in the middle, −span at the bottom. */
+.st-cbar.changes .grad {
+  cursor: default;
+}
+
+.st-cbar.changes .end {
+  cursor: default;
+}
+
+.st-cbar.changes .tick.zero::before {
+  width: 6px;
+  background: #c3c6cd;
+}
+
+/* Icon-only segmented buttons (a band's Above / Below / Between); the tooltip carries the
+   word. Last, as the most specific button rule here. */
+.st-seg.icons button {
+  width: 30px;
+  padding: 0;
+}
+
+.st-seg.sm.icons button {
+  width: 26px;
+}

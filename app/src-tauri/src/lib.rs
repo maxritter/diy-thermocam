@@ -16,12 +16,13 @@ pub mod settings;
 pub mod state;
 pub mod thumbs;
 pub mod update_mode;
+pub mod webview_media;
 
 use state::AppState;
 
 /// Build the configured Tauri v2 application.
 pub fn build_app() -> tauri::Builder<tauri::Wry> {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
@@ -50,6 +51,9 @@ pub fn build_app() -> tauri::Builder<tauri::Wry> {
             commands::cmd_verify_hex,
             commands::cmd_pick_hex_file,
             export::cmd_export_media,
+            export::cmd_export_report,
+            export::cmd_open_report,
+            export::cmd_save_file,
             commands::cmd_pick_directory,
             commands::cmd_flash_firmware,
             firmware_online::cmd_check_camera_firmware,
@@ -59,6 +63,7 @@ pub fn build_app() -> tauri::Builder<tauri::Wry> {
             captures::cmd_captures_dir,
             captures::cmd_set_captures_dir,
             captures::cmd_captures_list,
+            captures::cmd_capture_folder_names,
             captures::cmd_snapshot,
             captures::cmd_trash,
             pictures::cmd_render_png,
@@ -78,7 +83,8 @@ pub fn build_app() -> tauri::Builder<tauri::Wry> {
             edits::cmd_sidecar_save,
             edits::cmd_sidecar_reset,
             update_mode::cmd_update_mode_present,
-        ])
+        ]);
+    webview_media::install(builder)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -2,7 +2,8 @@ import { AlertTriangle, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { CaptureItem, SidecarLoad } from "@/lib/api/captures";
 import { createFrameStore } from "@/lib/frameStore";
-import type { Palette, TempUnit, ThermalFrame } from "@/lib/types";
+import { renderOrientation } from "@/lib/orientation";
+import type { DisplayPipeline, Palette, TempUnit, ThermalFrame } from "@/lib/types";
 import { CaptureView, type SideTab } from "./CaptureView";
 import { CompareControl, CompareSlot } from "./CompareView";
 import { ExportMenu } from "./ExportMenu";
@@ -285,7 +286,7 @@ function OpenedSnapshot(
     props.onOpen(to);
   };
 
-  const savePng = () => {
+  const savePng = (pipeline: DisplayPipeline) => {
     const r = ed.edits.range;
     void api
       .savePng(item.ref, {
@@ -294,6 +295,7 @@ function OpenedSnapshot(
           r.mode === "manual"
             ? { mode: "manual", min_c: r.lo_c, max_c: r.hi_c }
             : { mode: "auto", min_c: null, max_c: null },
+        orientation: renderOrientation(pipeline),
       })
       .then((path) => path && props.notify(`Saved ${path}`))
       .catch((err) => props.notify(`Couldn’t save the PNG: ${String(err?.detail ?? err)}`));
@@ -332,7 +334,13 @@ function OpenedSnapshot(
             onChange={setCompareWith}
           />
           <ExportMenu
-            choices={[{ label: "PNG image…", sub: "As shown, with the color scale", run: savePng }]}
+            choices={[
+              {
+                label: "PNG image…",
+                sub: "As shown, with the color scale",
+                run: () => savePng(panel.pipeline),
+              },
+            ]}
           />
           {panel.button}
         </>

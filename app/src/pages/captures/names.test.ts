@@ -66,9 +66,9 @@ describe("parseCaptureName", () => {
     ["hour 24", "20261125242014.DAT"],
     ["minute 60", "20261125106014.DAT"],
     ["second 60", "20261125102060.DAT"],
-  ])("an impossible date (%s) is kept as is", (_why, name) => {
+  ])("an impossible date (%s) is kept as is, without .DAT", (_why, name) => {
     expect(parseCaptureName(name).taken).toBeNull();
-    expect(captureLabel(name, L)).toBe(name);
+    expect(captureLabel(name, L)).toBe(name.replace(/\.DAT$/, ""));
   });
 
   test("29 February in a leap year is a real date", () => {
@@ -87,9 +87,14 @@ describe("parseCaptureName", () => {
     "notes.txt",
     "DCIM",
     "",
-  ])("an odd name (%p) is kept as is", (name) => {
+  ])("an odd name (%p) is kept as is, without .DAT", (name) => {
     expect(parseCaptureName(name).taken).toBeNull();
-    expect(captureLabel(name, L)).toBe(name);
+    expect(captureLabel(name, L)).toBe(name.replace(/\.DAT$/, ""));
+  });
+
+  test("a named capture reads as its name", () => {
+    expect(captureLabel("Kitchen 004.DAT", L)).toBe("Kitchen 004");
+    expect(captureLabel("Kitchen 004.dat", L)).toBe("Kitchen 004");
   });
 });
 
@@ -125,7 +130,7 @@ describe("labels", () => {
     expect(cardText("20261125102014.DAT", "   ", "38 KB", L).title).toBe("25 Nov 2026 · 10:20:14");
     expect(cardText("IMG_1.DAT", "Radiator", "38 KB", L)).toEqual({
       title: "Radiator",
-      meta: "IMG_1.DAT · 38 KB",
+      meta: "IMG_1 · 38 KB",
     });
   });
 });

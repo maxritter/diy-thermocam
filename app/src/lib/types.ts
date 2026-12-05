@@ -47,10 +47,17 @@ export interface DisplayPipeline {
   filter: SpatialFilter;
   upscaler: UpscaleMethod;
   sharpen_amount: number;
+  /** Older pipelines only; Studio writes `quarter_turns` and keeps this false. */
   rotate_180: boolean;
+  /** Mirror (left ↔ right), before the turns. */
   flip_horizontal: boolean;
   histogram_eq: boolean;
+  /** Highlight band 1; it wins where both bands match. */
   isotherm: IsothermConfig;
+  /** Highlight band 2. */
+  isotherm2: IsothermConfig;
+  /** Clockwise quarter turns of the image (0–3), after the mirror. */
+  quarter_turns: 0 | 1 | 2 | 3;
 }
 
 export type RoiGeometry =
@@ -269,6 +276,47 @@ export type ExportResolution =
   | "uhd4k"
   | { custom: { width: number; height: number } };
 
+// ---------- Inspection reports (`cmd_export_report`) ----------
+
+/** What a report says about the job; every field may be empty. */
+export interface ReportHeader {
+  title: string;
+  site: string;
+  inspector: string;
+  /** Formatted for people ("5 Dec 2026"). */
+  date: string;
+  camera: string;
+  notes: string;
+}
+
+/** One capture in a report: its pixels and how it is drawn and measured. */
+export interface ReportCapture {
+  name: string;
+  taken: string;
+  notes: string;
+  pixels: number[];
+  width: number;
+  height: number;
+  min_raw: number;
+  max_raw: number;
+  palette_id: string;
+  rad: RadiometryParams;
+  pipeline: DisplayPipeline;
+  rois: Roi[];
+}
+
+export interface ReportRequest {
+  output_path: string | null;
+  header: ReportHeader;
+  captures: ReportCapture[];
+  resolution: ExportResolution;
+  show_colorbar: boolean;
+  show_hud: boolean;
+  unit: TempUnit;
+  /** One web page (default), or Markdown with its pictures in a folder beside it. */
+  format?: "html" | "md";
+}
+
 // ---------- Captures from Live (agents/rust-commands.md) ----------
 
 /** `cmd_snapshot` → the saved `.DAT`, and its PNG when PNG-on-snapshot is on. */
@@ -295,6 +343,16 @@ export interface RenderSpec {
   overlays?: { regions?: RenderRegion[]; colorbar?: boolean; hud?: boolean; unit?: TempUnit };
   /** Integer upscale of the sensor image, 1–8. */
   scale?: number;
+  /** How the picture turns (Live's Rotate and Mirror); regions stay in sensor coordinates. */
+  orientation?: RenderOrientation;
+  /** Live's temperature correction, for pictures Rust renders from the camera's raw frame. */
+  correction?: { offset_c: number; gain: number } | null;
+}
+
+/** Rust's `Orientation`: mirrored first, then turned clockwise. */
+export interface RenderOrientation {
+  quarter_turns: number;
+  mirror: boolean;
 }
 
 export type RenderSource =

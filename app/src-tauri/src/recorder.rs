@@ -8,9 +8,9 @@ use std::time::Instant;
 use serde::Serialize;
 use tauri::{Emitter, State};
 
-use thermocam_core::captures::unique_path;
+use thermocam_core::captures::{capture_stem, unique_path};
 use thermocam_core::protocol::codec::FrameRaw;
-use thermocam_core::radiometry::Material;
+use thermocam_core::radiometry::{Material, TempCorrection};
 use thermocam_core::recording::{
     PushOutcome, RecordingInfo, RecordingOptions, RecordingSource, RecordingWriter, StdSink,
     StopReason,
@@ -97,12 +97,16 @@ pub struct RecordingStarted {
 
 /// Start writing frames to a new `YYYYMMDDHHMMSS/` folder in the Captures folder.
 /// `interval_ms` makes it a time-lapse (one frame per interval). `sensor_material` is what the
-/// camera's sensor holds now (`null` = factory) and is stored in `recording.json`.
+/// camera's sensor holds now (`null` = factory) and is stored in `recording.json`. A capture
+/// `name` names the folder `<name> 001`; the temperature `correction`, when on, goes into every
+/// frame's calibration.
 pub fn start_recording(
     app: &tauri::AppHandle,
     state: &AppState,
     interval_ms: Option<u32>,
     sensor_material: Option<Material>,
+    name: Option<&str>,
+    correction: Option<TempCorrection>,
 ) -> CmdResult<RecordingStarted> {
     if state.client.lock()?.is_none() {
         return Err(CmdError::not_connected());
@@ -123,11 +127,12 @@ pub fn start_recording(
         ));
     }
     let root = captures_dir(app)?;
-    let dir = unique_path(&root, &local_now().to_name(), None);
+    let dir = unique_path(&root, &capture_stem(&root, name, local_now()), None);
     let opts = match interval_ms {
         Some(ms) => RecordingOptions::timelapse(ms, sensor_material),
         None => RecordingOptions::studio(sensor_material),
-    };
+    }
+    .with_correction(correction);
     let probe = dir.clone();
     let writer = RecordingWriter::start(
         dir.clone(),
@@ -151,8 +156,17 @@ pub fn cmd_record_start(
     state: State<'_, AppState>,
     interval_ms: Option<u32>,
     sensor_material: Option<Material>,
+    name: Option<String>,
+    correction: Option<TempCorrection>,
 ) -> CmdResult<RecordingStarted> {
-    start_recording(&app, &state, interval_ms, sensor_material)
+    start_recording(
+        &app,
+        &state,
+        interval_ms,
+        sensor_material,
+        name.as_deref(),
+        correction,
+    )
 }
 
 #[tauri::command]

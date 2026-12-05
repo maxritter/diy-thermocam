@@ -88,12 +88,15 @@ interface Level {
 export class SessionSeries {
   private levels = new Map<ChartWindow, Level>();
   private latest = 0;
+  /** Wall-clock ms when the session started (its t = 0), for the markers' clock times. */
+  startedAt = Date.now();
 
   constructor() {
     this.clear();
   }
 
   clear(): void {
+    this.startedAt = Date.now();
     this.levels.clear();
     for (const w of WINDOWS) {
       this.levels.set(w.id, {
@@ -167,10 +170,64 @@ export class SessionSeries {
     return emit(list, level.ms === null ? Number.NEGATIVE_INFINITY : now - level.ms);
   }
 
+  /**
+   * A line's points from `from` to `to` (ms since the start), from the finest window that still
+   * holds `from`, so markers that scrolled out of the shown window keep their statistics.
+   */
+  between(key: string, from: number, to: number): SeriesSample[] {
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    for (const w of WINDOWS) {
+      if (w.ms !== null && this.latest - w.ms > lo) continue;
+      return this.points(key, w.id).filter((s) => s.t >= lo && s.t <= hi);
+    }
+    return [];
+  }
+
   /** Time of the newest sample. */
   now(): number {
     return this.latest;
   }
+}
+
+/** What happened between two markers on one line. */
+export interface SpanStats {
+  min: number;
+  avg: number;
+  max: number;
+  /** Last value minus first value. */
+  change: number;
+  /** `change` per minute. */
+  ratePerMin: number;
+}
+
+/**
+ * Lowest, average, highest, change and rate of `points` (in time order). The average weighs
+ * each point by the time it covers, so dense and sparse stretches count by their length.
+ */
+export function spanStats(points: readonly SeriesSample[]): SpanStats | null {
+  if (points.length === 0) return null;
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const p of points) {
+    if (p.v < min) min = p.v;
+    if (p.v > max) max = p.v;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const span = last.t - first.t;
+  let avg: number;
+  if (span <= 0) {
+    avg = points.reduce((s, p) => s + p.v, 0) / points.length;
+  } else {
+    let area = 0;
+    for (let i = 1; i < points.length; i++) {
+      area += ((points[i].v + points[i - 1].v) / 2) * (points[i].t - points[i - 1].t);
+    }
+    avg = area / span;
+  }
+  const change = last.v - first.v;
+  return { min, avg, max, change, ratePerMin: span > 0 ? (change / span) * 60_000 : 0 };
 }
 
 /** Studio's one chart series for the live session. */

@@ -1,6 +1,7 @@
-import { Contrast, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Contrast, Eye, EyeOff, Minus, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { formatDifference } from "@/components/viewport/RegionLayer";
+import { DEAD_BAND_C, formatChange } from "@/lib/changes";
 import { materialLabel } from "@/lib/palettes";
 import { regionKindLabel, roiColor, rowStat, rowValue } from "@/lib/regions";
 import { fromCelsius, unitSymbol } from "@/lib/thermal";
@@ -22,6 +23,20 @@ export interface RegionRowProps {
   onChange: (roi: Roi) => void;
   onDelete: () => void;
   onFitRange: () => void;
+  /** The change since Live's reference while changes are shown. */
+  change?: number | null;
+}
+
+/** "+4.1 °C" beside a region's value, red when warmer and blue when colder. */
+export function ChangeBadge({ deltaC, unit }: { deltaC: number; unit: TempUnit }) {
+  const dir = Math.abs(deltaC) < DEAD_BAND_C ? "" : deltaC > 0 ? "up" : "down";
+  const Icon = dir === "" ? Minus : dir === "down" ? TrendingDown : TrendingUp;
+  return (
+    <span className={`lv-chg ${dir}`}>
+      <Icon size={12} strokeWidth={1.75} aria-hidden="true" />
+      {formatChange(deltaC, unit)}
+    </span>
+  );
 }
 
 const SAME = "__same__";
@@ -87,6 +102,7 @@ export function RegionRow({
   onChange,
   onDelete,
   onFitRange,
+  change = null,
 }: RegionRowProps): React.JSX.Element {
   const [renaming, setRenaming] = useState(false);
   const kind = regionKindLabel(roi.geometry.kind);
@@ -161,18 +177,20 @@ export function RegionRow({
         )}
       </span>
       <RowValue roi={roi} stats={stats} unit={unit} />
+      {change !== null ? <ChangeBadge deltaC={change} unit={unit} /> : null}
     </>
   );
+  const rowClass = change !== null ? "st-row-btn lv-has-chg" : "st-row-btn";
 
   return (
     <>
       {renaming ? (
-        <div className="st-row-btn" data-region-row={roi.id} aria-current={selected}>
+        <div className={rowClass} data-region-row={roi.id} aria-current={selected}>
           {head}
         </div>
       ) : (
         <button
-          className="st-row-btn"
+          className={rowClass}
           type="button"
           data-region-row={roi.id}
           aria-current={selected}

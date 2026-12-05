@@ -1,6 +1,7 @@
-import { ChartLine, Layers, Scan, SquareDashed } from "lucide-react";
+import { BadgeCheck, ChartLine, Layers, Scan, SquareDashed } from "lucide-react";
 import { useMemo } from "react";
 import { Group } from "@/app/ui/Group";
+import { type Reference, regionChange } from "@/lib/changes";
 import type { FrameStore } from "@/lib/frameStore";
 import { materialLabel } from "@/lib/palettes";
 import { perf } from "@/lib/perf";
@@ -35,9 +36,13 @@ export interface MeasureTabProps {
   chartsLabel?: string | null;
   /** Beside "Whole image", e.g. "frame 108" in the recording player. */
   wholeAside?: string;
+  /** While the temperature correction is on: a check mark beside "Whole image" that opens it. */
+  onOpenCorrection?: () => void;
   /** The Material hint and the empty Regions hint, where an opened capture words them. */
   materialHint?: string;
   regionsHint?: string;
+  /** While Live shows changes: each region's row adds its change since this reference. */
+  changeRef?: Reference | null;
 }
 
 const CUSTOM = "";
@@ -153,13 +158,39 @@ export function MeasureTab(props: MeasureTabProps): React.JSX.Element {
     return map;
   }, [frame, rois, rad]);
 
+  const changeRef = props.changeRef ?? null;
+  const changes = useMemo(() => {
+    const map = new Map<string, number | null>();
+    if (!frame || !changeRef) return map;
+    for (const r of rois) map.set(r.id, regionChange(r, frame, rad, changeRef));
+    return map;
+  }, [frame, rois, rad, changeRef]);
+
   const material = materials.find((m) => m.id === props.materialId);
   const summary = `${material ? material.name : "Custom"} · ε ${rad.emissivity.toFixed(2)} · ${formatTemp(rad.reflected_temp_c, unit)}`;
   const chartsLabel = props.chartsLabel ?? "Charts below the image";
 
   return (
     <div role="tabpanel" aria-label="Measure">
-      <Group icon={Scan} title="Whole image" aside={props.wholeAside}>
+      <Group
+        icon={Scan}
+        title="Whole image"
+        aside={
+          props.onOpenCorrection ? (
+            <button
+              className="st-icon-btn lv-corrected"
+              type="button"
+              aria-label="Corrected. Open the Camera page."
+              title="Corrected · Camera page"
+              onClick={props.onOpenCorrection}
+            >
+              <BadgeCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ) : (
+            props.wholeAside
+          )
+        }
+      >
         <div className="st-stats">
           <Stat k="Hottest" c={whole?.hot ?? null} unit={unit} tone="hot" />
           <Stat k="Coldest" c={whole?.cold ?? null} unit={unit} tone="cold" />
@@ -197,6 +228,7 @@ export function MeasureTab(props: MeasureTabProps): React.JSX.Element {
                 roi={roi}
                 index={i}
                 stats={stats.get(roi.id)}
+                change={changes.get(roi.id) ?? null}
                 rad={rad}
                 materials={materials}
                 unit={unit}

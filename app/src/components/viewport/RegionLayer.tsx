@@ -1,5 +1,14 @@
 import { memo, useMemo, useRef } from "react";
+import { formatChange, type Reference, referenceTemps, regionChange } from "@/lib/changes";
 import type { FrameStore } from "@/lib/frameStore";
+import {
+  geometryToView,
+  type Orientation,
+  pixelToView,
+  toView,
+  UPRIGHT,
+  viewSize,
+} from "@/lib/orientation";
 import {
   type FrameSize,
   handlePositions,
@@ -40,6 +49,11 @@ export function labelValue(roi: Roi, stats: RoiStats | undefined, unit: TempUnit
   return stat === "max" ? `max ${formatTemp(v, unit)}` : formatTemp(v, unit);
 }
 
+/** A region's label while changes are shown: "+4.1 °C", or nothing when it can't be read. */
+export function changeLabel(deltaC: number | null | undefined, unit: TempUnit): string {
+  return deltaC === null || deltaC === undefined ? "" : formatChange(deltaC, unit);
+}
+
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 interface RegionLayerProps {
@@ -58,12 +72,17 @@ interface RegionLayerProps {
   renamingId: string | null;
   onStartRename: (id: string) => void;
   onRename: (id: string, name: string | null) => void;
+  /** How the image is turned; shapes and labels are drawn upright on it. */
+  orientation?: Orientation;
+  /** While the image shows changes: the labels read the change since this reference. */
+  changeRef?: Reference | null;
 }
 
 function Shape({
   roi,
   cls,
 }: {
+  /** The region with its shape in view coordinates. */
   roi: Roi;
   /** Stroke class on top of the dark outline: w (white), a (selected), am (alarm). */
   cls: string;
@@ -175,42 +194,84 @@ export const RegionLayer = memo(function RegionLayer({
   renamingId,
   onStartRename,
   onRename,
+  orientation = UPRIGHT,
+  changeRef = null,
 }: RegionLayerProps): React.JSX.Element {
   const frame = useSampledFrame(store);
-  const { width: W, height: H } = size;
+  const { width: SW, height: SH } = size;
+  // Everything below is drawn in view coordinates: the turned image's width and height.
+  const { width: W, height: H } = viewSize(size, orientation);
+  const o = orientation;
 
   const stats = useMemo(() => {
     const map = new Map<string, RoiStats>();
-    if (!frame || frame.width !== W || frame.height !== H) return map;
-    for (const r of rois) map.set(r.id, evaluateRoi(r, frame.pixels, W, H, rad));
+    if (!frame || frame.width !== SW || frame.height !== SH) return map;
+    for (const r of rois) map.set(r.id, evaluateRoi(r, frame.pixels, SW, SH, rad));
     return map;
-  }, [rois, frame, rad, W, H]);
+  }, [rois, frame, rad, SW, SH]);
 
-  const selected = rois.find((r) => r.id === selectedRoiId && r.visible) ?? null;
+  const fits = !!changeRef && !!frame && changeRef.width === SW && changeRef.height === SH;
+  const changeRefFit = fits ? changeRef : null;
+  const refTemps = useMemo(
+    () => (changeRefFit ? referenceTemps(changeRefFit, rad) : null),
+    [changeRefFit, rad],
+  );
+  const changes = useMemo(() => {
+    const map = new Map<string, number | null>();
+    if (!changeRefFit || !frame) return map;
+    for (const r of rois) map.set(r.id, regionChange(r, frame, rad, changeRefFit));
+    return map;
+  }, [rois, frame, rad, changeRefFit]);
+
+  /** A point's reading: its temperature, or its change while changes are shown. */
+  const reading = (x: number, y: number, raw: number): string => {
+    if (refTemps && frame) return formatChange(rawToObjectC(raw, rad) - refTemps[y * SW + x], unit);
+    return formatTemp(rawToObjectC(raw, rad), unit);
+  };
+
+  const viewRois = useMemo(
+    () => rois.map((r) => ({ ...r, geometry: geometryToView(r.geometry, size, o) })),
+    [rois, size, o],
+  );
+  // Handles come from the sensor geometry, mapped to the screen, so each is drawn where the
+  // pointer finds it (a circle's handle is right of its centre in the sensor, not on screen).
+  const handles = useMemo(() => {
+    const sel = rois.find((r) => r.id === selectedRoiId && r.visible);
+    if (!sel) return [];
+    return handlePositions(sel.geometry).map((h) => {
+      const [x, y] = toView([h.x, h.y], size, o);
+      return { ...h, x, y };
+    });
+  }, [rois, selectedRoiId, size, o]);
 
   const grid = useMemo(() => {
     if (!showGrid || !frame) return [];
-    const out: { key: string; x: number; y: number; c: number }[] = [];
+    const out: { key: string; x: number; y: number; sx: number; sy: number }[] = [];
     for (let r = 0; r < gridRows; r++) {
-      const y = Math.min(H - 1, Math.floor(((r * 2 + 1) * H) / (gridRows * 2)));
+      const y = Math.min(SH - 1, Math.floor(((r * 2 + 1) * SH) / (gridRows * 2)));
       for (let c = 0; c < gridCols; c++) {
-        const x = Math.min(W - 1, Math.floor(((c * 2 + 1) * W) / (gridCols * 2)));
-        out.push({ key: `${x}_${y}`, x, y, c: rawToObjectC(frame.pixels[y * W + x], rad) });
+        const x = Math.min(SW - 1, Math.floor(((c * 2 + 1) * SW) / (gridCols * 2)));
+        const [vx, vy] = pixelToView(x, y, size, o);
+        out.push({ key: `${x}_${y}`, x: vx, y: vy, sx: x, sy: y });
       }
     }
     return out;
-  }, [showGrid, frame, gridCols, gridRows, W, H, rad]);
+  }, [showGrid, frame, gridCols, gridRows, SW, SH, size, o]);
 
   const marks = useMemo(() => {
     if (!showHotCold || !frame) return null;
-    const cx = Math.floor(W / 2);
-    const cy = Math.floor(H / 2);
-    return {
-      hot: { x: frame.max_x + 0.5, y: frame.max_y + 0.5, c: rawToObjectC(frame.max_raw, rad) },
-      cold: { x: frame.min_x + 0.5, y: frame.min_y + 0.5, c: rawToObjectC(frame.min_raw, rad) },
-      center: { x: cx + 0.5, y: cy + 0.5, c: rawToObjectC(frame.pixels[cy * W + cx], rad) },
+    const cx = Math.floor(SW / 2);
+    const cy = Math.floor(SH / 2);
+    const mark = (x: number, y: number, raw: number) => {
+      const [vx, vy] = pixelToView(x, y, size, o);
+      return { x: vx + 0.5, y: vy + 0.5, sx: x, sy: y, raw };
     };
-  }, [showHotCold, frame, W, H, rad]);
+    return {
+      hot: mark(frame.max_x, frame.max_y, frame.max_raw),
+      cold: mark(frame.min_x, frame.min_y, frame.min_raw),
+      center: mark(cx, cy, frame.pixels[cy * SW + cx]),
+    };
+  }, [showHotCold, frame, SW, SH, size, o]);
 
   return (
     <>
@@ -239,7 +300,7 @@ export const RegionLayer = memo(function RegionLayer({
         {grid.map((p) => (
           <circle key={p.key} className="dot" cx={p.x + 0.5} cy={p.y + 0.5} r={1.1} />
         ))}
-        {rois.map((roi) =>
+        {viewRois.map((roi) =>
           roi.visible ? (
             <Shape
               key={roi.id}
@@ -257,35 +318,37 @@ export const RegionLayer = memo(function RegionLayer({
               style={{ left: pct(marks.hot.x, W), top: pct(marks.hot.y, H) }}
             >
               <span className="st-tri hot" />
-              {formatTemp(marks.hot.c, unit)}
+              {reading(marks.hot.sx, marks.hot.sy, marks.hot.raw)}
             </span>
             <span
               className={`st-tag ${pointTagPlacement(marks.cold.x, marks.cold.y, W, H)}`}
               style={{ left: pct(marks.cold.x, W), top: pct(marks.cold.y, H) }}
             >
               <span className="st-tri cold" />
-              {formatTemp(marks.cold.c, unit)}
+              {reading(marks.cold.sx, marks.cold.sy, marks.cold.raw)}
             </span>
             <span
               className="st-tag right"
               style={{ left: pct(marks.center.x + 3.5, W), top: pct(marks.center.y, H) }}
             >
-              {formatTemp(marks.center.c, unit)}
+              {reading(marks.center.sx, marks.center.sy, marks.center.raw)}
             </span>
           </>
         ) : null}
-        {grid.map((p) => (
-          <span
-            key={p.key}
-            className="st-tag grid"
-            style={{ left: pct(p.x + 0.5, W), top: pct(p.y + 0.5, H) }}
-          >
-            {formatTemp(p.c, unit)}
-          </span>
-        ))}
-        {rois.map((roi, i) => {
+        {frame
+          ? grid.map((p) => (
+              <span
+                key={p.key}
+                className="st-tag grid"
+                style={{ left: pct(p.x + 0.5, W), top: pct(p.y + 0.5, H) }}
+              >
+                {reading(p.sx, p.sy, frame.pixels[p.sy * SW + p.sx])}
+              </span>
+            ))
+          : null}
+        {viewRois.map((roi, i) => {
           if (!roi.visible) return null;
-          const a = labelAnchor(roi.geometry, size);
+          const a = labelAnchor(roi.geometry, { width: W, height: H });
           const cls = [
             "st-tag",
             a.place === "below" ? "below" : "",
@@ -310,19 +373,19 @@ export const RegionLayer = memo(function RegionLayer({
               ) : (
                 <span className="nm">{roi.label}</span>
               )}
-              {labelValue(roi, stats.get(roi.id), unit)}
+              {changeRefFit
+                ? changeLabel(changes.get(roi.id), unit)
+                : labelValue(roi, stats.get(roi.id), unit)}
             </span>
           );
         })}
-        {selected
-          ? handlePositions(selected.geometry).map((h) => (
-              <span
-                key={`${h.handle.kind}-${"h" in h.handle ? h.handle.h : "index" in h.handle ? h.handle.index : "r"}`}
-                className="st-handle"
-                style={{ left: pct(h.x, W), top: pct(h.y, H) }}
-              />
-            ))
-          : null}
+        {handles.map((h) => (
+          <span
+            key={`${h.handle.kind}-${"h" in h.handle ? h.handle.h : "index" in h.handle ? h.handle.index : "r"}`}
+            className="st-handle"
+            style={{ left: pct(h.x, W), top: pct(h.y, H) }}
+          />
+        ))}
       </div>
     </>
   );

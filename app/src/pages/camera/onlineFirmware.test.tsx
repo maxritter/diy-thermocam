@@ -88,8 +88,10 @@ describe("cameraFirmwareUpdater state machine", () => {
     expect(friendlyCameraUpdaterError(new Error("SHA256 mismatch"))).toContain("SHA-256");
     expect(cameraModelLabel(1)).toBe("Thermocam V1");
     expect(cameraModelLabel(2)).toBe("Thermocam V2");
-    expect(cameraModelLabel(3)).toBe("Thermocam V3");
-    expect(cameraModelLabel(4)).toBe("Thermocam V4");
+    // Firmware 4.x reports V3 and V4 boards alike (Teensy 4.1).
+    expect(cameraModelLabel(3)).toBe("Thermocam V3/V4");
+    expect(cameraModelLabel(4)).toBe("Thermocam V3/V4");
+    expect(cameraModelLabel(null)).toBe("Thermocam");
   });
 });
 
@@ -205,7 +207,7 @@ describe("OnlineFirmwareDialog & CameraPage update banner", () => {
       />,
     );
 
-    const card = await findByRole("region", { name: "Thermocam V3" });
+    const card = await findByRole("region", { name: "Thermocam V3/V4" });
     expect(within(card).getByText("4.0.2 available")).toBeTruthy();
     expect(within(card).getByRole("button", { name: "Custom .hex…" })).toBeTruthy();
     await user.click(within(card).getByRole("button", { name: "Update to 4.0.2" }));

@@ -6,6 +6,7 @@ import {
 } from "@/lib/backend";
 import { demoCaptureFrame } from "@/lib/demoCamera";
 import { DEFAULT_PALETTES, samplePalette } from "@/lib/palettes";
+import { DEFAULT_PIPELINE } from "@/lib/pipeline";
 import { decodeFrameRawBinary, evaluateRoi } from "@/lib/thermal";
 import type {
   Material,
@@ -531,6 +532,14 @@ export const capturesApi = {
     return sdPath === cardPath(DEMO_VIDEO) ? DEMO_VIDEO_FRAMES : 0;
   },
 
+  /**
+   * Every name in the Captures folder (`cmd_capture_folder_names`), edits whose capture is gone
+   * included: what Rust numbers the next capture from. Null in the browser preview.
+   */
+  async captureFolderNames(): Promise<string[] | null> {
+    return isTauriRuntime() ? invoke<string[]>("cmd_capture_folder_names") : null;
+  },
+
   /** The Captures folder (`cmd_captures_list`) plus files opened before from elsewhere. */
   async listComputer(): Promise<CaptureItem[]> {
     const opened = readOpened();
@@ -865,15 +874,7 @@ export const capturesApi = {
           min_raw: Math.round(req.minRaw),
           max_raw: Math.round(req.maxRaw),
           rad: req.rad,
-          pipeline: {
-            filter: "none",
-            upscaler: "edge_preserve",
-            sharpen_amount: 0.45,
-            rotate_180: false,
-            flip_horizontal: false,
-            histogram_eq: false,
-            isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
-          },
+          pipeline: DEFAULT_PIPELINE,
           rois: [],
           resolution: "full_hd1080p",
           show_colorbar: true,
@@ -898,6 +899,8 @@ export const capturesApi = {
     spec: {
       palette_id: string;
       range?: { mode: string; min_c: number | null; max_c: number | null };
+      /** How the picture turns (`renderOrientation`); regions stay in sensor coordinates. */
+      orientation?: { quarter_turns: number; mirror: boolean };
     },
   ): Promise<string | null> {
     if (isTauriRuntime()) {

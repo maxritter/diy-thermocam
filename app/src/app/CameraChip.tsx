@@ -9,6 +9,8 @@ export type CameraState = "camera" | "demo" | "connecting" | "none";
 
 export interface CameraChipProps {
   state: CameraState;
+  /** The connected camera's name ("Thermocam V3/V4"), from its hello. */
+  model: string;
   /** Battery charge in percent, or null on USB power or when unknown. */
   batteryPct: number | null;
   ports: SerialPortInfo[];
@@ -31,16 +33,22 @@ function shortPortName(port: string): string {
   return port.replace(/^\/dev\/(cu|tty)\./, "").replace(/^\/dev\//, "");
 }
 
-const LABELS: Record<CameraState, string> = {
-  camera: "Thermocam V4",
+/** A port Studio is not connected to: its model is unknown until the camera says hello. */
+const UNKNOWN_CAMERA = "Thermocam";
+
+const LABELS: Record<Exclude<CameraState, "camera">, string> = {
   demo: "Demo camera",
   connecting: "Connecting…",
   none: "No camera",
 };
 
+function chipLabel(state: CameraState, model: string): string {
+  return state === "camera" ? model : LABELS[state];
+}
+
 /** The camera's name for the window title, or null while none is connected. */
-export function cameraTitle(state: CameraState): string | null {
-  return state === "camera" || state === "demo" ? LABELS[state] : null;
+export function cameraTitle(state: CameraState, model: string): string | null {
+  return state === "camera" || state === "demo" ? chipLabel(state, model) : null;
 }
 
 const DOTS: Record<CameraState, string> = {
@@ -73,6 +81,7 @@ function BatteryIcon(): React.JSX.Element {
 
 export function CameraChip({
   state,
+  model,
   batteryPct,
   ports,
   connectedPort,
@@ -89,9 +98,9 @@ export function CameraChip({
 
   return (
     <Menu.Root onOpenChange={(open) => !open && setShowOther(false)}>
-      <Menu.Trigger className="st-device" aria-label={`Camera: ${LABELS[state]}`}>
+      <Menu.Trigger className="st-device" aria-label={`Camera: ${chipLabel(state, model)}`}>
         <span className={DOTS[state]} />
-        {LABELS[state]}
+        {chipLabel(state, model)}
         {state === "camera" && batteryPct !== null ? (
           <span className="st-batt">
             <BatteryIcon />
@@ -109,7 +118,7 @@ export function CameraChip({
                 <Menu.RadioItem key={p.port_name} value={p.port_name} className="item">
                   <span className="st-status-dot" />
                   <span>
-                    Thermocam V4
+                    {state === "camera" && p.port_name === connectedPort ? model : UNKNOWN_CAMERA}
                     <span className="sub">USB · {shortPortName(p.port_name)}</span>
                   </span>
                   <Menu.RadioItemIndicator className="end" keepMounted={false}>

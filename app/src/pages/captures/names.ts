@@ -58,10 +58,13 @@ export function formatTaken(d: Date, locale: string = systemLocale()): string {
   )}:${pad(d.getSeconds())}`;
 }
 
-/** The name a capture shows before anyone types one: its date and time, else the file name. */
+/**
+ * The name a capture shows before anyone types one: its date and time, else the file name
+ * without `.DAT` ("Kitchen 004.DAT" reads "Kitchen 004", like a recording's folder).
+ */
 export function captureLabel(fileName: string, locale: string = systemLocale()): string {
   const { taken, suffix } = parseCaptureName(fileName);
-  if (!taken) return fileName;
+  if (!taken) return fileName.replace(/\.dat$/i, "");
   return suffix ? `${formatTaken(taken, locale)} (${suffix})` : formatTaken(taken, locale);
 }
 
