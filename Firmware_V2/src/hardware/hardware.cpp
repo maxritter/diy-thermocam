@@ -152,6 +152,14 @@ void readAdjustCombined()
 	//Set factor to standard if invalid
 	if ((adjCombFactor < 0.7) || (adjCombFactor > 1.0))
 		adjCombFactor = 1.0;
+	//Offsets drive fillEdges() loops over smallBuffer rows/columns: the UI allows 0..10, and a
+	//corrupted byte above ~23 made those loops write far outside the buffer (or never end)
+	if (adjCombUp > 10) adjCombUp = 0;
+	if (adjCombDown > 10) adjCombDown = 0;
+	if (adjCombLeft > 10) adjCombLeft = 0;
+	if (adjCombRight > 10) adjCombRight = 0;
+	if ((adjCombAlpha < 0.0) || (adjCombAlpha > 1.0))
+		adjCombAlpha = 0.5;
 }
 
 /* Clears the whole EEPROM */
@@ -392,9 +400,15 @@ void readEEPROM()
 	//Hot / cold level and color
 	if (hotColdMode != hotColdMode_disabled)
 	{
-		hotColdLevel = ((EEPROM.read(eeprom_hotColdLevelHigh) << 8)
+		int16_t level = static_cast<int16_t>((EEPROM.read(eeprom_hotColdLevelHigh) << 8)
 				+ EEPROM.read(eeprom_hotColdLevelLow));
-		hotColdColor = EEPROM.read(eeprom_hotColdColor);
+		//Out-of-range data turns the mode off; an invalid color left the isotherm RGB uninitialised
+		if ((level >= -100) && (level <= 1000))
+			hotColdLevel = level;
+		else
+			hotColdMode = hotColdMode_disabled;
+		read = EEPROM.read(eeprom_hotColdColor);
+		hotColdColor = (read <= hotColdColor_blue) ? read : hotColdColor_white;
 	}
 	//Calibration slope
 	read = EEPROM.read(eeprom_calSlopeSet);
@@ -731,26 +745,24 @@ void readTempLimits()
 	}
 }
 
+/* Set the screen-off time and (re)arm its timer; the countdown restarts now */
+void applyScreenOffTime(byte value)
+{
+	if ((value != screenOffTime_5min) && (value != screenOffTime_20min))
+		value = screenOffTime_disabled;
+	screenOffTime = value;
+	if (screenOffTime == screenOffTime_5min)
+		screenOff = Metro(300000, false);
+	else if (screenOffTime == screenOffTime_20min)
+		screenOff = Metro(1200000, false);
+	screenOff.reset();
+	screenPressed = false;
+}
+
 /* Init the screen off timer */
 void initScreenOffTimer()
 {
-	byte read = EEPROM.read(eeprom_screenOffTime);
-	//Try to read from EEPROM
-	if ((read == screenOffTime_disabled) || (read == screenOffTime_5min)
-			|| read == screenOffTime_20min)
-	{
-		screenOffTime = read;
-		//5 Minutes
-		if (screenOffTime == screenOffTime_5min)
-			screenOff = Metro(300000, false);
-		//20 Minutes
-		else if (screenOffTime == screenOffTime_20min)
-			screenOff = Metro(1200000, false);
-		//Disable marker
-		screenPressed = false;
-	}
-	else
-		screenOffTime = screenOffTime_disabled;
+	applyScreenOffTime(EEPROM.read(eeprom_screenOffTime));
 }
 
 /* Get time from the RTC */

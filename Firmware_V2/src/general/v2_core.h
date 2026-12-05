@@ -95,6 +95,25 @@ void unpack_be16_row(const uint8_t* src, uint16_t* dst, size_t count);
 uint16_t emissivity_pct_to_q313(uint8_t pct);
 uint8_t q313_to_emissivity_pct(uint16_t q313);
 
+// LiPo state of charge in 10 % steps from cell voltage; -1 below 3.0 V (no or broken battery).
+int lipo_percent(float volts);
+
+// Battery gauge: smooths ADC noise and load sag; while discharging the percentage never rises.
+// A USB plug change or an explicit reset re-seeds it.
+struct BatteryGauge {
+	float filtered_v = 0.0f;
+	int8_t last_pct = -2;  // -2 = no reading yet
+	bool last_usb = false;
+};
+int battery_gauge_update(BatteryGauge& g, float volts, bool usb, bool reset);
+
+// Hot/cold level is kept in whole display degrees (°C or °F); protocol v2 carries 0.1 °C.
+int16_t hot_cold_level_to_c10(int16_t level, bool fahrenheit);
+int16_t hot_cold_level_from_c10(int16_t c10, bool fahrenheit);
+
+// SD names are YYYYMMDDhhmmss; the gallery Find indexes arrays with these fields.
+bool timestamp_fields_valid(int month, int day, int hour, int minute, int second);
+
 }  // namespace v2_core
 
 #endif /* V2_CORE_H */

@@ -254,7 +254,7 @@ int main(int argc, char** argv) {
 		export_screenshots(argv[2]);
 		return 0;
 	}
-	printf("Running Firmware 2.52 V1/V2 UI simulator tests...\n");
+	printf("Running Firmware 2.53 V1/V2 UI simulator tests...\n");
 	RUN_TEST(test_boot_splash_v1_and_v2);
 	RUN_TEST(test_live_hud_v2_hq_and_v1_lowres);
 	RUN_TEST(test_main_menu_navigation_and_serial_poll);

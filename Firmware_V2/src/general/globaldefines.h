@@ -23,9 +23,9 @@ extern "C" {
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 //Current firmware version
-#define Version 	"Firmware 2.52 from 30.11.2026"
-#define VersionBuildStr "2.52 (2026-11-30)"
-#define fwVersion 	252
+#define Version 	"Firmware 2.53 from 05.12.2026"
+#define VersionBuildStr "2.53 (2026-12-05)"
+#define fwVersion 	253
 
 //Pins
 #define pin_button        2

@@ -22,6 +22,7 @@
 #include <EEPROM.h>
 #include <hardware.h>
 #include <gui.h>
+#include <v2_core.h>
 #include <battery.h>
 
 /*######################## PUBLIC FUNCTION BODIES #############################*/
@@ -55,15 +56,30 @@ int getLipoPerc(float vol) {
 
 /* Measure the battery voltage and convert it to percent */
 void checkBattery(bool start, bool calibrate) {
-	//Read battery voltage (Teensyduino 1.62.0 ADC API)
-	float vBat = (batMeasure->analogRead(pin_bat_measure) * 1.5 * 3.3) / batMeasure->adc0->getMaxValue();
+	static v2_core::BatteryGauge s_gauge;
 
 	//Check if the device is charging
 	int vUSB = analogRead(pin_usb_measure);
 	usbPowerConnected = (vUSB > 50);
-	//Battery is not working if no voltage measured and not connected to USB
-	if ((vBat == -1) && (vUSB <= 50))
-		setDiagnostic(diag_bat);
+
+	//Average 8 ADC samples (Teensyduino 1.62.0 ADC API); a negative value is an ADC error
+	int32_t rawSum = 0;
+	bool adcError = false;
+	for (int i = 0; i < 8; i++) {
+		int r = batMeasure->analogRead(pin_bat_measure);
+		if (r < 0) { adcError = true; break; }
+		rawSum += r;
+	}
+	//Battery is not working if the ADC fails and the camera is not powered by USB
+	//(the old check compared the already-scaled voltage with -1 and could never trigger)
+	if (adcError) {
+		if (vUSB <= 50)
+			setDiagnostic(diag_bat);
+		batPercentage = -1;
+		batMillivolts = 0;
+		return;
+	}
+	float vBat = ((rawSum / 8.0f) * 1.5f * 3.3f) / batMeasure->adc0->getMaxValue();
 
 	//If not charging, add some value to correct the voltage
 	if (vUSB <= 50)
@@ -98,9 +114,9 @@ void checkBattery(bool start, bool calibrate) {
 	if (batComp != 0)
 		vBat += (float) batComp / 100.0;
 
-	//Store voltage in millivolts & calculate the percentage out of the voltage
-	batMillivolts = (vBat > 0.0f) ? static_cast<uint16_t>(lroundf(vBat * 1000.0f)) : 0u;
-	batPercentage = getLipoPerc(vBat);
+	//Smoothed percentage that does not climb back up while discharging
+	batPercentage = v2_core::battery_gauge_update(s_gauge, vBat, usbPowerConnected, start || calibrate);
+	batMillivolts = (batPercentage < 0) ? 0u : static_cast<uint16_t>(lroundf(s_gauge.filtered_v * 1000.0f));
 
 	//Show warning on startup if the battery is low
 	if ((batPercentage <= 20) && (batPercentage != -1) && (start)) {

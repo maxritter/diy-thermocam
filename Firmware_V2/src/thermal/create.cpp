@@ -532,8 +532,8 @@ void refreshTempPoints() {
 		//Get index
 		uint16_t index = tempPoints[i][0];
 
-		//Check if point is active
-		if (index != 0) {
+		//Check if point is active and inside the 160x120 image (indices come from USB and SD files)
+		if ((index != 0) && (index <= 19200)) {
 			//Index goes from 1 to max
 			index -= 1;
 
@@ -543,6 +543,11 @@ void refreshTempPoints() {
 
 			//Update value
 			tempPoints[i][1] = smallBuffer[xpos + (ypos * 160)];
+		}
+		else if (index != 0) {
+			//Out of range: drop the point instead of reading past smallBuffer
+			tempPoints[i][0] = 0;
+			tempPoints[i][1] = 0;
 		}
 	}
 }

@@ -431,4 +431,49 @@ uint8_t q313_to_emissivity_pct(uint16_t q313) {
 	return static_cast<uint8_t>(pct);
 }
 
+int lipo_percent(float v) {
+	static const float kSteps[10] = {4.10f, 4.00f, 3.93f, 3.88f, 3.84f, 3.80f, 3.76f, 3.73f, 3.70f, 3.66f};
+	for (int i = 0; i < 10; ++i) {
+		if (v >= kSteps[i]) return 100 - i * 10;
+	}
+	return (v >= 3.00f) ? 0 : -1;
+}
+
+int battery_gauge_update(BatteryGauge& g, float volts, bool usb, bool reset) {
+	const bool reseed = reset || g.last_pct == -2 || usb != g.last_usb || g.filtered_v <= 0.5f;
+	if (reseed) {
+		g.filtered_v = volts;
+	} else {
+		g.filtered_v += 0.35f * (volts - g.filtered_v);
+	}
+	int pct = lipo_percent(g.filtered_v);
+	if (!reseed && !usb && g.last_pct >= 0 && pct > g.last_pct) {
+		pct = g.last_pct;
+	}
+	g.last_pct = static_cast<int8_t>(pct);
+	g.last_usb = usb;
+	return pct;
+}
+
+static int16_t clamp_round_i16(float v) {
+	if (v > 32767.0f) return 32767;
+	if (v < -32768.0f) return -32768;
+	return static_cast<int16_t>(lroundf(v));
+}
+
+int16_t hot_cold_level_to_c10(int16_t level, bool fahrenheit) {
+	float c = fahrenheit ? (static_cast<float>(level) - 32.0f) / 1.8f : static_cast<float>(level);
+	return clamp_round_i16(c * 10.0f);
+}
+
+int16_t hot_cold_level_from_c10(int16_t c10, bool fahrenheit) {
+	float c = static_cast<float>(c10) / 10.0f;
+	return clamp_round_i16(fahrenheit ? c * 1.8f + 32.0f : c);
+}
+
+bool timestamp_fields_valid(int month, int day, int hour, int minute, int second) {
+	return month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour >= 0 && hour <= 23 &&
+	       minute >= 0 && minute <= 59 && second >= 0 && second <= 59;
+}
+
 }  // namespace v2_core

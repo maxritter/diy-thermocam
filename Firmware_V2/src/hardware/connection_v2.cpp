@@ -250,7 +250,8 @@ static void populate_device_config(DeviceConfig& c) {
 		(convertEnabled ? 0x40u : 0u);
 	c.manual_min_raw = minValue;
 	c.manual_max_raw = maxValue;
-	c.hot_cold_level_c10 = static_cast<int16_t>(hotColdLevel * 10);
+	//Protocol field is 0.1 °C; the camera keeps the level in display degrees (°C or °F)
+	c.hot_cold_level_c10 = v2_core::hot_cold_level_to_c10(hotColdLevel, tempFormat != 0);
 	c.min_max_preset = (minMaxPresetCache <= 3) ? minMaxPresetCache : 0;
 }
 
@@ -281,8 +282,10 @@ static void apply_device_config(const DeviceConfig& c, bool persist) {
 
 	hotColdMode = c.hot_cold_mode;
 	hotColdColor = c.hot_cold_color;
-	hotColdLevel = static_cast<int16_t>(c.hot_cold_level_c10 / 10);
-	screenOffTime = c.screen_off_time;
+	hotColdLevel = v2_core::hot_cold_level_from_c10(c.hot_cold_level_c10, tempFormat != 0);
+	//Re-arm the timer: it was only armed at boot (a 0 ms default switched the screen off at once)
+	if (c.screen_off_time != screenOffTime)
+		applyScreenOffTime(c.screen_off_time);
 
 	spotEnabled     = (c.overlay_flags & 0x01u) != 0;
 	colorbarEnabled = (c.overlay_flags & 0x02u) != 0;
@@ -296,7 +299,10 @@ static void apply_device_config(const DeviceConfig& c, bool persist) {
 		if (c.lepton_gain_mode == lepton_3_5_gain_low) lepton_3_5_set_low_gain();
 		else lepton_3_5_set_high_gain();
 	}
-	lepton_ffcMode(c.shutter_mode != 0);
+	//lepton_ffcMode(true) is refused in manual/locked/hot-cold mode and would leave a sensor that is
+	//already in auto FFC there; non-radiometric raw counts then shift under fixed manual limits
+	bool autoFfcAllowed = autoMode && !limitsLocked && (hotColdMode == hotColdMode_disabled);
+	lepton_ffcMode((c.shutter_mode != 0) && autoFfcAllowed);
 
 	if (persist) {
 		EEPROM.write(eeprom_colorScheme, colorScheme);

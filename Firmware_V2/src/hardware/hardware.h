@@ -43,6 +43,7 @@ void initHardware();
 void initI2C();
 void initRTC();
 void initScreenOffTimer();
+void applyScreenOffTime(byte value);
 void initSPI();
 void readAdjustCombined();
 void readCalibration();

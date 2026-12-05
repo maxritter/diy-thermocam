@@ -295,10 +295,11 @@ void readTempPoints()
 	{
 		//Go through the array
 		for (byte i = 0; i < 96; i++) {
-			//Read index
-			tempPoints[i][0] = tempArray[(i * 2)];
+			//Read index, dropping points outside the 160x120 image (files can be corrupted)
+			uint16_t idx = tempArray[(i * 2)];
+			tempPoints[i][0] = (idx <= 19200) ? idx : 0;
 			//Read value
-			tempPoints[i][1] = tempArray[(i * 2) + 1];
+			tempPoints[i][1] = (idx <= 19200) ? tempArray[(i * 2) + 1] : 0;
 		}
 	}
 }
@@ -563,6 +564,9 @@ void checkFileStructure(bool* check) {
 		if (!(isdigit(secondBuf[i])))
 			*check = false;
 	}
+	//The gallery Find uses these fields as array indices: reject out-of-range dates/times
+	if (*check && !v2_core::timestamp_fields_valid(atoi(monthBuf), atoi(dayBuf), atoi(hourBuf), atoi(minuteBuf), atoi(secondBuf)))
+		*check = false;
 }
 
 /* Check if the filename ends with .DAT or .BMP if the file is a single image */
@@ -1015,6 +1019,9 @@ redraw:
 	byte old_calStatus = calStatus;
 	float old_calOffset = calOffset;
 	float old_calSlope = calSlope;
+	//The user's live temperature points: clearData() and every opened image overwrite them
+	static uint16_t s_liveTempPoints[96][2];
+	memcpy(s_liveTempPoints, tempPoints, sizeof(s_liveTempPoints));
 
 	//Load message
 	showFullMessage((char*) "Please wait..", true);
@@ -1035,6 +1042,7 @@ redraw:
 		delay(1000);
 		//Deallocate space
 		loadDeAlloc();
+		memcpy(tempPoints, s_liveTempPoints, sizeof(s_liveTempPoints));
 		//Redraw menu
 		goto redraw;
 	}
@@ -1141,6 +1149,7 @@ redraw:
 	calStatus = old_calStatus;
 	calOffset = old_calOffset;
 	calSlope = old_calSlope;
+	memcpy(tempPoints, s_liveTempPoints, sizeof(s_liveTempPoints));
 
 	//Restore the rest from EEPROM and rebuild active RGB565 LUT
 	readEEPROM();

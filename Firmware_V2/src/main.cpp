@@ -20,6 +20,9 @@
 #include <firststart.h>
 #include <thermal.h>
 #include <hardware.h>
+#include <globalvariables.h>
+#include <globaldefines.h>
+#include <calibration.h>
 
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
@@ -45,6 +48,11 @@ void setup()
 
 	//Read all settings from EEPROM
 	readEEPROM();
+
+	//Radiometric Leptons skip the 30 s warmup (calStatus is already standard), which is where the
+	//saved temperature limit preset gets loaded for the others: load it now
+	if (calStatus == cal_standard)
+		applySavedLimits();
 
 	//Show the live mode helper if required
 	if (checkLiveModeHelper())

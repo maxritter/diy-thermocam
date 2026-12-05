@@ -387,8 +387,9 @@ void camera_get(byte mode, char* dirname)
 	else
 		vc0706_transfer(camera_jpegData, jpegLen, mode, dirname);
 
-	//For streaming, decompress data and capture next frame
-	if (mode == camera_stream) {
+	//For streaming, decompress data and capture next frame (skip the frame if the JPEG buffer
+	//could not be allocated: Teensy 3.2 has little heap and the decoder would read address 0)
+	if ((mode == camera_stream) && (camera_jpegData != NULL)) {
 
 		//Decompress the image if not saving
 		camera_iodev.jpic = camera_jpegData;

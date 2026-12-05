@@ -94,8 +94,8 @@ void createJPEGFile(char* dirname) {
 	}
 	else
 		strcpy(&saveFilename[14], ".JPG");
-	//Create the file
-	sdFile.open(saveFilename, O_RDWR | O_CREAT | O_AT_END);
+	//Create the file (truncate: a second save within the same second must replace, not append)
+	sdFile.open(saveFilename, O_RDWR | O_CREAT | O_TRUNC);
 }
 
 /* Creates a folder for the video capture */

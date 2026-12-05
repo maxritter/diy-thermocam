@@ -109,30 +109,34 @@ void compensateCalib() {
 	}
 }
 
+/* Apply the saved isotherm FFC rule and the selected temperature limit preset */
+void applySavedLimits() {
+	//Disable auto FFC when isotherm mode
+	if (hotColdMode != hotColdMode_disabled)
+		lepton_ffcMode(false);
+
+	//Read temperature limits
+	readTempLimits();
+
+	//If we loaded one
+	if (!autoMode)
+	{
+		//Switch to manual FFC mode
+		if (leptonShutter == leptonShutter_auto)
+			lepton_ffcMode(false);
+
+		//Disable limits locked
+		limitsLocked = false;
+	}
+}
+
 /* Checks if the calibration warmup is done */
 void checkWarmup() {
 	//Activate the calibration after a warmup time of 30s
 	if (((calStatus == cal_warmup) && (millis() - calTimer > 30000))) {
 		//Set calibration status to standard
 		calStatus = cal_standard;
-
-		//Disable auto FFC when isotherm mode
-		if (hotColdMode != hotColdMode_disabled)
-			lepton_ffcMode(false);
-
-		//Read temperature limits
-		readTempLimits();
-
-		//If we loaded one
-		if (!autoMode)
-		{
-			//Switch to manual FFC mode
-			if (leptonShutter == leptonShutter_auto)
-				lepton_ffcMode(false);
-
-			//Disable limits locked
-			limitsLocked = false;
-		}
+		applySavedLimits();
 	}
 }
 

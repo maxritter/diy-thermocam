@@ -20,7 +20,7 @@ static void test_lepton_version_constants_distinct() {
 	assert(leptonVersion_2_5_shutter != leptonVersion_3_5_shutter);
 	assert(leptonVersion_2_5_shutter == 3);
 	assert(leptonVersion_3_5_shutter == 4);
-	assert(fwVersion == 252);
+	assert(fwVersion == 253);
 	assert(eeprom_uiTheme == 202);
 	assert(eeprom_uiTheme > eeprom_radParamsData + 15);
 	assert(eeprom_uiTheme < eeprom_fwVersion);
@@ -283,8 +283,32 @@ static void test_emissivity_q313_roundtrip() {
 	assert(v2_core::q313_to_emissivity_pct(9000) == 100u);
 }
 
+static void test_battery_gauge_and_name_ranges() {
+	assert(v2_core::lipo_percent(4.20f) == 100);
+	assert(v2_core::lipo_percent(3.80f) == 50);
+	assert(v2_core::lipo_percent(3.50f) == 0);
+	assert(v2_core::lipo_percent(2.90f) == -1);
+	v2_core::BatteryGauge g;
+	assert(v2_core::battery_gauge_update(g, 3.85f, false, false) == 60);
+	assert(v2_core::battery_gauge_update(g, 3.70f, false, false) == 40);   // damped sag
+	assert(v2_core::battery_gauge_update(g, 3.95f, false, false) == 40);   // no rise on battery
+	assert(v2_core::battery_gauge_update(g, 4.02f, true, false) == 90);    // USB re-seeds
+	assert(v2_core::battery_gauge_update(g, 4.00f, false, true) == 90);    // calibration re-seeds
+	assert(v2_core::hot_cold_level_to_c10(35, false) == 350);
+	assert(v2_core::hot_cold_level_to_c10(95, true) == 350);
+	assert(v2_core::hot_cold_level_from_c10(355, false) == 36);
+	assert(v2_core::hot_cold_level_from_c10(350, true) == 95);
+	assert(v2_core::timestamp_fields_valid(12, 31, 23, 59, 59));
+	assert(!v2_core::timestamp_fields_valid(0, 1, 0, 0, 0));
+	assert(!v2_core::timestamp_fields_valid(13, 1, 0, 0, 0));
+	assert(!v2_core::timestamp_fields_valid(1, 32, 0, 0, 0));
+	assert(!v2_core::timestamp_fields_valid(1, 1, 24, 0, 0));
+	assert(!v2_core::timestamp_fields_valid(1, 1, 0, 60, 0));
+	assert(!v2_core::timestamp_fields_valid(1, 1, 0, 0, 60));
+}
+
 int main() {
-	printf("Running Firmware 2.52 host tests...\n");
+	printf("Running Firmware 2.53 host tests...\n");
 	RUN_TEST(test_lepton_version_constants_distinct);
 	RUN_TEST(test_compensate_calib_stability_fahrenheit_and_celsius);
 	RUN_TEST(test_preset_and_calibration_validation);
@@ -298,6 +322,7 @@ int main() {
 	RUN_TEST(test_resize_and_center_fast_matches_expected);
 	RUN_TEST(test_bmp_row_expansion_and_be16_roundtrip);
 	RUN_TEST(test_emissivity_q313_roundtrip);
+	RUN_TEST(test_battery_gauge_and_name_ranges);
 	printf("All %d tests passed!\n", g_passed);
 	return 0;
 }

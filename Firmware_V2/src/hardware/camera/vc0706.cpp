@@ -209,8 +209,11 @@ void vc0706_transfer(uint8_t* jpegData, uint16_t jpegLen, byte mode, char* dirna
 	//Count variable
 	uint16_t counter = 0;
 
-	//Create the buffer
+	//Create the buffer (Teensy 3.2 has little heap left: never write through a NULL pointer)
 	uint8_t* buffer = (uint8_t*)malloc(128 + 5);
+	if (buffer == NULL)
+		return;
+	uint8_t readFailures = 0;
 
 	//For serial transfer, send frame length
 	if (mode == camera_serial)
@@ -243,9 +246,14 @@ void vc0706_transfer(uint8_t* jpegData, uint16_t jpegLen, byte mode, char* dirna
 		//Calculate the bytes left to read
 		uint8_t bytesToRead = min(jpegLen, 128);
 
-		//Send the read command
+		//Send the read command; give up if the camera stops answering instead of looping forever
 		if (!vc0706_readPicture(bytesToRead))
+		{
+			if (++readFailures >= 20)
+				break;
 			continue;
+		}
+		readFailures = 0;
 
 		//Transfer a package
 		vc0706_transPackage(bytesToRead, buffer);
@@ -253,8 +261,10 @@ void vc0706_transfer(uint8_t* jpegData, uint16_t jpegLen, byte mode, char* dirna
 		//For streaming, add it to the jpeg data buffer
 		if (mode == camera_stream)
 		{
+			//jpegData is NULL when the stream buffer could not be allocated: drain the camera only
 			for (int i = 0; i < bytesToRead; i++) {
-				jpegData[counter] = buffer[i];
+				if (jpegData != NULL)
+					jpegData[counter] = buffer[i];
 				counter++;
 			}
 		}

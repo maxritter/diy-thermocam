@@ -24,6 +24,7 @@ bool calibration();
 void calibrationProcess(bool serial = false, bool firstStart = false);
 float celciusToFahrenheit(float Tc);
 void checkWarmup();
+void applySavedLimits();
 void compensateCalib();
 float fahrenheitToCelcius(float Tf);
 int linreg(int n, const uint16_t x[], const float y[], float* m, float* b, float* r);

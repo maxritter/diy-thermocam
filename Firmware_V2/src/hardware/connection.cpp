@@ -711,15 +711,19 @@ void setTempPoints()
 
 	//Go through the temp points array
 	for (byte i = 0; i < 96; i++) {
-		//Read index
-		tempPoints[i][0] = (Serial.read() << 8) + Serial.read();
+		//Read index (explicit order: the two reads in one expression were unsequenced)
+		uint16_t hi = static_cast<uint16_t>(Serial.read());
+		uint16_t lo = static_cast<uint16_t>(Serial.read());
+		tempPoints[i][0] = static_cast<uint16_t>((hi << 8) | lo);
 
-		//Correct old not_set marker
-		if (tempPoints[i][0] == 65535)
+		//Correct old not_set marker and drop indices outside the 160x120 image
+		if ((tempPoints[i][0] == 65535) || (tempPoints[i][0] > 19200))
 			tempPoints[i][0] = 0;
 
 		//Read value
-		tempPoints[i][1] = (Serial.read() << 8) + Serial.read();
+		hi = static_cast<uint16_t>(Serial.read());
+		lo = static_cast<uint16_t>(Serial.read());
+		tempPoints[i][1] = static_cast<uint16_t>((hi << 8) | lo);
 	}
 
 	//Send ACK

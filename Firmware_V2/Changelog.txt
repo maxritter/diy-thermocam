@@ -1,5 +1,18 @@
 *** Changelog DIY-Thermocam V1/V2 Firmware ***
 
+2.53 (05.12.2026)
+-Fixed a crash in the Gallery "Find" when the SD card holds a file or folder whose name has an out-of-range date or time (for example month 13 or hour 99); such entries are now skipped
+-Fixed temperature points with out-of-range positions (from USB or a damaged .DAT file) reading past the image buffer; they are now dropped
+-Leaving the Gallery restores your own live temperature points instead of keeping those of the last viewed image
+-Saved settings are now range-checked when loaded: hot/cold isotherm level and color, and the combined-mode alignment offsets (corrupted values could overwrite memory)
+-The battery self-test now detects a failed battery reading (the old check could never trigger); the battery gauge averages 8 samples and smooths successive readings so the percentage no longer jumps or climbs back up while on battery
+-Radiometric Lepton 2.5/3.5 cameras now load the selected temperature limit preset at start-up, like the other cameras do after warm-up
+-USB Protocol v2: the hot/cold level is exchanged in 0.1 °C as documented, also when the camera shows Fahrenheit; changing the screen-off time from Studio takes effect immediately (it could switch the screen off at once before); switching to manual limits from Studio turns automatic FFC off
+-A second visual-camera JPEG saved within the same second replaces the first instead of being appended to it
+-V1 visual camera: a failed buffer allocation or an unresponsive camera no longer crashes or hangs the stream
+-One push-button press can no longer both stop a recording and abort the BMP conversion that follows (switch bounce)
+-System Status shows the installed firmware version instead of a fixed "2.52"
+
 2.52 (30.11.2026)
 -Added on-device radiometric Emissivity control in Settings -> Hardware (Matte 0.95, Skin 0.98, Paint 0.90, Metal 0.70 presets + 0.10-1.00 fine stepper, persisted in EEPROM and synced with DIY-Thermocam Studio; displayed on System Status)
 -Added on-device "FW Upd." (HalfKay bootloader) trigger in Settings -> Hardware so enclosed V1/V2 cameras can enter update mode without opening the case

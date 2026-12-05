@@ -53,12 +53,15 @@ void touchIRQ() {
 
 /* Non-blocking Button ISR: only latches edge flag (zero busy-wait in ISR!) */
 void buttonIRQ() {
-	if (videoSave == videoSave_recording) {
-		videoSave = videoSave_processing;
-		return;
-	}
-	if (videoSave == videoSave_processing) {
-		videoSave = videoSave_menu;
+	//Contact bounce on release produces extra rising edges: one press must not both stop the
+	//recording and abort the BMP conversion that follows it
+	static uint32_t lastVideoEdgeMs = 0;
+	if (videoSave == videoSave_recording || videoSave == videoSave_processing) {
+		uint32_t now = millis();
+		if ((now - lastVideoEdgeMs) < 300u)
+			return;
+		lastVideoEdgeMs = now;
+		videoSave = (videoSave == videoSave_recording) ? videoSave_processing : videoSave_menu;
 		return;
 	}
 	if (isLiveModeAcceptingInput())
