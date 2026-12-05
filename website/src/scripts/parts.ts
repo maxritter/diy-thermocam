@@ -417,6 +417,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
       const link = `<a href="${esc(o.u[region])}" target="_blank" rel="noopener noreferrer">Open at ${esc(o.s)} ${UI_ICON.ext}</a>`;
       const alt = p.shops
         .filter((s, k) => k !== i && s.s !== o.s && usable(s))
+        .filter((s, k, arr) => arr.findIndex((x) => x.s === s.s) === k)
         .map(
           (s) =>
             `<a href="${esc(s.u[region])}" target="_blank" rel="noopener noreferrer">or ${esc(s.s)}</a>`,
