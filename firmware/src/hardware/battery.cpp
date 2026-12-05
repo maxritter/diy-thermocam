@@ -22,75 +22,74 @@
 #include <EEPROM.h>
 #include <hardware.h>
 #include <gui.h>
+#include <tc_thermal_core.h>
 #include <battery.h>
 
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
+static tc_core::BatteryGauge s_gauge;
+
 /* A method to calculate the lipo percentage out of its voltage */
 int getLipoPerc(float vol) {
-	if (vol >= 4.10)
-		return 100;
-	if (vol >= 4.00)
-		return 90;
-	if (vol >= 3.93)
-		return 80;
-	if (vol >= 3.88)
-		return 70;
-	if (vol >= 3.84)
-		return 60;
-	if (vol >= 3.80)
-		return 50;
-	if (vol >= 3.76)
-		return 40;
-	if (vol >= 3.73)
-		return 30;
-	if (vol >= 3.70)
-		return 20;
-	if (vol >= 3.66)
-		return 10;
-	if (vol >= 3.00)
-		return 0;
-	return -1;
+	return tc_core::lipo_percent(vol);
+}
+
+/* Average several ADC samples; returns a negative value if the ADC reports an error */
+static int readBatteryRaw() {
+	static constexpr int kSamples = 8;
+	int32_t sum = 0;
+	for (int i = 0; i < kSamples; i++) {
+		int r = batMeasure->analogRead(pin_bat_measure);
+		if (r < 0)
+			return -1;
+		sum += r;
+	}
+	return static_cast<int>(sum / kSamples);
 }
 
 /* Measure the battery voltage and convert it to percent */
 void checkBattery(bool start, bool calibrate) {
-	//Read battery voltage
-	float vBat = (batMeasure->analogRead(pin_bat_measure) * 1.5 * 3.3) / batMeasure->adc0->getMaxValue();
-
-	//Check if the device is charging
 	bool usbConnected = isUSBConnected();
-	//Battery is not working if no voltage measured and not connected to USB
-	if ((vBat == -1) && !usbConnected)
-		setDiagnostic(diag_bat);
+	int raw = readBatteryRaw();
+
+	//Battery is not working if the ADC fails and the camera is not powered by USB
+	if (raw < 0) {
+		if (!usbConnected)
+			setDiagnostic(diag_bat);
+		batPercentage = -1;
+		batMillivolts = 0;
+		return;
+	}
+
+	//Read battery voltage (1:1.5 divider, 3.3 V reference)
+	float vBat = (raw * 1.5f * 3.3f) / batMeasure->adc0->getMaxValue();
 
 	//If not charging, add some value to correct the voltage
 	if (!usbConnected)
-		vBat += 0.15;
+		vBat += 0.15f;
 
 	//Recalibrate the battery gauge
 	if (calibrate)
 	{
 		//Calculate value to correct
-		float compensation = (4.15 - vBat) * 100;
-		batComp = (int8_t) round(compensation);
+		float compensation = (4.15f - vBat) * 100.0f;
+		batComp = static_cast<int8_t>(roundf(compensation));
 
 		//Save to EEPROM
-		EEPROM.write(eeprom_batComp, batComp);
+		EEPROM.write(eeprom_batComp, static_cast<uint8_t>(batComp));
 	}
 
 	//At first launch, read value from EEPROM
-	if(start)
-		batComp = EEPROM.read(eeprom_batComp);
+	if (start)
+		batComp = static_cast<int8_t>(EEPROM.read(eeprom_batComp));
 
 	//Correct voltage
 	if (batComp != 0)
-		vBat += (float) batComp / 100.0;
+		vBat += static_cast<float>(batComp) / 100.0f;
 
-	//Calculate the percentage out of the voltage
-	batMillivolts = (vBat > 0.5f) ? static_cast<uint16_t>(roundf(vBat * 1000.0f)) : 0u;
-	batPercentage = getLipoPerc(vBat);
-	batMillivolts = (batPercentage == -1 || vBat < 0.5f) ? 0 : static_cast<uint16_t>(round(vBat * 1000.0f));
+	//Smoothed percentage that does not climb back up while discharging
+	batPercentage = static_cast<int8_t>(tc_core::battery_gauge_update(s_gauge, vBat, usbConnected, start || calibrate));
+	batMillivolts = (batPercentage < 0) ? 0u : static_cast<uint16_t>(roundf(s_gauge.filtered_v * 1000.0f));
 
 	//Show warning on startup if the battery is low
 	if ((batPercentage <= 20) && (batPercentage != -1) && (start)) {

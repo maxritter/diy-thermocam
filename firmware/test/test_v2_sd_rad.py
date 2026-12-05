@@ -114,3 +114,22 @@ def test_v2_save_capture_and_sd_fs_roundtrip(cam_v2: v2.ThermocamV2) -> None:
     # FS_DELETE cleanup
     dl = cam_v2.request(v2.MSG_FS_DELETE_REQ, struct.pack("<BBH", 0, 0, len(pb)) + pb)
     assert dl.status == v2.OK and struct.unpack("<I", dl.payload)[0] == 1
+
+
+def test_v2_captures_in_same_second_get_distinct_names(cam_v2: v2.ThermocamV2) -> None:
+    """File names have 1 s resolution; a second capture right after the first must not replace it."""
+    stems = []
+    try:
+        for _ in range(2):
+            cap = cam_v2.request(v2.MSG_SAVE_CAPTURE_REQ, bytes([0x02, 0, 0, 0]), timeout=4.0)
+            assert cap.status == v2.OK and len(cap.payload) == 40
+            stems.append(cap.payload[8:40].split(b"\x00", 1)[0].decode("ascii"))
+        assert stems[0] != stems[1], f"two captures got the same name {stems[0]}"
+        for stem in stems:
+            pb = f"/{stem}.DAT".encode("ascii")
+            st = cam_v2.request(v2.MSG_FS_STAT_REQ, struct.pack("<BBH", 0, 0, len(pb)) + pb)
+            assert st.status == v2.OK, f"/{stem}.DAT missing after the second capture"
+    finally:
+        for stem in stems:
+            pb = f"/{stem}.DAT".encode("ascii")
+            cam_v2.request(v2.MSG_FS_DELETE_REQ, struct.pack("<BBH", 0, 0, len(pb)) + pb)

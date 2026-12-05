@@ -13,10 +13,10 @@ export const FALLBACK_RELEASES: FirmwareReleases = {
     url: `${SITE.releasesUrl}/tag/studio-v1.1.0`,
   },
   latest: {
-    version: '4.0.2',
-    tag: 'v4.0.2',
-    url: `${SITE.releasesUrl}/tag/v4.0.2`,
-    fileUrl: `${SITE.releasesUrl}/download/v4.0.2/firmware.hex`,
+    version: '4.0.3',
+    tag: 'v4.0.3',
+    url: `${SITE.releasesUrl}/tag/v4.0.3`,
+    fileUrl: `${SITE.releasesUrl}/download/v4.0.3/firmware.hex`,
   },
   legacy: { version: '2.5.2', tag: '2.5.2', url: `${SITE.releasesUrl}/tag/2.5.2` },
 };

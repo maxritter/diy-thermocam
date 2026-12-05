@@ -54,6 +54,22 @@ def test_v2_ping_latency(cam_v2: v2.ThermocamV2) -> None:
     assert median_ms < 5.0, f"median PING RTT too high: {median_ms:.2f} ms"
 
 
+def test_v2_device_clock_runs_in_real_time_while_idle(cam_v2: v2.ThermocamV2) -> None:
+    """Live view sleeps the core (WFI) between frames; millis()/micros() must keep real time.
+
+    A WFI in the chip's WAIT low-power mode stops SysTick, so the camera clock would fall
+    ~40 % behind and every timeout, timer and FPS figure would drift."""
+    _, dev0 = cam_v2.ping()
+    host0 = time.monotonic()
+    cam_v2.goodbye()  # back to live view, where the loop idles between Lepton frames
+    time.sleep(8.0)
+    cam_v2.hello(host_features=0)
+    _, dev1 = cam_v2.ping()
+    host1 = time.monotonic()
+    ratio = ((dev1 - dev0) / 1e6) / (host1 - host0)
+    assert 0.99 < ratio < 1.01, f"camera clock ran at {ratio:.3f}x real time while idling"
+
+
 def test_v2_diagnostics(cam_v2: v2.ThermocamV2) -> None:
     p = cam_v2.request(v2.MSG_GET_DIAGNOSTICS_REQ)
     assert p.msg_type == v2.MSG_GET_DIAGNOSTICS_RESP and p.status == v2.OK and len(p.payload) == 80
@@ -93,6 +109,22 @@ def test_v2_config_atomic_validation_and_roundtrip(cam_v2: v2.ThermocamV2) -> No
     # Restore original
     p_rest = cam_v2.request(v2.MSG_SET_CONFIG_REQ, bytes([0, 0, 0, 0]) + bytes(orig))
     assert p_rest.status == v2.OK
+
+
+def test_v2_hot_cold_level_is_celsius_in_fahrenheit_mode(cam_v2: v2.ThermocamV2) -> None:
+    """hot_cold_level_c10 is 0.1 °C on the wire even when the camera displays °F."""
+    orig = bytearray(cam_v2.request(v2.MSG_GET_CONFIG_REQ).payload)
+    try:
+        for fmt in (0, 1):
+            mod = bytearray(orig)
+            mod[3] = fmt                                  # temp_format: 0 = °C, 1 = °F
+            mod[20:22] = struct.pack("<h", 350)           # 35.0 °C
+            p = cam_v2.request(v2.MSG_SET_CONFIG_REQ, bytes([0, 0, 0, 0]) + bytes(mod))
+            assert p.status == v2.OK
+            got = struct.unpack("<h", bytes(cam_v2.request(v2.MSG_GET_CONFIG_REQ).payload[20:22]))[0]
+            assert got == 350, f"temp_format={fmt}: level read back as {got}, expected 350 (35.0 °C)"
+    finally:
+        cam_v2.request(v2.MSG_SET_CONFIG_REQ, bytes([0, 0, 0, 0]) + bytes(orig))
 
 
 def test_v2_temp_points_and_time_sync(cam_v2: v2.ThermocamV2) -> None:

@@ -521,7 +521,10 @@ void drawStatusScreen()
 	const bool prevWrite = display_writeToImage;
 	display_writeToImage = true;
 
-	ui_beginScreen("SYSTEM STATUS", "FW 4.0.2", true);
+	//"FW x.y.z" from versionString ("x.y.z (date)") so the badge always matches the build
+	char fwBadge[16];
+	snprintf(fwBadge, sizeof(fwBadge), "FW %.*s", static_cast<int>(strcspn(versionString, " ")), versionString);
+	ui_beginScreen("SYSTEM STATUS", fwBadge, true);
 
 	auto drawMetricCard = [](int x, int y, int w, int h, const char* label, const char* val, uint16_t valColor) {
 		display_setColor(UI_SURFACE);

@@ -115,3 +115,11 @@ void sim_sd_add_video_folder(const std::string& dirname, uint32_t num_frames);
 void sim_sd_add_raw_file(const std::string& path, const std::vector<uint8_t>& bytes);
 std::string sim_sd_cwd();
 bool sim_sd_exists(const std::string& path);
+
+// processVideoFrames() calls recorded by the sim stub: (folder, frame count, cwd at call)
+struct SimVideoConversion {
+	std::string dir;
+	uint32_t frames;
+	std::string cwd;
+};
+extern std::vector<SimVideoConversion> g_sim_video_conversions;

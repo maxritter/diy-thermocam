@@ -33,6 +33,7 @@
 #include <lepton.h>
 #include <firststart.h>
 #include <perf.h>
+#include <tc_thermal_core.h>
 #include <hardware.h>
 
 // Double-buffered 320x240 RGB565 framebuffers in OCRAM (DMAMEM)
@@ -40,6 +41,9 @@ DMAMEM static uint16_t s_bigBufPool[2][76800];
 // Double-buffered 160x120 raw Lepton buffers in DTCM
 static uint16_t s_smallBufFront[19200];
 static uint16_t s_smallBufBack[19200];
+
+// How long boot waited for the first Lepton FFC (ms)
+uint32_t bootFfcWaitMs = 0;
 
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
@@ -130,7 +134,7 @@ void readEEPROM()
 
 	//Color scheme
 	read = EEPROM.read(eeprom_colorScheme);
-	if ((read >= 0) && (read <= (colorSchemeTotal - 1)))
+	if (read < colorSchemeTotal)
 		colorScheme = read;
 	else
 		colorScheme = colorScheme_rainbow;
@@ -215,8 +219,14 @@ void readEEPROM()
 	//Hot / cold level and color
 	if (hotColdMode != hotColdMode_disabled)
 	{
-		hotColdLevel = ((EEPROM.read(eeprom_hotColdLevelHigh) << 8) + EEPROM.read(eeprom_hotColdLevelLow));
-		hotColdColor = EEPROM.read(eeprom_hotColdColor);
+		int16_t level = static_cast<int16_t>((EEPROM.read(eeprom_hotColdLevelHigh) << 8) + EEPROM.read(eeprom_hotColdLevelLow));
+		//Lepton range is roughly -10..+450 C (14..842 F): anything far outside is corrupted data
+		if ((level >= -100) && (level <= 1000))
+			hotColdLevel = level;
+		else
+			hotColdMode = hotColdMode_disabled;
+		read = EEPROM.read(eeprom_hotColdColor);
+		hotColdColor = (read <= hotColdColor_blue) ? read : hotColdColor_white;
 	}
 
 	//Min/Max Points
@@ -372,7 +382,8 @@ void setDisplayRotation()
 void readTempLimits()
 {
 	//Some variables to get started
-	byte minValueHigh, minValueLow, maxValueHigh, maxValueLow, minMaxComp;
+	byte minValueHigh, minValueLow, maxValueHigh, maxValueLow;
+	uint16_t slopeAddr = 0; //4-byte float: gain slope the preset was saved in (-273.15 = unknown)
 	bool found = false;
 
 	//Min / max selection (cached in RAM to avoid per-frame EEPROM reads)
@@ -391,7 +402,7 @@ void readTempLimits()
 		minValueLow = eeprom_minValue1Low;
 		maxValueHigh = eeprom_maxValue1High;
 		maxValueLow = eeprom_maxValue1Low;
-		minMaxComp = eeprom_minMax1Comp;
+		slopeAddr = eeprom_minMax1Comp;
 		found = true;
 	}
 	//Min / max preset 2
@@ -401,7 +412,7 @@ void readTempLimits()
 		minValueLow = eeprom_minValue2Low;
 		maxValueHigh = eeprom_maxValue2High;
 		maxValueLow = eeprom_maxValue2Low;
-		minMaxComp = eeprom_minMax2Comp;
+		slopeAddr = eeprom_minMax2Comp;
 		found = true;
 	}
 	//Min / max preset 3
@@ -411,42 +422,60 @@ void readTempLimits()
 		minValueLow = eeprom_minValue3Low;
 		maxValueHigh = eeprom_maxValue3High;
 		maxValueLow = eeprom_maxValue3Low;
-		minMaxComp = eeprom_minMax3Comp;
+		slopeAddr = eeprom_minMax3Comp;
 		found = true;
 	}
 
-	//Apply settings
+	//Apply settings, but never a corrupted preset (min must be below max)
 	if (found)
 	{
-		minValue =
-			((EEPROM.read(minValueHigh) << 8) + EEPROM.read(minValueLow));
-		maxValue =
-			((EEPROM.read(maxValueHigh) << 8) + EEPROM.read(maxValueLow));
-		for (int i = 0; i < 4; i++)
-			EEPROM.read(minMaxComp + i);
-		autoMode = false;
+		uint16_t storedMin = static_cast<uint16_t>((EEPROM.read(minValueHigh) << 8) + EEPROM.read(minValueLow));
+		uint16_t storedMax = static_cast<uint16_t>((EEPROM.read(maxValueHigh) << 8) + EEPROM.read(maxValueLow));
+		if (tc_core::temp_limits_valid(storedMin, storedMax))
+		{
+			//Presets saved since 4.0.3 record their gain slope: rescale if the gain changed since
+			uint8_t farray[4];
+			for (int i = 0; i < 4; i++)
+				farray[i] = EEPROM.read(slopeAddr + i);
+			float savedSlope = bytesToFloat(farray);
+			if (tc_core::is_known_tlinear_slope(savedSlope))
+			{
+				storedMin = tc_core::rescale_raw_for_slope(storedMin, savedSlope, leptonCalSlope);
+				storedMax = tc_core::rescale_raw_for_slope(storedMax, savedSlope, leptonCalSlope);
+			}
+			minValue = storedMin;
+			maxValue = storedMax;
+			autoMode = false;
+		}
+		else
+		{
+			//Fall back to auto mode instead of rendering with broken limits
+			EEPROM.write(eeprom_minMaxPreset, minMax_temporary);
+			minMaxPresetCache = minMax_temporary;
+			autoMode = true;
+			limitsLocked = false;
+		}
 	}
+}
+
+/* Set the screen-off time and (re)arm its timer; the countdown restarts now */
+void applyScreenOffTime(byte value)
+{
+	if ((value != screenOffTime_5min) && (value != screenOffTime_20min))
+		value = screenOffTime_disabled;
+	screenOffTime = value;
+	if (screenOffTime == screenOffTime_5min)
+		screenOff = Metro(300000, false);
+	else if (screenOffTime == screenOffTime_20min)
+		screenOff = Metro(1200000, false);
+	screenOff.reset();
+	screenPressed = false;
 }
 
 /* Init the screen off timer */
 void initScreenOffTimer()
 {
-	byte read = EEPROM.read(eeprom_screenOffTime);
-	//Try to read from EEPROM
-	if ((read == screenOffTime_disabled) || (read == screenOffTime_5min) || read == screenOffTime_20min)
-	{
-		screenOffTime = read;
-		//10 Minutes
-		if (screenOffTime == screenOffTime_5min)
-			screenOff = Metro(300000, false);
-		//30 Minutes
-		else if (screenOffTime == screenOffTime_20min)
-			screenOff = Metro(1200000, false);
-		//Disable marker
-		screenPressed = false;
-	}
-	else
-		screenOffTime = screenOffTime_disabled;
+	applyScreenOffTime(EEPROM.read(eeprom_screenOffTime));
 }
 
 /* Get time from the RTC */
@@ -507,16 +536,20 @@ void toggleDisplay()
 	showFullMessage((char *)"Screen goes off, touch to continue", true);
 	delay(1000);
 	disableScreenLight();
+	//Stop reading Lepton frames and let the CPU sleep while the screen is off
+	lepton_endFrame();
 	//Wait for touch press while still servicing USB serial
 	while (!touch_touched()) {
 		if (Serial.available() > 0) break;
-		delay(10);
+		sleepMs(10);
 	}
 	//Turning screen on
 	drawMainMenuBorder();
 	showFullMessage((char *)"Turning screen on..", true);
 	enableScreenLight();
-	delay(400);
+	//VoSPI lost sync while frames were not read: resync (CS high >= 205 ms) before live view
+	lepton_vospiResync();
+	delay(195);
 	ui_waitTouchReleaseAndLockout(250u);
 	disableSPIIRQ = false;
 	lepton_startFrame();
@@ -561,6 +594,9 @@ void initHardware()
 	//Init UART / USB serial first so host link is always ready
 	Serial.begin(115200);
 
+	//WFI must keep SysTick running before anything idles
+	initLowPowerMode();
+
 	//Init performance telemetry & framebuffers before any driver/ISR can touch them
 	perf_init();
 	initBuffer();
@@ -604,6 +640,31 @@ void initHardware()
 	//Init the realtime clock
 	initRTC();
 
-	//Wait some time for the Lepton to do the FFC
-	delay(2000);
+	//Wait until the Lepton finished the FFC started in lepton_init() (was a fixed 2 s wait)
+	if (checkDiagnostic(diag_lepton))
+		bootFfcWaitMs = lepton_waitFfcDone(2000);
+}
+
+/* Keep WFI in RUN mode. The i.MX RT1062 resets with CCM_CLPCR.LPM = WAIT, where WFI gates the
+   ARM clock and stops SysTick: millis()/micros() would then run ~40 % slow while idling. */
+void initLowPowerMode()
+{
+	CCM_CLPCR = (CCM_CLPCR & ~(CCM_CLPCR_LPM(3) | CCM_CLPCR_ARM_CLK_DIS_ON_LPM)) | CCM_CLPCR_LPM(0);
+}
+
+/* Sleep the CPU core until the next interrupt (1 ms SysTick, USB, Lepton VSYNC, touch, button).
+   The chip stays in RUN mode (see initLowPowerMode), so peripherals, DMA and timers keep running. */
+void idleUntilInterrupt()
+{
+	if (Serial.available() > 0)
+		return;
+	asm volatile("wfi");
+}
+
+/* delay() replacement that sleeps between interrupts instead of spinning */
+void sleepMs(uint32_t ms)
+{
+	uint32_t start = millis();
+	while ((millis() - start) < ms)
+		asm volatile("wfi");
 }

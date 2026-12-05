@@ -160,21 +160,27 @@ static void drawPlayPillToBuffer() {
 static void removeVideoFolderFiles(char* dirname) {
 	dirname[14] = '\0';
 	sd.chdir("/");
-	sd.chdir(dirname);
 
-	uint32_t videoCounter = 0;
-	char filename[] = "000000.DAT";
-	while (true) {
-		frameFilename(filename, videoCounter);
-		if (!sd.exists(filename))
-			break;
-		sd.remove(filename);
-		strcpy(&filename[6], ".BMP");
-		if (sd.exists(filename)) sd.remove(filename);
-		strcpy(&filename[6], ".JPG");
-		if (sd.exists(filename)) sd.remove(filename);
-		strcpy(&filename[6], ".DAT");
-		videoCounter++;
+	//One pass over the folder removing every file (frames may have gaps; a sequential
+	//exists()/remove() walk stopped at the first gap and left the folder undeletable)
+	char path[48];
+	char name[64];
+	FsFile folder;
+	FsFile entry;
+	snprintf(path, sizeof(path), "/%s", dirname);
+	if (folder.open(path)) {
+		while (entry.openNext(&folder, O_RDONLY)) {
+			name[0] = '\0';
+			entry.getName(name, sizeof(name));
+			bool isDir = entry.isDir();
+			entry.close();
+			if (isDir || name[0] == '\0')
+				continue;
+			char child[112];
+			snprintf(child, sizeof(child), "%s/%s", path, name);
+			sd.remove(child);
+		}
+		folder.close();
 	}
 
 	sd.chdir("/");
@@ -270,7 +276,7 @@ void convertVideo(char* dirname) {
 	sd.chdir("/");
 	sd.chdir(dirname);
 
-	uint32_t frames = getVideoFrameNumber();
+	uint32_t frames = getVideoFrameNumber(dirname);
 	char filename[] = "000000.BMP";
 
 	//Get the frame name of the first frame
@@ -304,8 +310,8 @@ void convertVideo(char* dirname) {
 
 /* Loads an image from the SDCard and prints it on screen (RAM-composited HUD, single atomic flush) */
 void openImage(char* filename, uint32_t imgCount) {
-	//Show message on screen
-	showFullMessage((char*) "Please wait, image is loading..");
+	//No full-screen "loading" message: it flashed the screen before every image; the image is
+	//composited in RAM and replaces the previous screen in one flush
 
 	//Unsupported file type check first
 	if ((filename[15] != 'D') && (filename[15] != 'B')) {
@@ -353,7 +359,7 @@ void openImage(char* filename, uint32_t imgCount) {
 
 	//Wait for touch press safely in main-loop context (no XPT2046 PENIRQ-vs-SPI race!)
 	while (loadTouch == loadTouch_none) {
-		if (checkSerial()) {
+		if (galleryCheckSerial()) {
 			renderImageWithHUD();
 		}
 		if (touch_touched()) {
@@ -367,11 +373,43 @@ void openImage(char* filename, uint32_t imgCount) {
 	}
 }
 
-/* Get the number of frames in the video */
-uint32_t getVideoFrameNumber() {
+/* Get the number of frames in the video (current directory = video folder) */
+uint32_t getVideoFrameNumber(const char* dirname) {
 	uint32_t videoCounter = 0;
 	bool exists;
 	char filename[] = "000000.DAT";
+
+	//Fast path: one directory pass counting .DAT frames, then confirm the last expected frame
+	//exists (frames are numbered 000000..N-1). sd.exists() per frame rescans the folder: O(n^2).
+	//Open the folder by absolute path: SdFat cannot open "." for the current directory.
+	{
+		FsFile folder;
+		FsFile entry;
+		uint32_t datCount = 0;
+		char name[16];
+		char path[24];
+		snprintf(path, sizeof(path), "/%.14s", dirname ? dirname : "");
+		if (dirname && dirname[0] && folder.open(path)) {
+			while (entry.openNext(&folder, O_RDONLY)) {
+				name[0] = '\0';
+				entry.getName(name, sizeof(name));
+				bool isDat = !entry.isDir() && strlen(name) == 10 && strcmp(&name[6], ".DAT") == 0;
+				entry.close();
+				if (isDat) datCount++;
+			}
+			folder.close();
+		}
+		if (datCount > 0) {
+			frameFilename(filename, datCount - 1);
+			if (sd.exists(filename)) {
+				frameFilename(filename, datCount);
+				if (!sd.exists(filename))
+					return datCount;
+			}
+		}
+		//Folder not opened, gaps or extra files: count contiguous frames from 000000
+		strcpy(filename, "000000.DAT");
+	}
 
 	//Look how many frames we have
 	while (true) {
@@ -402,7 +440,7 @@ void playVideo(char* dirname, uint32_t imgCount) {
 	sd.chdir(dirname);
 
 	//Get the total number of frames in the dir
-	uint32_t numberOfFrames = getVideoFrameNumber();
+	uint32_t numberOfFrames = getVideoFrameNumber(dirname);
 	if (numberOfFrames == 0) {
 		showFullMessage((char*) "Empty video folder");
 		delay(1000);
@@ -442,7 +480,7 @@ showFrame:
 	do {
 		//Wait for touch press while staying responsive to USB host (redraw frame if USB ran)
 		while (!touch_touched()) {
-			if (checkSerial()) {
+			if (galleryCheckSerial()) {
 				sd.chdir("/");
 				sd.chdir(dirname);
 				renderVideoFrameWithHUD(frameNumber, true);
@@ -471,7 +509,7 @@ showFrame:
 		//Go through the frames
 		for (; frameNumber < numberOfFrames; frameNumber++) {
 			//Service USB host if connected during playback
-			if (Serial.available() > 0 && checkSerial()) {
+			if (galleryCheckSerial()) {
 				sd.chdir("/");
 				sd.chdir(dirname);
 			}
@@ -508,24 +546,29 @@ showFrame:
 
 /* Shows a menu where the user can choose the time & date items for the image */
 int loadMenu(char* title, int* array, int length) {
-	ui_beginScreen(title);
-	buttons_deleteAllButtons();
-	buttons_setTextFont(bigFont);
-	buttons_addButton(12,  66,  72,  80, (char*) "-");
-	buttons_addButton(236, 66,  72,  80, (char*) "+");
-	buttons_addButton(12,  192, 142, 34, (char*) "", 0x0010); // 2: < Back
-	buttons_addButton(166, 192, 142, 34, (char*) "", 0x0010); // 3: Choose
-	buttons_drawButton(0);
-	buttons_drawButton(1);
-	buttons_setTextFont(smallFont);
-	ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
-	ui_drawPill(166, 192, 142, 34, "Choose", uiPill_primary);
 	int currentPos = 0;
-	//Display the first element for the array
-	drawCenterElement(array[currentPos]);
+	auto drawChooser = [&]() {
+		ui_beginScreen(title);
+		buttons_deleteAllButtons();
+		buttons_setTextFont(bigFont);
+		buttons_addButton(12,  66,  72,  80, (char*) "-");
+		buttons_addButton(236, 66,  72,  80, (char*) "+");
+		buttons_addButton(12,  192, 142, 34, (char*) "", 0x0010); // 2: < Back
+		buttons_addButton(166, 192, 142, 34, (char*) "", 0x0010); // 3: Choose
+		buttons_drawButton(0);
+		buttons_drawButton(1);
+		buttons_setTextFont(smallFont);
+		ui_drawPill(12,  192, 142, 34, "< Back", uiPill_secondary);
+		ui_drawPill(166, 192, 142, 34, "Choose", uiPill_primary);
+		//Display the current element of the array
+		drawCenterElement(array[currentPos]);
+	};
+	drawChooser();
 	//Touch handler
 	while (true) {
-		checkSerial();
+		//Redraw after a USB session took over the screen
+		if (galleryCheckSerial())
+			drawChooser();
 		//Touch pressed
 		if (touch_touched() == true) {
 			int pressedButton = buttons_checkButtons(true);

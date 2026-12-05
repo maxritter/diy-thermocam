@@ -32,8 +32,8 @@ SimEEPROM EEPROM;
 SimTeensyClock Teensy3Clock;
 
 // Globals matching src/general/globalvariables.cpp
-char versionString[] = "4.0.2 (2026-11-30)";
-uint16_t fwVersion = 402;
+char versionString[] = "4.0.3 (2026-12-05)";
+uint16_t fwVersion = 403;
 
 static uint16_t s_bigA[320 * 240];
 static uint16_t s_bigB[320 * 240];
@@ -176,6 +176,8 @@ static std::string s_cwd = "/";
 static std::string norm_path(const char* raw) {
 	if (!raw || raw[0] == '\0') return s_cwd;
 	std::string p(raw);
+	//Like Teensy's SdFat 2.1: "." is not resolved to the current directory
+	if (p == "." || p.rfind("./", 0) == 0) return "/<unsupported-dot-path>";
 	if (p[0] != '/') {
 		if (s_cwd == "/") p = "/" + p;
 		else p = s_cwd + "/" + p;
@@ -197,10 +199,15 @@ static std::string parent_of(const std::string& p) {
 	return p.substr(0, slash);
 }
 
+static unsigned s_sdNameCounter = 0;
+std::vector<SimVideoConversion> g_sim_video_conversions;
+
 void sim_sd_clear() {
 	s_fs.clear();
 	s_fs["/"] = SimFsEntry{true, {}};
 	s_cwd = "/";
+	s_sdNameCounter = 0;
+	g_sim_video_conversions.clear();
 }
 
 static std::vector<uint8_t> make_lepton3_dat_bytes(uint16_t fill_raw) {
@@ -302,6 +309,15 @@ int FsFile::read() {
 	return static_cast<int>(data_[pos_++]);
 }
 
+int FsFile::read(void* buf, size_t n) {
+	if (!open_ || is_dir_ || !buf) return -1;
+	size_t avail = (pos_ < data_.size()) ? (data_.size() - pos_) : 0;
+	size_t cnt = (n < avail) ? n : avail;
+	std::memcpy(buf, data_.data() + pos_, cnt);
+	pos_ += cnt;
+	return static_cast<int>(cnt);
+}
+
 size_t FsFile::getName(char* buf, size_t len) const {
 	if (!buf || len == 0) return 0;
 	std::strncpy(buf, name_.c_str(), len - 1);
@@ -339,6 +355,11 @@ bool SdFs::rmdir(const char* path) {
 	std::string p = norm_path(path);
 	auto it = s_fs.find(p);
 	if (it == s_fs.end() || !it->second.is_dir) return false;
+	//Like SdFat: only empty directories can be removed
+	const std::string prefix = p + "/";
+	for (const auto& kv : s_fs) {
+		if (kv.first.compare(0, prefix.size(), prefix) == 0) return false;
+	}
 	s_fs.erase(it);
 	return true;
 }
@@ -458,7 +479,7 @@ void convertColors(bool small) {
 		static_cast<uint16_t>(colorElements), hotColdMode_disabled, 0, 0);
 }
 void saveRawData(bool, char*, uint32_t) {}
-void saveBuffer(char* filename) {
+void saveBuffer(char* filename, const unsigned short*) {
 	if (!filename) return;
 	sd.chdir("/");
 	std::strcpy(&filename[14], ".BMP");
@@ -471,13 +492,19 @@ void saveBuffer(char* filename) {
 void frameFilename(char* filename, uint32_t count) {
 	std::snprintf(filename, 11, "%06lu.DAT", static_cast<unsigned long>(count));
 }
-void createSDName(char* filename, bool) { std::strcpy(filename, "20261125143208"); }
+// Consecutive names 2026-11-25 14:32:08, :09, ... (first call keeps the historic fixture name)
+void createSDName(char* filename, bool) {
+	unsigned s = 8u + s_sdNameCounter++;
+	std::snprintf(filename, 15, "20261125%02u%02u%02u", 14u, 32u + s / 60u, s % 60u);
+}
 bool beginSD() { return true; }
 uint32_t getSDSpace() { return sdFreeKB; }
 uint32_t getSDTotalKB() { return sdTotalKB; }
 uint32_t getSDFreeKB() { return sdFreeKB; }
 void refreshFreeSpace() {}
-void processVideoFrames(uint32_t, char*) {}
+void processVideoFrames(uint32_t frames, char* dirname, uint32_t, uint32_t, bool) {
+	g_sim_video_conversions.push_back(SimVideoConversion{dirname ? dirname : "", frames, s_cwd});
+}
 
 float rawToTemp(uint16_t rawValue) {
 	float c = static_cast<float>(rawValue) * leptonCalSlope - 273.15f;

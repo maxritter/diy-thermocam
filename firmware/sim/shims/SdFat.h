@@ -32,6 +32,7 @@ struct FsFile {
 	bool isDir() const { return open_ && is_dir_; }
 	uint32_t fileSize() const { return open_ ? static_cast<uint32_t>(data_.size()) : 0u; }
 	int read();
+	int read(void* buf, size_t n);
 	size_t getName(char* buf, size_t len) const;
 };
 

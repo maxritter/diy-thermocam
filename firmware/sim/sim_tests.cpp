@@ -113,12 +113,23 @@ static void test_gallery_images_navigation_and_center_tap() {
 	g_sim.scheduleTap(4500u, 295, 120, 40u);  // ">" Next -> render #3
 	g_sim.scheduleTap(6000u, 268, 217, 40u);  // "< Back" -> exit
 
+	// Between the first image (t=2000) and leaving (t=5900), navigation must not wipe the
+	// screen: images replace each other in one atomic flush (no full-screen "Loading.." flash)
+	uint32_t fills_at_open = 0, fills_before_exit = 0;
+	g_sim.on_tick = [&](uint32_t now) {
+		if (fills_at_open == 0 && now >= 2000u) fills_at_open = g_sim.stats.direct_fill_scr + 1u;
+		if (fills_before_exit == 0 && now >= 5900u) fills_before_exit = g_sim.stats.direct_fill_scr + 1u;
+	};
+
 	loadFiles();
 
 	check(g_sim.stats.atomic_flushes == 3u,
 		"gallery_nav_flush_count",
 		"expected 3 image renders (open + prev + next; center tap ignored), got " +
 			std::to_string(g_sim.stats.atomic_flushes));
+	check(fills_at_open != 0 && fills_before_exit == fills_at_open,
+		"gallery_nav_no_full_screen_flash",
+		"previous/next wiped the whole screen " + std::to_string(fills_before_exit - fills_at_open) + " time(s)");
 }
 
 // 3. Regression test: empty video folder must NOT cause an infinite loop in loadFiles().
@@ -136,6 +147,111 @@ static void test_gallery_empty_video_folder_no_infinite_loop() {
 	check(g_sim.now_ms < 4000u,
 		"empty_video_folder_exits",
 		"expected clean exit after empty video folder, elapsed to " + std::to_string(g_sim.now_ms) + " ms");
+}
+
+// 3b. Viewing an image loads its temperature points; leaving the gallery must give back the
+//     user's own live points instead of keeping the image's (or none).
+static void test_gallery_restores_live_temp_points() {
+	reset_ui_state();
+	sim_sd_add_dat_image("20261125120000.DAT", 30000u);
+	g_sim.setWatchdog(6000u);
+	for (int i = 0; i < 96; i++) { tempPoints[i][0] = 0; tempPoints[i][1] = 0; }
+	tempPoints[0][0] = 5000u;
+	tempPoints[0][1] = 29500u;
+
+	g_sim.scheduleTap(1100u, 83, 114, 40u);   // Images card -> open image (clears points)
+	g_sim.scheduleTap(2500u, 268, 217, 40u);  // "< Back" -> exit gallery
+
+	loadFiles();
+
+	check(tempPoints[0][0] == 5000u && tempPoints[0][1] == 29500u,
+		"gallery_live_temp_points_restored",
+		"expected live point (5000, 29500), got (" + std::to_string(tempPoints[0][0]) + ", " +
+			std::to_string(tempPoints[0][1]) + ")");
+}
+
+// 3c. Files named with out-of-range dates (month 13, hour 99, ...) are skipped: the gallery Find
+//     uses the name fields as array indices and would write past its stack arrays.
+static void test_gallery_skips_out_of_range_file_names() {
+	reset_ui_state();
+	sim_sd_add_dat_image("20261399990000.DAT", 30000u); // month 13, day 99, hour 99
+	sim_sd_add_dat_image("20260000000000.DAT", 30000u); // month 00, day 00
+	sim_sd_add_dat_image("20261231246000.DAT", 30000u); // hour 24, minute 60
+	g_sim.setWatchdog(6000u);
+
+	g_sim.scheduleTap(1100u, 83, 114, 40u);   // Images card -> must report "No images found"
+	g_sim.scheduleTap(3000u, 40, 209, 40u);   // "< Back" on the gallery chooser -> exit
+
+	loadFiles();
+
+	check(g_sim.stats.atomic_flushes == 0u,
+		"gallery_out_of_range_names_skipped",
+		"expected no image to open, got " + std::to_string(g_sim.stats.atomic_flushes) + " renders");
+	check(g_sim.now_ms < 5500u,
+		"gallery_out_of_range_names_exit",
+		"gallery did not exit cleanly, now " + std::to_string(g_sim.now_ms) + " ms");
+}
+
+// 3d. Deleting a video folder must remove every file, even with a gap in the frame numbers
+//     (the old sequential walk stopped at the gap, so rmdir failed and the video stayed).
+static void test_delete_video_with_frame_gap() {
+	reset_ui_state();
+	g_sim.setWatchdog(6000u);
+	sim_sd_add_video_folder("20261125120000", 12u);
+	sim_sd_add_raw_file("/20261125120000/000005.BMP", std::vector<uint8_t>(66u, 0u));
+	sd.remove("/20261125120000/000003.DAT"); // gap
+	g_sim.scheduleTap(1200u, 237, 209, 40u); // "Yes" in the delete confirmation
+	char dir[20] = "20261125120000";
+	deleteVideo(dir);
+	check(!sim_sd_exists("/20261125120000"),
+		"delete_video_gap_folder_removed", "video folder with a frame gap was not removed");
+	check(!sim_sd_exists("/20261125120000/000011.DAT") && !sim_sd_exists("/20261125120000/000005.BMP"),
+		"delete_video_gap_files_removed", "frames after the gap or companion BMPs were left behind");
+}
+
+// 3e. Frame counting: one directory pass for contiguous folders, sequential fallback with gaps.
+static void test_video_frame_count_fast_and_gap_fallback() {
+	reset_ui_state();
+	sim_sd_add_video_folder("20261125120000", 25u);
+	sim_sd_add_raw_file("/20261125120000/000004.BMP", std::vector<uint8_t>(66u, 0u));
+	sd.chdir("/20261125120000");
+	const char* dir = "20261125120000";
+	check(getVideoFrameNumber(dir) == 25u, "video_frame_count_contiguous", "expected 25 frames");
+	// Folder that cannot be opened (unknown name): sequential fallback must still count frames
+	check(getVideoFrameNumber("20991231235959") == 25u, "video_frame_count_open_fail_fallback",
+		"expected the sequential fallback to count 25 frames in the current folder");
+	sd.remove("/20261125120000/000010.DAT");
+	check(getVideoFrameNumber(dir) == 10u, "video_frame_count_gap_fallback",
+		"expected 10 playable frames before the gap, got " + std::to_string(getVideoFrameNumber(dir)));
+	sd.chdir("/");
+}
+
+// 3f. Row-buffered BMP loading must give exactly the pixels of the original byte-by-byte loop.
+static void test_bmp_load_matches_reference() {
+	reset_ui_state();
+	std::vector<uint8_t> bmp(66u + 640u * 480u * 2u, 0u);
+	for (size_t i = 0; i < 640u * 480u; ++i) {
+		uint16_t v = static_cast<uint16_t>((i * 2654435761u) >> 16);
+		bmp[66u + i * 2u] = static_cast<uint8_t>(v & 0xFFu);
+		bmp[66u + i * 2u + 1u] = static_cast<uint8_t>(v >> 8);
+	}
+	sim_sd_add_raw_file("/20261125120000.BMP", bmp);
+	// Reference: the original loop (later writes win)
+	std::vector<uint16_t> expect(320u * 240u, 0u);
+	size_t pos = 66u;
+	for (int y = 479; y >= 0; y--) {
+		for (int x = 0; x < 640; x++) {
+			uint8_t lo = bmp[pos++], hi = bmp[pos++];
+			expect[(x / 2) + ((y / 2) * 320)] = static_cast<uint16_t>((hi << 8) | lo);
+		}
+	}
+	char name[20] = "20261125120000.BMP";
+	loadBMPToBuffer(name);
+	size_t mismatches = 0;
+	for (size_t i = 0; i < expect.size(); ++i)
+		if (bigBuffer[i] != expect[i]) ++mismatches;
+	check(mismatches == 0u, "bmp_load_matches_reference",
+		std::to_string(mismatches) + " pixels differ from the byte-by-byte reference");
 }
 
 // 4. Regression test: valid video folder stays paused cleanly on first frame, then exits on < Back.
@@ -345,6 +461,19 @@ static void test_overlays_grid_flow() {
 
 // 13. Temp Limits (Range) -> Manual -> New -> Manual Limit Editor:
 //     Verifies NO SPI print spam while idle (previously printed Min/Max every loop!), Min/Max adjust, Preset Save -> Temporary.
+// Range -> Manual -> "< Back" in the preset chooser must leave the camera in Auto mode.
+static void test_temp_limits_manual_back_keeps_auto() {
+	reset_ui_state();
+	g_sim.setWatchdog(6000u);
+	autoMode = true;
+	limitsLocked = false;
+	g_sim.scheduleTap(1200u, 237, 106, 40u);  // Manual card
+	g_sim.scheduleTap(1700u, 83, 209, 40u);   // "< Back" pill in CHOOSE PRESET carousel
+	bool ok = tempLimits();
+	check(!ok, "temp_limits_back_returns_false", "expected tempLimits() to report cancel");
+	check(autoMode, "temp_limits_back_keeps_auto", "Back from Manual left the camera in manual mode");
+}
+
 static void test_temp_limits_manual_no_idle_spam() {
 	reset_ui_state();
 	g_sim.setWatchdog(12000u);
@@ -488,6 +617,47 @@ static void test_all_settings_submenus_and_bleed_through() {
 
 // 17. Video Recording (Normal mode): records multiple frames atomically, stops cleanly on top button,
 //     creates .DAT frames on SD, and ALWAYS restores SD CWD back to "/"!
+// Recordings start a new folder every 1000 frames with names restarting at 000000; BMP conversion
+// must convert every folder with its own frame count (it used to convert only the last folder,
+// with the total count).
+static void test_video_recording_converts_every_folder() {
+	reset_ui_state();
+	g_sim.setWatchdog(400000u);
+	convertEnabled = true;
+	showMenu = showMenu_opened;
+	bool stopped = false;
+	g_sim.on_tick = [&](uint32_t now) {
+		if (!stopped && videoSave == videoSave_recording && now >= 150000u) {
+			videoSave = videoSave_processing; // top button stops recording
+			stopped = true;
+		}
+	};
+	g_sim.scheduleTap(1200u, 83, 106, 40u); // Normal recording card
+
+	videoMode();
+	convertEnabled = false;
+
+	check(stopped, "video_multi_folder_stopped", "recording did not reach the stop time");
+	check(g_sim_video_conversions.size() == 2u,
+		"video_multi_folder_conversion_count",
+		"expected 2 folder conversions, got " + std::to_string(g_sim_video_conversions.size()));
+	if (g_sim_video_conversions.size() == 2u) {
+		const auto& a = g_sim_video_conversions[0];
+		const auto& b = g_sim_video_conversions[1];
+		check(a.dir == "20261125143208" && a.frames == 1000u && a.cwd == "/20261125143208",
+			"video_multi_folder_first",
+			"first folder: " + a.dir + " frames " + std::to_string(a.frames) + " cwd " + a.cwd);
+		check(b.dir == "20261125143209" && b.frames > 0u && b.frames < 1000u && b.cwd == "/20261125143209",
+			"video_multi_folder_second",
+			"second folder: " + b.dir + " frames " + std::to_string(b.frames) + " cwd " + b.cwd);
+		check(sim_sd_exists("/20261125143209/000000.DAT") &&
+			sim_sd_exists("/20261125143209/" + [&] { char n[16]; std::snprintf(n, sizeof(n), "%06lu.DAT", static_cast<unsigned long>(b.frames - 1u)); return std::string(n); }()),
+			"video_multi_folder_frames_on_sd",
+			"second folder frame files do not match its frame count");
+	}
+	check(sim_sd_cwd() == "/", "video_multi_folder_restores_root_cwd", "cwd not restored to /");
+}
+
 static void test_video_recording_normal_and_cwd_restore() {
 	reset_ui_state();
 	g_sim.setWatchdog(10000u);
@@ -688,6 +858,11 @@ int main() {
 	run_test("gallery_images_no_infinite_refresh_xpt2046", test_gallery_images_no_infinite_refresh_xpt2046);
 	run_test("gallery_images_navigation_and_center_tap", test_gallery_images_navigation_and_center_tap);
 	run_test("gallery_empty_video_folder_no_infinite_loop", test_gallery_empty_video_folder_no_infinite_loop);
+	run_test("gallery_restores_live_temp_points", test_gallery_restores_live_temp_points);
+	run_test("gallery_skips_out_of_range_file_names", test_gallery_skips_out_of_range_file_names);
+	run_test("bmp_load_matches_reference", test_bmp_load_matches_reference);
+	run_test("delete_video_with_frame_gap", test_delete_video_with_frame_gap);
+	run_test("video_frame_count_fast_and_gap_fallback", test_video_frame_count_fast_and_gap_fallback);
 	run_test("gallery_video_paused_idle_and_exit", test_gallery_video_paused_idle_and_exit);
 	run_test("gallery_video_play_pause_and_exit", test_gallery_video_play_pause_and_exit);
 	run_test("status_screen_zero_flicker_idle", test_status_screen_zero_flicker_idle);
@@ -696,12 +871,14 @@ int main() {
 	run_test("load_touch_ignores_zero_pressure", test_load_touch_ignores_zero_pressure);
 	run_test("palette_picker_flow", test_palette_picker_flow);
 	run_test("overlays_grid_flow", test_overlays_grid_flow);
+	run_test("temp_limits_manual_back_keeps_auto", test_temp_limits_manual_back_keeps_auto);
 	run_test("temp_limits_manual_no_idle_spam", test_temp_limits_manual_no_idle_spam);
 	run_test("hot_cold_menu_flow", test_hot_cold_menu_flow);
 	run_test("temp_points_menu_flow", test_temp_points_menu_flow);
 	run_test("all_settings_submenus_and_bleed_through", test_all_settings_submenus_and_bleed_through);
 	run_test("video_recording_normal_and_cwd_restore", test_video_recording_normal_and_cwd_restore);
 	run_test("video_recording_interval_flow", test_video_recording_interval_flow);
+	run_test("video_recording_converts_every_folder", test_video_recording_converts_every_folder);
 	run_test("gallery_convert_image_clean_bmp_no_hud_and_repeat", test_gallery_convert_image_clean_bmp_no_hud_and_repeat);
 	run_test("settings_back_cancels_without_saving", test_settings_back_cancels_without_saving);
 	run_test("emissivity_menu_presets_stepper_and_cancel", test_emissivity_menu_presets_stepper_and_cancel);

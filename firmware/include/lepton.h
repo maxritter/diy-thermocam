@@ -12,8 +12,11 @@ void lepton_begin();
 void lepton_end();
 void lepton_vospiResync();
 void lepton_reset();
+// Runs a flat-field correction. Returns true on I2C FAILURE (false = FFC started or refused in manual mode).
 bool lepton_ffc(bool message = false, bool switch_gain = false);
 void lepton_ffcMode(bool automatic);
+int lepton_getFfcStatus();
+uint32_t lepton_waitFfcDone(uint32_t timeout_ms);
 bool lepton_getPacketAsync(uint8_t *line, uint8_t *seg);
 void lepton_getFrame();
 bool lepton_acquireFrame(bool wait = true);

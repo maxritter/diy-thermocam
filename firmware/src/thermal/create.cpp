@@ -219,8 +219,10 @@ void tempPointFunction(bool remove)
 	{
 		lepton_startFrame();
 		createThermalImg();
-		displayBuffer();
 
+		//Composite points, pills and prompt into the frame, then flush once (drawing them on the
+		//LCD after the flush made them blink on every refresh)
+		display_writeToImage = true;
 		changeTextColor();
 		display_setBackColor(VGA_TRANSPARENT);
 		display_setFont(smallFont);
@@ -240,6 +242,8 @@ void tempPointFunction(bool remove)
 		display_drawRoundRect(104, 206, 308, 228);
 		display_setColor(UI_HUD_TEXT);
 		display_print((char *)(remove ? "Tap point to remove" : "Tap image to add point"), 116, 211);
+		display_writeToImage = false;
+		displayBuffer();
 
 		uint16_t xpos = 0, ypos = 0;
 		getTouchPos(&xpos, &ypos);

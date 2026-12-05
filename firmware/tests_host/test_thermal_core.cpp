@@ -251,8 +251,83 @@ static void test_colormap_lengths() {
 	assert(matched == 19);
 }
 
+static void test_battery_gauge_and_limits() {
+	// Same 10 % steps as the original getLipoPerc() table
+	assert(lipo_percent(4.20f) == 100);
+	assert(lipo_percent(4.10f) == 100);
+	assert(lipo_percent(4.05f) == 90);
+	assert(lipo_percent(3.80f) == 50);
+	assert(lipo_percent(3.66f) == 10);
+	assert(lipo_percent(3.50f) == 0);
+	assert(lipo_percent(2.90f) == -1);
+	assert(lipo_percent(0.0f) == -1);
+
+	BatteryGauge g;
+	// First reading seeds the filter directly
+	assert(battery_gauge_update(g, 3.85f, false, false) == 60);
+	// A single sag spike is damped: 3.85 -> 3.7975 V (40 %) instead of the raw 3.70 V (20 %)
+	int p = battery_gauge_update(g, 3.70f, false, false);
+	assert(p == 40);
+	assert(std::fabs(g.filtered_v - 3.7975f) < 1e-4f);
+	// Recovery after the sag must not raise the gauge while discharging
+	assert(battery_gauge_update(g, 3.95f, false, false) == 40);
+	assert(battery_gauge_update(g, 3.95f, false, false) == 40);
+	// Plugging USB in re-seeds immediately and allows a rise
+	assert(battery_gauge_update(g, 4.02f, true, false) == 90);
+	// While charging the value follows the filter upward
+	for (int i = 0; i < 10; ++i) battery_gauge_update(g, 4.15f, true, false);
+	assert(g.last_pct == 100);
+	// Unplugging re-seeds at the resting voltage
+	assert(battery_gauge_update(g, 3.89f, false, false) == 70);
+	// An explicit reset (calibration) re-seeds too
+	assert(battery_gauge_update(g, 4.00f, false, true) == 90);
+	// No battery stays -1 and does not latch a stale value
+	BatteryGauge none;
+	assert(battery_gauge_update(none, 0.2f, true, false) == -1);
+	assert(battery_gauge_update(none, 0.2f, true, false) == -1);
+
+	// Gain switch: 300 K is 30000 raw in high gain (0.01) and 3000 raw in low gain (0.1)
+	assert(rescale_raw_for_slope(30000, 0.01f, 0.1f) == 3000);
+	assert(rescale_raw_for_slope(3000, 0.1f, 0.01f) == 30000);
+	assert(rescale_raw_for_slope(7000, 0.1f, 0.01f) == 65535);  // 700 K does not fit: clamp
+	assert(rescale_raw_for_slope(30000, 0.01f, 0.01f) == 30000);
+	assert(rescale_raw_for_slope(1234, 0.0f, 0.1f) == 1234);     // unknown slope: unchanged
+	assert(is_known_tlinear_slope(0.01f) && is_known_tlinear_slope(0.1f));
+	assert(!is_known_tlinear_slope(-273.15f) && !is_known_tlinear_slope(0.0f));
+
+	// Hot/cold level: display degrees <-> protocol 0.1 °C, and unit switches
+	assert(hot_cold_level_to_c10(35, false) == 350);
+	assert(hot_cold_level_to_c10(95, true) == 350);     // 95 °F = 35 °C
+	assert(hot_cold_level_to_c10(-10, false) == -100);
+	assert(hot_cold_level_from_c10(350, false) == 35);
+	assert(hot_cold_level_from_c10(355, false) == 36);  // rounds, does not truncate
+	assert(hot_cold_level_from_c10(350, true) == 95);
+	assert(hot_cold_level_from_c10(-100, true) == 14);
+	assert(hot_cold_level_convert(40, false, true) == 104);
+	assert(hot_cold_level_convert(104, true, false) == 40);
+	assert(hot_cold_level_convert(40, false, false) == 40);
+	assert(hot_cold_level_from_c10(hot_cold_level_to_c10(450, false), false) == 450);
+
+	assert(timestamp_fields_valid(1, 1, 0, 0, 0));
+	assert(timestamp_fields_valid(12, 31, 23, 59, 59));
+	assert(!timestamp_fields_valid(0, 1, 0, 0, 0));   // month 00 -> months[-1]
+	assert(!timestamp_fields_valid(13, 1, 0, 0, 0));
+	assert(!timestamp_fields_valid(99, 99, 99, 99, 99));
+	assert(!timestamp_fields_valid(1, 0, 0, 0, 0));
+	assert(!timestamp_fields_valid(1, 32, 0, 0, 0));
+	assert(!timestamp_fields_valid(1, 1, 24, 0, 0));
+	assert(!timestamp_fields_valid(1, 1, 0, 60, 0));
+	assert(!timestamp_fields_valid(1, 1, 0, 0, 60));
+
+	assert(temp_limits_valid(100, 200));
+	assert(!temp_limits_valid(200, 200));
+	assert(!temp_limits_valid(300, 200));
+	assert(!temp_limits_valid(0xFFFF, 0xFFFF));
+}
+
 int main() {
 	run_proto_v2_tests();
+	test_battery_gauge_and_limits();
 	test_temp_and_float_format();
 	test_lut_and_convert_colors();
 	test_filters_and_upscalers();

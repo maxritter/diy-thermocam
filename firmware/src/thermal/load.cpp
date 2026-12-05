@@ -32,6 +32,7 @@
 #include <sdcard.h>
 #include <connection.h>
 #include <lepton.h>
+#include <tc_thermal_core.h>
 #include <load.h>
 
 /*################# DATA TYPES, CONSTANTS & MACRO DEFINITIONS #################*/
@@ -143,24 +144,31 @@ void displayRawData()
 /* Loads a 640x480 BMP image from the SDCard into bigBuffer (without flushing to LCD yet) */
 void loadBMPToBuffer(char *filename)
 {
-	//Help variables
-	byte low, high;
 	// Open the file for reading
 	if (!sdFile.open(filename, O_READ))
 		return;
 
 	//Skip the 66 bytes BMP header
-	for (int i = 0; i < 66; i++)
-		sdFile.read();
+	static uint8_t rowBuf[640 * 2];
+	if (sdFile.read(rowBuf, 66) != 66)
+	{
+		sdFile.close();
+		return;
+	}
 
+	//640x480 bottom-up RGB565 rows, one bulk read per row (was 614,400 single-byte reads).
+	//Downscale 2:1 like before: the even row and odd column of each 2x2 block win.
 	for (int y = 479; y >= 0; y--)
 	{
-		for (int x = 0; x < 640; x++)
+		if (sdFile.read(rowBuf, sizeof(rowBuf)) != static_cast<int>(sizeof(rowBuf)))
+			break;
+		if (y & 1)
+			continue;
+		uint16_t *dst = &bigBuffer[(y / 2) * 320];
+		for (int x = 0; x < 320; x++)
 		{
-			low = sdFile.read();
-			high = sdFile.read();
-			//Get the image color
-			bigBuffer[(x / 2) + ((y / 2) * 320)] = (high << 8) | low;
+			const uint8_t *px = &rowBuf[(x * 2 + 1) * 2];
+			dst[x] = static_cast<uint16_t>((px[1] << 8) | px[0]);
 		}
 	}
 	//Close data file
@@ -192,182 +200,65 @@ bool isImage(char *filename)
 	return isImg;
 }
 
-/* Read the temperature points from the file, new or old format */
-void readTempPoints()
+// Whole-file read buffer for .DAT images (largest format: Lepton 3.5 with temperature points)
+DMAMEM static uint8_t s_datBuf[tc_core::DAT_SIZE_LEPTON3_BIG];
+
+/* Loads raw data from the internal storage (one bulk read + host-tested tc_core::dat_decode) */
+bool loadRawData(char *filename)
 {
-	uint16_t tempArray[192];
-	bool oldFormat = false;
-
-	//Read the array
-	for (byte i = 0; i < 192; i++)
-	{
-		//Read from SD file
-		tempArray[i] = (sdFile.read() << 8) + sdFile.read();
-
-		//Correct old not_set marker
-		if (tempArray[i] == 65535)
-			tempArray[i] = 0;
-	}
-
-	//Check for old format
-	for (byte i = 1; i < 191; i++)
-	{
-		//Valid value found
-		if (tempArray[i] != 0)
-		{
-			//If the value before and after is zero, it is the old format
-			if ((tempArray[i - 1] == 0) && (tempArray[i + 1] == 0))
-				oldFormat = true;
-		}
-	}
-
-	//Load the old format
-	if (oldFormat)
-	{
-		//Position counter
-		byte pos = 0;
-
-		//Go through the array
-		for (byte i = 0; i < 192; i++)
-		{
-			//Valid value found
-			if (tempArray[i] != 0)
-			{
-				//Calculate x and y position
-				uint16_t xpos = (i % 16) * 10;
-				uint16_t ypos = (i / 16) * 10;
-
-				//Calculate index
-				tempPoints[pos][0] = xpos + (ypos * 160) + 1;
-				//Save value
-				tempPoints[pos][1] = tempArray[i];
-
-				//Raise position
-				pos++;
-				//When maximum number of temp points reached, exit
-				if (pos == 96)
-					return;
-			}
-		}
-	}
-
-	//Load the new format
-	else
-	{
-		//Go through the array
-		for (byte i = 0; i < 96; i++)
-		{
-			//Read index
-			tempPoints[i][0] = tempArray[(i * 2)];
-			//Read value
-			tempPoints[i][1] = tempArray[(i * 2) + 1];
-		}
-	}
-}
-
-/* Loads raw data from the internal storage*/
-void loadRawData(char *filename)
-{
-	byte msb, lsb;
-	uint16_t result;
-	uint32_t fileSize;
-
 	// Open the file for reading
-	sdFile.open(filename, O_READ);
-
-	//Get file size
-	fileSize = sdFile.fileSize();
-
-	//For the Lepton2 sensor, read 4800 raw values
-	if ((fileSize == lepton2_small) || (fileSize == lepton2_big))
+	if (!sdFile.open(filename, O_READ))
 	{
-		for (int line = 0; line < 60; line++)
+		showFullMessage((char *)"Error opening file");
+		delay(1000);
+		return false;
+	}
+
+	uint32_t fileSize = sdFile.fileSize();
+	const bool validSize = (fileSize == lepton2_small) || (fileSize == lepton2_big) ||
+	                       (fileSize == lepton3_small) || (fileSize == lepton3_big);
+	const bool readOk = validSize && (sdFile.read(s_datBuf, fileSize) == static_cast<int>(fileSize));
+	sdFile.close();
+
+	tc_core::DatImageMeta meta;
+	if (!readOk || !tc_core::dat_decode(s_datBuf, fileSize, smallBuffer, meta))
+	{
+		showFullMessage((char *)(validSize ? "Error reading file" : "Invalid file size"));
+		delay(1000);
+		return false;
+	}
+
+	minValue = meta.min_val;
+	maxValue = meta.max_val;
+	spotTemp = meta.spot_temp;
+	colorScheme = meta.color_scheme;
+	tempFormat = meta.temp_format;
+	spotEnabled = meta.spot_enabled;
+	colorbarEnabled = meta.colorbar_enabled;
+	minMaxPoints = meta.min_max_points;
+	leptonVersion = meta.is_lepton3 ? leptonVersion_3_5_shutter : leptonVersion_2_5_shutter;
+
+	//Use the gain the image was captured with: raw values are K x 100 (high) or K x 10 (low gain).
+	//Older files may hold other calibration slopes; keep the current one then.
+	if (fabsf(meta.cal_slope - 0.01f) < 0.0005f)
+		leptonCalSlope = 0.01f;
+	else if (fabsf(meta.cal_slope - 0.1f) < 0.005f)
+		leptonCalSlope = 0.1f;
+
+	//Temperature points, dropping indices outside the 160x120 image
+	clearTempPoints();
+	if (meta.has_temp_points)
+	{
+		for (int i = 0; i < 96; i++)
 		{
-			for (int column = 0; column < 80; column++)
+			if (meta.temp_points[i][0] >= 1 && meta.temp_points[i][0] <= tc_core::SMALL_PIXELS)
 			{
-				msb = sdFile.read();
-				lsb = sdFile.read();
-				result = (((msb) << 8) + lsb);
-				smallBuffer[(line * 2 * 160) + (column * 2)] = result;
-				smallBuffer[(line * 2 * 160) + (column * 2) + 1] = result;
-				smallBuffer[(line * 2 * 160) + 160 + (column * 2)] = result;
-				smallBuffer[(line * 2 * 160) + 160 + (column * 2) + 1] = result;
+				tempPoints[i][0] = meta.temp_points[i][0];
+				tempPoints[i][1] = meta.temp_points[i][1];
 			}
 		}
 	}
-
-	//For the Lepton3 sensor, read 19200 raw values
-	else if ((fileSize == lepton3_small) || (fileSize == lepton3_big))
-	{
-		for (int i = 0; i < 19200; i++)
-		{
-			msb = sdFile.read();
-			lsb = sdFile.read();
-			smallBuffer[i] = (((msb) << 8) + lsb);
-		}
-	}
-	//Invalid data
-	else
-	{
-		showFullMessage((char *)"Invalid file size");
-		delay(1000);
-		sdFile.close();
-		return;
-	}
-
-	//Read Min
-	msb = sdFile.read();
-	lsb = sdFile.read();
-	minValue = (((msb) << 8) + lsb);
-	//Read Max
-	msb = sdFile.read();
-	lsb = sdFile.read();
-	maxValue = (((msb) << 8) + lsb);
-
-	//Read object temperature
-	uint8_t farray[4];
-	for (int i = 0; i < 4; i++)
-		farray[i] = sdFile.read();
-	spotTemp = bytesToFloat(farray);
-
-	//Read color scheme
-	colorScheme = sdFile.read();
-	//Read temp format
-	tempFormat = sdFile.read();
-	//Read spot enabled
-	spotEnabled = sdFile.read();
-	//Read colorbar enabled
-	colorbarEnabled = sdFile.read();
-	//Read min max enabled
-	minMaxPoints = sdFile.read();
-
-	//Read calibration offset but do not use
-	for (int i = 0; i < 4; i++)
-		farray[i] = sdFile.read();
-	//Read calibration slope but do not use
-	for (int i = 0; i < 4; i++)
-		farray[i] = sdFile.read();
-
-	//Lepton2.5
-	if ((fileSize == lepton2_small) || (fileSize == lepton2_big))
-	{
-		leptonVersion = leptonVersion_2_5_shutter;
-	}
-
-	//Lepton3.5
-	if ((fileSize == lepton3_small) || (fileSize == lepton3_big))
-	{
-		leptonVersion = leptonVersion_3_5_shutter;
-	}
-
-	//Clear temperature points array
-	clearTempPoints();
-
-	//Read temperatures if they are included
-	if ((fileSize == lepton3_big) || (fileSize == lepton2_big))
-		readTempPoints();
-
-	sdFile.close();
+	return true;
 }
 
 /* A method to choose the right yearStorage */
@@ -559,6 +450,9 @@ void checkFileStructure(bool *check)
 		if (!(isdigit(secondBuf[i])))
 			*check = false;
 	}
+	//The gallery Find uses these fields as array indices: reject out-of-range dates/times
+	if (*check && !tc_core::timestamp_fields_valid(atoi(monthBuf), atoi(dayBuf), atoi(hourBuf), atoi(minuteBuf), atoi(secondBuf)))
+		*check = false;
 }
 
 /* Check if the filename ends with .DAT or .BMP if the file is a single image */
@@ -611,18 +505,20 @@ bool findFile(char *filename, bool next, bool restart, int *position, char *comp
 	(void)restart;
 	bool found = false;
 	int counter = 0;
+	//Scan into a local buffer: `filename` only changes when an entry actually matches
+	char entry[20] = {};
 
 	dir.open("/");
 	while (sdFile.openNext(&dir, O_RDONLY))
 	{
-		if (matchesGalleryEntry(filename))
+		if (matchesGalleryEntry(entry))
 		{
 			if (next)
 			{
 				found = true;
 				break;
 			}
-			if (compare != NULL && strcmp(compare, filename) == 0)
+			if (compare != NULL && strcmp(compare, entry) == 0)
 			{
 				*position = counter;
 				found = true;
@@ -639,7 +535,10 @@ bool findFile(char *filename, bool next, bool restart, int *position, char *comp
 	}
 
 	if (found)
+	{
 		sdFile.close();
+		memcpy(filename, entry, sizeof(entry));
+	}
 	dir.close();
 	return found;
 }
@@ -879,6 +778,9 @@ void loadFind(char *filename, int *pos)
 		delay(1000);
 		return;
 	}
+	//Keep the file on screen in case the user cancels or picks nothing that exists
+	char original[20];
+	snprintf(original, sizeof(original), "%s", filename);
 	//Clear all previous data
 	clearData();
 	//Search files
@@ -890,8 +792,9 @@ void loadFind(char *filename, int *pos)
 	//Copy the filename for a compare value
 	char compare[20];
 	snprintf(compare, sizeof(compare), "%s", filename);
-	//Find the new file position
-	findFile(filename, false, true, pos, compare);
+	//Find the new file position; otherwise stay on the original file and position
+	if (!findFile(filename, false, true, pos, compare))
+		snprintf(filename, 20, "%s", original);
 }
 
 /* Alloc space for the different arrays*/
@@ -915,6 +818,49 @@ void loadSettings()
 	storageEnabled = false;
 	minMaxPoints = minMaxPoints_disabled;
 	hotColdMode = hotColdMode_disabled;
+}
+
+/* Live-view state that viewing a .DAT temporarily replaces (restored on exit and for USB sessions) */
+static bool s_inGallery = false;
+static uint16_t s_liveMinValue = 0;
+static uint16_t s_liveMaxValue = 0;
+static byte s_liveLeptonVersion = 0;
+static uint16_t s_liveTempPoints[96][2];
+
+static void saveLiveState()
+{
+	s_liveMinValue = minValue;
+	s_liveMaxValue = maxValue;
+	s_liveLeptonVersion = leptonVersion;
+	memcpy(s_liveTempPoints, tempPoints, sizeof(s_liveTempPoints));
+}
+
+static void restoreLiveState()
+{
+	minValue = s_liveMinValue;
+	maxValue = s_liveMaxValue;
+	leptonVersion = s_liveLeptonVersion;
+	memcpy(tempPoints, s_liveTempPoints, sizeof(s_liveTempPoints));
+	//EEPROM-backed settings: color scheme, format, overlays, hot/cold, gain + calibration slope
+	readEEPROM();
+	selectColorScheme();
+}
+
+/* checkSerial() for gallery screens: a USB session must see the live camera state, not the
+   sensor type, gain and overlays of the image on screen. Returns true if the caller must
+   redraw (it reloads the file from SD, which re-applies the image's settings). */
+bool galleryCheckSerial()
+{
+	if (!s_inGallery)
+		return checkSerial();
+	if (Serial.available() <= 0)
+		return false;
+	restoreLiveState();
+	checkSerial();
+	//Keep anything the session changed (settings, points) for when the gallery exits
+	saveLiveState();
+	loadSettings();
+	return true;
 }
 
 /* De-Alloc space for the different arrays*/
@@ -978,12 +924,12 @@ static bool dispatchGalleryAction(char *filename, int *pos)
 		return false;
 	case loadTouch_delete:
 		return !loadDelete(filename, pos);
+	//No full-screen "Loading.." message between images: it flashed the whole screen, and the next
+	//image now loads in one bulk read and replaces the current one in a single atomic flush
 	case loadTouch_previous:
-		showFullMessage((char *)"Loading..");
 		*pos = (*pos == imgCount - 1) ? 0 : (*pos + 1);
 		return !findFile(filename, false, true, pos);
 	case loadTouch_next:
-		showFullMessage((char *)"Loading..");
 		*pos = (*pos == 0) ? (imgCount - 1) : (*pos - 1);
 		return !findFile(filename, false, true, pos);
 	case loadTouch_convert:
@@ -1007,8 +953,15 @@ static bool promptGalleryMode()
 	ui_waitTouchRelease();
 	while (true)
 	{
-		if (checkSerial())
-			drawLoadMenu();
+		if (Serial.available() > 0)
+		{
+			//A session here must see the user's live points (a previous "no images" pass cleared
+			//them), and whatever it changes must survive the gallery's restore on exit
+			memcpy(tempPoints, s_liveTempPoints, sizeof(s_liveTempPoints));
+			if (checkSerial())
+				drawLoadMenu();
+			saveLiveState();
+		}
 		if (touch_touched())
 		{
 			int pressed = buttons_checkButtons(true);
@@ -1023,10 +976,16 @@ static bool promptGalleryMode()
 /* Main entry point for loading images/videos */
 void loadFiles()
 {
+	//Snapshot live state first: clearData() below also clears the temperature points
+	saveLiveState();
+
 	while (true)
 	{
 		if (!promptGalleryMode())
+		{
+			memcpy(tempPoints, s_liveTempPoints, sizeof(s_liveTempPoints));
 			return;
+		}
 
 		showFullMessage((char *)"Please wait..", true);
 		loadAlloc();
@@ -1042,9 +1001,7 @@ void loadFiles()
 	}
 
 	char filename[20];
-	uint16_t old_minValue = minValue;
-	uint16_t old_maxValue = maxValue;
-	byte old_leptonVersion = leptonVersion;
+	s_inGallery = true;
 
 	loadSettings();
 
@@ -1073,10 +1030,9 @@ void loadFiles()
 	showFullMessage((char *)"Please wait..", true);
 	loadDeAlloc();
 
-	minValue = old_minValue;
-	maxValue = old_maxValue;
-	leptonVersion = old_leptonVersion;
-	readEEPROM();
+	//Back to live view: limits, sensor type, the user's own temperature points and EEPROM settings
+	s_inGallery = false;
+	restoreLiveState();
 	refreshFreeSpace();
 
 	attachInterrupt(pin_touch_irq, touchIRQ, FALLING);

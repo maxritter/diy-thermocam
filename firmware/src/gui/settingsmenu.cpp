@@ -323,9 +323,14 @@ void changeLeptonGain()
 		prevLow, false);
 	if (isLow != prevLow)
 	{
+		const float oldSlope = leptonCalSlope;
 		leptonGainMode = isLow ? lepton_gain_low : lepton_gain_high;
 		if (leptonGainMode == lepton_gain_low) lepton_setLowGain();
 		else lepton_setHighGain();
+		//Manual and locked limits are raw values (Kelvin / slope): keep the same temperatures in the
+		//new gain (in unlocked auto mode the next frame recomputes them anyway)
+		minValue = tc_core::rescale_raw_for_slope(minValue, oldSlope, leptonCalSlope);
+		maxValue = tc_core::rescale_raw_for_slope(maxValue, oldSlope, leptonCalSlope);
 		EEPROM.write(eeprom_lepton_gain, leptonGainMode);
 		lepton_ffc(true, true);
 	}
@@ -491,7 +496,15 @@ void tempFormatMenu(bool firstStart)
 	bool isF = runBinaryOptionMenu(
 		"TEMP. FORMAT", "Celsius", "Metric (C)", "Fahrenheit", "Imperial (F)",
 		tempFormat == tempFormat_fahrenheit, firstStart);
-	tempFormat = isF ? tempFormat_fahrenheit : tempFormat_celcius;
+	byte newFormat = isF ? tempFormat_fahrenheit : tempFormat_celcius;
+	//The hot/cold threshold is stored in display degrees: keep the same temperature in the new unit
+	if (!firstStart && newFormat != tempFormat)
+	{
+		hotColdLevel = tc_core::hot_cold_level_convert(hotColdLevel, tempFormat == tempFormat_fahrenheit, isF);
+		EEPROM.write(eeprom_hotColdLevelHigh, (hotColdLevel >> 8) & 0xFFu);
+		EEPROM.write(eeprom_hotColdLevelLow, hotColdLevel & 0xFFu);
+	}
+	tempFormat = newFormat;
 	EEPROM.write(eeprom_tempFormat, tempFormat);
 	if (!firstStart) displayMenu();
 }

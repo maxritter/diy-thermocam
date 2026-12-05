@@ -11,6 +11,66 @@
 
 namespace tc_core {
 
+int lipo_percent(float v) {
+	static const float kSteps[10] = {4.10f, 4.00f, 3.93f, 3.88f, 3.84f, 3.80f, 3.76f, 3.73f, 3.70f, 3.66f};
+	for (int i = 0; i < 10; ++i) {
+		if (v >= kSteps[i]) return 100 - i * 10;
+	}
+	return (v >= 3.00f) ? 0 : -1;
+}
+
+int battery_gauge_update(BatteryGauge& g, float volts, bool usb, bool reset) {
+	const bool reseed = reset || g.last_pct == -2 || usb != g.last_usb || g.filtered_v <= 0.5f;
+	if (reseed) {
+		g.filtered_v = volts;
+	} else {
+		// Exponential moving average: ~3 readings to settle, rejects single-sample spikes
+		g.filtered_v += 0.35f * (volts - g.filtered_v);
+	}
+	int pct = lipo_percent(g.filtered_v);
+	// While discharging, load sag recovery must not make the gauge climb back up
+	if (!reseed && !usb && g.last_pct >= 0 && pct > g.last_pct) {
+		pct = g.last_pct;
+	}
+	g.last_pct = static_cast<int8_t>(pct);
+	g.last_usb = usb;
+	return pct;
+}
+
+bool is_known_tlinear_slope(float slope) {
+	return std::fabs(slope - 0.01f) < 0.0005f || std::fabs(slope - 0.1f) < 0.005f;
+}
+
+uint16_t rescale_raw_for_slope(uint16_t raw, float old_slope, float new_slope) {
+	if (!(old_slope > 0.0f) || !(new_slope > 0.0f)) return raw;
+	float v = std::round(static_cast<float>(raw) * old_slope / new_slope);
+	if (v < 1.0f) return 1;
+	if (v > 65535.0f) return 65535;
+	return static_cast<uint16_t>(v);
+}
+
+static int16_t round_to_i16(float v) {
+	if (v > 32767.0f) return 32767;
+	if (v < -32768.0f) return -32768;
+	return static_cast<int16_t>(std::lround(v));
+}
+
+int16_t hot_cold_level_to_c10(int16_t level, bool fahrenheit) {
+	float c = fahrenheit ? (static_cast<float>(level) - 32.0f) / 1.8f : static_cast<float>(level);
+	return round_to_i16(c * 10.0f);
+}
+
+int16_t hot_cold_level_from_c10(int16_t c10, bool fahrenheit) {
+	float c = static_cast<float>(c10) / 10.0f;
+	return round_to_i16(fahrenheit ? c * 1.8f + 32.0f : c);
+}
+
+int16_t hot_cold_level_convert(int16_t level, bool from_fahrenheit, bool to_fahrenheit) {
+	if (from_fahrenheit == to_fahrenheit) return level;
+	float v = static_cast<float>(level);
+	return round_to_i16(to_fahrenheit ? v * 1.8f + 32.0f : (v - 32.0f) / 1.8f);
+}
+
 float celsius_to_fahrenheit(float tc) {
 	return (9.0f / 5.0f) * tc + 32.0f;
 }

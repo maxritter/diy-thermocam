@@ -284,6 +284,7 @@ bool lepton_acquireFrame(bool wait) {
 	bool softResynced = false;
 	while (!leptonBufferValid) {
 		yield();
+		idleUntilInterrupt();
 		uint32_t elapsed = millis() - timer;
 		if (!softResynced && elapsed > 800u) {
 			softResynced = true;
@@ -403,6 +404,40 @@ bool lepton_ffc(bool message, bool switch_gain) {
 
 	if (message) delay(1500);
 	return error != 0;
+}
+
+/* SYS FFC Status (0x0244): 0 = ready, 1 = busy, 2 = collecting frames, <0 = Lepton error; -100 = I2C failure */
+int lepton_getFfcStatus() {
+	if (lepton_i2c_execute_command(0x02, 0x44) != 0) return -100;
+	byte data[4] = {};
+	if (lepton_i2cReadDataRegister(data, 4) < 4) return -100;
+	// 32-bit enum, least significant word first
+	return static_cast<int16_t>((static_cast<uint16_t>(data[0]) << 8) | data[1]);
+}
+
+/* Wait until a running FFC has finished (status READY), at most timeout_ms. Returns the time waited. */
+uint32_t lepton_waitFfcDone(uint32_t timeout_ms) {
+	uint32_t start = millis();
+	bool sawBusy = false;
+	while ((millis() - start) < timeout_ms) {
+		int status = lepton_getFfcStatus();
+		if (status == -100) {
+			// No answer over I2C: keep the old fixed wait so the first frames are never mid-FFC.
+			// The status read itself can take ~500 ms, so never subtract past the deadline.
+			uint32_t elapsed = millis() - start;
+			if (elapsed < timeout_ms)
+				delay(timeout_ms - elapsed);
+			break;
+		}
+		if (status == 1 || status == 2) {
+			sawBusy = true;
+		} else if (status == 0 && (sawBusy || (millis() - start) >= 150u)) {
+			// READY after the FFC ran (or the FFC never reported busy within 150 ms)
+			break;
+		}
+		delay(10);
+	}
+	return millis() - start;
 }
 
 float lepton_spotTemp() {

@@ -57,73 +57,39 @@ static const char bmp_header_large[66] = {0x42, 0x4D, 0x36, 0x60, 0x09, 0x00, 0x
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
 /* Creates a filename from the current time & date */
+/* True if an image (.DAT/.BMP) or a video folder with this 14-character stem already exists */
+static bool sdNameTaken(const char *stem)
+{
+	char path[24];
+	snprintf(path, sizeof(path), "/%.14s", stem);
+	if (sd.exists(path))
+		return true;
+	snprintf(path, sizeof(path), "/%.14s.DAT", stem);
+	if (sd.exists(path))
+		return true;
+	snprintf(path, sizeof(path), "/%.14s.BMP", stem);
+	return sd.exists(path);
+}
+
 void createSDName(char *filename, boolean folder)
 {
-	char buffer[5];
-	//Year
-	itoa(year(), buffer, 10);
-	memcpy(&filename[0], buffer, 4);
-	//Month
-	itoa(month(), buffer, 10);
-	if (month() < 10)
+	(void)folder;
+	char stem[16];
+	//Names have 1 s resolution: a second capture in the same second would replace the first,
+	//so wait for the next second instead (keeps the YYYYMMDDhhmmss format the gallery parses)
+	for (int attempt = 0; attempt < 3; attempt++)
 	{
-		filename[4] = '0';
-		filename[5] = buffer[0];
+		//One time snapshot, so a rollover between fields cannot mix two different seconds
+		time_t t = now();
+		snprintf(stem, sizeof(stem), "%04d%02d%02d%02d%02d%02d",
+		         year(t), month(t), day(t), hour(t), minute(t), second(t));
+		if (!sdNameTaken(stem))
+			break;
+		uint32_t waitStart = millis();
+		while ((now() == t) && ((millis() - waitStart) < 1100u))
+			delay(5);
 	}
-	else
-	{
-		memcpy(&filename[4], buffer, 2);
-	}
-	//Day
-	itoa(day(), buffer, 10);
-	if (day() < 10)
-	{
-		filename[6] = '0';
-		filename[7] = buffer[0];
-	}
-	else
-	{
-		memcpy(&filename[6], buffer, 2);
-	}
-	//Hour
-	itoa(hour(), buffer, 10);
-	if (hour() < 10)
-	{
-		filename[8] = '0';
-		filename[9] = buffer[0];
-	}
-	else
-	{
-		memcpy(&filename[8], buffer, 2);
-	}
-	//Minute
-	itoa(minute(), buffer, 10);
-	if (minute() < 10)
-	{
-		filename[10] = '0';
-		filename[11] = buffer[0];
-	}
-	else
-	{
-		memcpy(&filename[10], buffer, 2);
-	}
-	//Second
-	itoa(second(), buffer, 10);
-	if (second() < 10)
-	{
-		filename[12] = '0';
-		if (!folder)
-			filename[13] = buffer[0];
-		else
-			strcpy(&filename[13], buffer);
-	}
-	else
-	{
-		if (!folder)
-			memcpy(&filename[12], buffer, 2);
-		else
-			strcpy(&filename[12], buffer);
-	}
+	memcpy(filename, stem, 15);
 }
 
 /* Start the image save procedure */
@@ -162,11 +128,11 @@ void frameFilename(char *filename, uint32_t count)
 /* Save video frame to image file */
 void saveVideoFrame(char *filename)
 {
-	// Open the file for writing
-	if (!sdFile.open(filename, O_RDWR | O_CREAT | O_AT_END))
+	// Open the file for writing (truncate so a leftover file is replaced, not appended to)
+	if (!sdFile.open(filename, O_RDWR | O_CREAT | O_TRUNC))
 	{
 		beginSD();
-		if (!sdFile.open(filename, O_RDWR | O_CREAT | O_AT_END))
+		if (!sdFile.open(filename, O_RDWR | O_CREAT | O_TRUNC))
 		{
 			showFullMessage((char *)"Error saving BMP!");
 			delay(1000);
@@ -197,14 +163,29 @@ void saveVideoFrame(char *filename)
 	}
 }
 
-/* Process video frames with modern 2026 themed progress card */
-void processVideoFrames(uint32_t framesCaptured, char *dirname)
+/* Process video frames with a progress card that is drawn once and then only updated in place
+   (bar growth + counter text), so the screen does not flicker while frames convert.
+   doneBefore/totalAll give one combined progress when a recording spans several folders. */
+void processVideoFrames(uint32_t framesCaptured, char *dirname, uint32_t doneBefore, uint32_t totalAll, bool lastFolder)
 {
 	char buffer[48];
 	char filename[] = "000000.DAT";
 	uint32_t framesConverted = 0;
+	const uint32_t total = (totalAll >= doneBefore + framesCaptured) ? totalAll : (doneBefore + framesCaptured);
+	static int s_barFillW = 0;
+	uint32_t lastUpdateMs = 0;
 
-	auto drawProgress = [&](uint32_t done) {
+	auto drawFolderLine = [&]() {
+		display_setFont(smallFont);
+		display_setBackColor(UI_SURFACE);
+		display_setColor(UI_TEXT_MUTED);
+		snprintf(buffer, sizeof(buffer), "     Folder: %.14s     ", dirname);
+		display_print(buffer, CENTER, 84);
+	};
+
+	//Static card: drawn once per conversion, not per frame
+	auto drawCard = [&]() {
+		drawTitle((char *)"Video Conversion");
 		display_setColor(UI_SURFACE);
 		display_fillRoundRect(12, 46, 308, 196);
 		display_setColor(UI_BORDER);
@@ -213,34 +194,50 @@ void processVideoFrames(uint32_t framesCaptured, char *dirname)
 		display_setBackColor(UI_SURFACE);
 		display_setColor(UI_TEXT);
 		display_print((char *)"Converting .DAT -> .BMP frames", CENTER, 60);
-		display_setColor(UI_TEXT_MUTED);
-		snprintf(buffer, sizeof(buffer), "Folder: %s", dirname);
-		display_print(buffer, CENTER, 84);
-
-		// Progress bar (x=28..292, w=264)
+		// Empty progress bar track (x=28..292)
 		display_setColor(UI_ELEVATED);
 		display_fillRoundRect(28, 114, 292, 134);
 		display_setColor(UI_BORDER);
 		display_drawRoundRect(28, 114, 292, 134);
-		if (framesCaptured > 0 && done > 0) {
-			uint32_t fillW = (done * 260u) / framesCaptured;
-			if (fillW > 260u) fillW = 260u;
-			if (fillW > 4u) {
-				display_setColor(UI_ACCENT);
-				display_fillRoundRect(30, 116, 30 + static_cast<int>(fillW), 132);
-			}
-		}
-
-		display_setColor(UI_ACCENT);
-		snprintf(buffer, sizeof(buffer), "%lu / %lu frames",
-			static_cast<unsigned long>(done), static_cast<unsigned long>(framesCaptured));
-		display_print(buffer, CENTER, 148);
 		display_setColor(UI_TEXT_MUTED);
 		display_print((char *)"Press top button to abort", CENTER, 174);
+		s_barFillW = 0;
 	};
 
-	drawTitle((char *)"Video Conversion");
-	drawProgress(0);
+	//In-place update: only the new part of the bar and a fixed-width, opaque counter line
+	auto updateProgress = [&](uint32_t done, bool force) {
+		uint32_t now = millis();
+		if (!force && (now - lastUpdateMs) < 150u)
+			return;
+		lastUpdateMs = now;
+		int fillW = static_cast<int>((total > 0) ? ((done * 260u) / total) : 0u);
+		if (fillW > 260) fillW = 260;
+		if (fillW > s_barFillW) {
+			display_setColor(UI_ACCENT);
+			display_fillRect(30 + s_barFillW, 116, 30 + fillW, 132);
+			s_barFillW = fillW;
+		}
+		char line[28];
+		snprintf(line, sizeof(line), "%lu / %lu frames",
+			static_cast<unsigned long>(done), static_cast<unsigned long>(total));
+		//Center in a constant 26-character field so a shorter number never leaves old digits behind
+		const size_t kWidth = 26;
+		size_t len = strlen(line);
+		if (len > kWidth) len = kWidth;
+		size_t left = (kWidth - len) / 2;
+		memset(buffer, ' ', kWidth);
+		memcpy(buffer + left, line, len);
+		buffer[kWidth] = '\0';
+		display_setFont(smallFont);
+		display_setBackColor(UI_SURFACE);
+		display_setColor(UI_ACCENT);
+		display_print(buffer, CENTER, 148);
+	};
+
+	if (doneBefore == 0)
+		drawCard();
+	drawFolderLine();
+	updateProgress(doneBefore, true);
 
 	//Switch to processing mode
 	videoSave = videoSave_processing;
@@ -256,8 +253,15 @@ void processVideoFrames(uint32_t framesCaptured, char *dirname)
 		frameFilename(filename, framesConverted);
 		strcpy(&filename[6], ".DAT");
 
-		//Load Raw data
-		loadRawData(filename);
+		//Load Raw data; never write a BMP of a stale frame when the .DAT is missing or broken
+		if (!loadRawData(filename))
+		{
+			//loadRawData showed an error message: bring the card back
+			drawCard();
+			drawFolderLine();
+			updateProgress(doneBefore + framesConverted + 1, true);
+			continue;
+		}
 
 		//Apply low-pass filter
 		if (filterType == filterType_box)
@@ -279,13 +283,17 @@ void processVideoFrames(uint32_t framesCaptured, char *dirname)
 		strcpy(&filename[6], ".BMP");
 		saveVideoFrame(filename);
 
-		//Update themed progress card
-		drawProgress(framesConverted + 1);
+		//Update the progress card in place (throttled)
+		updateProgress(doneBefore + framesConverted + 1, false);
 	}
+	updateProgress(doneBefore + framesConverted, true);
 
 	//All images converted!
-	showFullMessage((char *)"Video converted");
-	delay(1000);
+	if (lastFolder || videoSave != videoSave_processing)
+	{
+		showFullMessage((char *)"Video converted");
+		delay(1000);
+	}
 }
 
 static bool openRawDataFile(bool isImage, char *name, uint32_t framesCaptured)
@@ -412,9 +420,10 @@ void saveRawData(bool isImage, char *name, uint32_t framesCaptured)
 /* End the image save procedure */
 void imgSaveEnd()
 {
-	//Save Bitmap image if activated
+	//Save Bitmap image if activated. showImage() already swapped the double buffer, so the
+	//clean frame that matches the .DAT (without HUD pills) is now bigBufferBack, not bigBuffer.
 	if (convertEnabled)
-		saveBuffer(saveFilename);
+		saveBuffer(saveFilename, bigBufferBack);
 
 	//Update cached free space string without expensive full-FAT cluster walk
 	uint32_t totalMB = getSDTotalKB() / 1024u;
@@ -429,9 +438,10 @@ void imgSaveEnd()
 }
 
 /* Saves the content of the screen buffer to the sd card (8 KB buffered 640x480 BMP) */
-void saveBuffer(char *filename)
+void saveBuffer(char *filename, const unsigned short *frame)
 {
 	uint32_t t0 = micros();
+	const uint16_t *src = frame ? frame : bigBuffer;
 	sd.chdir("/");
 	strcpy(&filename[14], ".BMP");
 	if (!sdFile.open(filename, O_RDWR | O_CREAT | O_TRUNC))
@@ -453,7 +463,7 @@ void saveBuffer(char *filename)
 	size_t off = 0;
 	for (int16_t y = 239; ok && y >= 0; y--)
 	{
-		const uint16_t* row = &bigBuffer[y * 320];
+		const uint16_t* row = &src[y * 320];
 		uint8_t* lineBuf = &s_sdWriteBuf[off];
 		for (uint16_t x = 0; x < 320; x++)
 		{

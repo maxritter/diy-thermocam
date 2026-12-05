@@ -87,6 +87,8 @@ static bool write_all_bounded(const uint8_t* data, size_t len, uint32_t max_ms) 
 				? static_cast<size_t>(avail) : (len - off);
 			size_t written = Serial.write(data + off, chunk);
 			off += written;
+			//A stalled/disconnected host can report space but accept nothing: stay bounded
+			if (written == 0 && (millis() - start) >= max_ms) return false;
 		} else {
 			if ((millis() - start) >= max_ms) return false;
 			yield();
@@ -172,7 +174,8 @@ static void populate_device_config(DeviceConfig& c) {
 		(convertEnabled ? 0x40u : 0u);
 	c.manual_min_raw = minValue;
 	c.manual_max_raw = maxValue;
-	c.hot_cold_level_c10 = static_cast<int16_t>(hotColdLevel * 10);
+	//Protocol field is 0.1 °C; the camera keeps the level in display degrees (°C or °F)
+	c.hot_cold_level_c10 = tc_core::hot_cold_level_to_c10(hotColdLevel, tempFormat == tempFormat_fahrenheit);
 	c.min_max_preset = minMaxPresetCache;
 }
 
@@ -190,6 +193,9 @@ static void apply_device_config(const DeviceConfig& c, bool persist) {
 	rotationHorizont = (c.rotation_horiz != 0);
 	if (rotChanged && !s_v2.headless) setDisplayRotation();
 
+	const uint16_t prevMin = minValue;
+	const uint16_t prevMax = maxValue;
+	const float prevSlope = leptonCalSlope;
 	if (c.limits_mode == 0) {
 		autoMode = true; limitsLocked = false;
 	} else if (c.limits_mode == 1) {
@@ -202,8 +208,10 @@ static void apply_device_config(const DeviceConfig& c, bool persist) {
 
 	hotColdMode = c.hot_cold_mode;
 	hotColdColor = c.hot_cold_color;
-	hotColdLevel = static_cast<int16_t>(c.hot_cold_level_c10 / 10);
-	screenOffTime = c.screen_off_time;
+	hotColdLevel = tc_core::hot_cold_level_from_c10(c.hot_cold_level_c10, tempFormat == tempFormat_fahrenheit);
+	//Re-arm the timer: it was only armed at boot (a 0 ms default switched the screen off at once)
+	if (c.screen_off_time != screenOffTime)
+		applyScreenOffTime(c.screen_off_time);
 	minMaxPresetCache = c.min_max_preset;
 
 	spotEnabled     = (c.overlay_flags & 0x01u) != 0;
@@ -217,6 +225,12 @@ static void apply_device_config(const DeviceConfig& c, bool persist) {
 	if (gainChanged) {
 		if (c.lepton_gain_mode == lepton_gain_low) lepton_setLowGain();
 		else lepton_setHighGain();
+		//Locked limits, or manual limits the host echoed back unchanged, are raw values of the
+		//old gain: keep the same temperatures (host-supplied new values are taken as given)
+		if (c.limits_mode != 0 && minValue == prevMin && maxValue == prevMax) {
+			minValue = tc_core::rescale_raw_for_slope(minValue, prevSlope, leptonCalSlope);
+			maxValue = tc_core::rescale_raw_for_slope(maxValue, prevSlope, leptonCalSlope);
+		}
 	}
 	lepton_ffcMode(c.shutter_mode != 0);
 
@@ -460,6 +474,24 @@ static void handle_stream_ctrl(uint16_t seq, const uint8_t* p, uint32_t len) {
 	tx_packet(MSG_STREAM_CTRL_RESP, 0, seq, OK, out, 8);
 }
 
+/* Filter + upscale + colorize into bigBuffer while keeping smallBuffer raw (it stays the
+   radiometric source for .DAT saves, raw frames and temperature points). */
+DMAMEM static uint16_t s_filterScratch[19200];
+static void renderFilteredToBigBuffer() {
+	if (filterType == filterType_box || filterType == filterType_gaussian) {
+		uint16_t* raw = smallBuffer;
+		memcpy(s_filterScratch, raw, sizeof(s_filterScratch));
+		smallBuffer = s_filterScratch;
+		if (filterType == filterType_box) boxFilter();
+		else gaussianFilter();
+		smallToBigBuffer();
+		smallBuffer = raw;
+	} else {
+		smallToBigBuffer();
+	}
+	convertColors(false);
+}
+
 static void handle_save_capture(uint16_t seq, const uint8_t* p, uint32_t len) {
 	if (len != 4) { tx_error(MSG_SAVE_CAPTURE_RESP, seq, ERR_INVALID_ARG); return; }
 	if (!checkDiagnostic(diag_sd) || getSDSpace() < 1000) {
@@ -489,16 +521,7 @@ static void handle_save_capture(uint16_t seq, const uint8_t* p, uint32_t len) {
 	}
 
 	if (want_bmp) {
-		// Render into bigBuffer without mutating raw smallBuffer if filter is on
-		uint16_t* savedSmall = smallBuffer;
-		static uint16_t tmpSmall[19200];
-		memcpy(tmpSmall, smallBuffer, sizeof(tmpSmall));
-		smallBuffer = tmpSmall;
-		if (filterType == filterType_box) boxFilter();
-		else if (filterType == filterType_gaussian) gaussianFilter();
-		smallToBigBuffer();
-		convertColors(false);
-		smallBuffer = savedSmall;
+		renderFilteredToBigBuffer();
 		imgSave = imgSave_create;
 		displayInfos();
 		imgSave = imgSave_disabled;
@@ -741,21 +764,23 @@ static void pump_fs_read() {
 	tx_packet(MSG_FS_READ_DATA, flags, seq, OK, s_sdChunkBuf, static_cast<uint32_t>(8 + got));
 }
 
-static uint32_t rm_rf(const char* path) {
+static uint32_t rm_rf(const char* path, int depth = 0) {
 	uint32_t deleted = 0;
+	//Bounded recursion: each level keeps ~400 B of names on the stack
+	if (depth > 8) return 0;
 	FsFile d;
 	if (!d.open(path)) return 0;
 	FsFile e;
-	char name[128];
-	char child[260];
+	char name[256];
+	char child[400];
 	while (e.openNext(&d, O_RDONLY)) {
 		name[0] = '\0';
 		e.getName(name, sizeof(name));
 		bool is_dir = e.isDir();
 		e.close();
 		if (name[0] == '\0') continue;
-		snprintf(child, sizeof(child), "%s/%s", path, name);
-		if (is_dir) deleted += rm_rf(child);
+		if (snprintf(child, sizeof(child), "%s/%s", path, name) >= static_cast<int>(sizeof(child))) continue;
+		if (is_dir) deleted += rm_rf(child, depth + 1);
 		else if (sd.remove(child)) deleted++;
 	}
 	d.close();
@@ -1126,8 +1151,11 @@ static void drain_serial_rx(uint32_t now_ms) {
 		uint8_t b = static_cast<uint8_t>(Serial.read());
 		ParseResult r = s_parser.feed_byte(b, now_ms);
 		if (r == ParseResult::PACKET_OK) {
-			s_v2.last_rx_ms = now_ms;
 			dispatch_packet(s_parser.header(), s_parser.payload());
+			//Stamp after dispatch: long handlers (file CRC, recursive delete) must not trip the
+			//5 s heartbeat right after answering the host
+			now_ms = millis();
+			s_v2.last_rx_ms = now_ms;
 		} else if (r == ParseResult::BAD_CRC) {
 			tx_error(MSG_GENERIC_ERROR_RESP, s_parser.header().seq, ERR_BAD_CRC, "CRC-32 mismatch");
 		} else if (r == ParseResult::PAYLOAD_TOO_LARGE) {
@@ -1170,6 +1198,8 @@ void serialConnectV2(bool headless) {
 		// 1. Always drain incoming USB control commands first (<1 ms latency!)
 		drain_serial_rx(now_ms);
 		if (!s_v2.running) break;
+		//Handlers may run long and stamp last_rx_ms after dispatch: never compare against an older time
+		now_ms = millis();
 
 		// 2. Check debounced USB DTR drop (250 ms, post-HELLO) & 5 s heartbeat watchdog
 		if (s_v2.hello_done) {
@@ -1239,10 +1269,7 @@ void serialConnectV2(bool headless) {
 			bool need_render = (should_push && (s_v2.stream.mode == 2 || s_v2.stream.mode == 3)) ||
 			                   (!headless && s_v2.stream.keep_lcd_on);
 			if (need_render) {
-				if (filterType == filterType_box) boxFilter();
-				else if (filterType == filterType_gaussian) gaussianFilter();
-				smallToBigBuffer();
-				convertColors(false);
+				renderFilteredToBigBuffer();
 				displayInfos();
 				if (should_push && (s_v2.stream.mode == 2 || s_v2.stream.mode == 3)) {
 					tx_frame_rendered(seq, ts);
@@ -1260,7 +1287,9 @@ void serialConnectV2(bool headless) {
 			} else {
 				g_perf.perf_mode = PERF_MODE_SERIAL_IDLE;
 			}
-		} else if (checkDiagnostic(diag_lepton) && s_v2.ffc_state == 0) {
+		} else if (checkDiagnostic(diag_lepton) && s_v2.ffc_state != 1) {
+			//state 2 ("FFC done", reported once in the next raw frame) must not disable stall recovery:
+			//render-only stream modes never send raw frames, so it would stay set all session
 			uint32_t stallMs = now_ms - lastGoodFrameMs;
 			if (!v2SoftResynced && stallMs >= 800u) {
 				v2SoftResynced = true;

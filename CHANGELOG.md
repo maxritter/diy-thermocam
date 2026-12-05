@@ -4,6 +4,35 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [4.0.3] - 2026-12-05
+
+### Changed
+- **Faster start-up:** The camera now waits only until the Lepton finishes its first flat-field correction (about 1.3 s on a Lepton 3.5) instead of a fixed 2 s.
+- **Lower idle load in live view:** Between Lepton frames the processor now sleeps until the next interrupt instead of spinning at 450 MHz. Frame rate and USB response are unchanged; the processor ran about 1.4 °C cooler in our test.
+- **Screen off:** While the screen is off the camera stops reading Lepton frames and sleeps between touch checks, then resynchronizes the Lepton when you touch the screen.
+- **Steadier battery gauge:** The battery reading averages 8 samples and smooths over successive checks, so a short voltage dip under load no longer makes the percentage jump. While running on battery the shown percentage no longer climbs back up.
+- **Faster Gallery:** Images and video frames load with one bulk read instead of tens of thousands of single-byte reads, and saved `.BMP` files load row by row. Counting and deleting video frames takes one pass over the folder.
+- **No more flicker:** Video-to-BMP conversion draws its progress card once and only updates the bar and counter, with one progress bar across all folders of a long recording. The Gallery no longer flashes a full-screen "Loading.." before every image, and the temperature-point screen no longer blinks its buttons.
+- **Gain switch keeps your limits:** Switching Lepton gain rescales manual temperature limits, and presets saved from this version on remember their gain so they load correctly in the other gain.
+
+### Fixed
+- **Saved `.BMP` showed the wrong frame:** With BMP conversion on, a button capture saved the previous frame, including the battery, time and storage pills, instead of the clean frame that matches the `.DAT`.
+- **Gallery "Find" crash:** A file or folder on the SD card whose name has an out-of-range date or time (for example month 13 or hour 99) could crash the camera in **Find**. Such entries are now skipped.
+- **Videos longer than 1000 frames:** BMP conversion now converts every 1000-frame folder of a recording, instead of only the last folder with wrong frame numbers. A frame that cannot be read is skipped instead of saved as a copy of the previous one.
+- **Gallery images with low-gain data:** Images are shown and converted with the gain they were captured in, so temperatures are no longer about 10× off when the camera is in the other gain.
+- **Gallery and live temperature points:** Leaving the Gallery restores your own temperature points; out-of-range points in damaged files are dropped. A USB session started from the Gallery now sees the camera's live settings, not those of the image on screen.
+- **Gallery "Find" cancelled:** Cancelling **Find** or picking a missing date keeps the image you were viewing.
+- **Video deletion:** Deleting a video removes every file in its folder, even if frame numbers have gaps; before, the folder could stay behind.
+- **Two captures in the same second:** The second capture now gets the next second's name instead of replacing the first.
+- **Range › Manual › Back:** Backing out of the preset chooser keeps the camera in its previous mode instead of switching it to manual.
+- **Push-button bounce:** One press can no longer both stop a recording and abort the BMP conversion that follows, or save two images.
+- **Studio connection:** The hot/cold threshold is exchanged in 0.1 °C as documented, also when the camera shows Fahrenheit, and switching °C/°F on the camera converts the stored threshold. Changing the screen-off time from Studio takes effect immediately (it could switch the screen off at once). Long SD commands no longer end the session with a heartbeat timeout, Lepton stall recovery keeps working after a Studio-triggered FFC, and a Studio capture always stores unfiltered raw data.
+- The battery self-test now reports a failed battery reading. Before, the check could never trigger.
+- A corrupted saved temperature preset (minimum not below maximum) is ignored and the camera falls back to automatic limits, instead of drawing the image with broken limits.
+- Hot/cold mode level and color loaded from memory are range-checked; invalid values turn the mode off or fall back to white.
+- Video frame images are overwritten instead of appended to if a file with the same name already exists.
+- System Status showed `FW 4.0.2` regardless of the installed version; it now shows the real firmware version.
+
 ## [Studio 1.1.0] - 2026-12-04
 
 ### Added

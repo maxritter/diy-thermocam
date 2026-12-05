@@ -26,8 +26,8 @@
 /*############################# PUBLIC VARIABLES ##############################*/
 
 //Current firmware version (unified V3 + V4 Teensy 4.1 firmware)
-char versionString[] = "4.0.2 (2026-11-30)";
-uint16_t fwVersion = 402;
+char versionString[] = "4.0.3 (2026-12-05)";
+uint16_t fwVersion = 403;
 
 //320x240 double buffers
 unsigned short* bigBuffer;

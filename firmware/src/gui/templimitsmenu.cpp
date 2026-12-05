@@ -79,7 +79,9 @@ void savePresetSlot(byte slotIdx)
 	}
 	const PresetSlotAddr& s = kPresetSlots[slotIdx - 1];
 	uint8_t farray[4];
-	floatToBytes(farray, -273.15f);
+	//The former calibration-offset bytes now store the gain slope the raw limits were taken in,
+	//so loading the preset in the other gain can rescale them (old presets hold -273.15)
+	floatToBytes(farray, leptonCalSlope);
 	EEPROM.write(s.minHigh, (minValue >> 8) & 0xFFu);
 	EEPROM.write(s.minLow, minValue & 0xFFu);
 	EEPROM.write(s.maxHigh, (maxValue >> 8) & 0xFFu);
@@ -508,9 +510,16 @@ bool tempLimits()
 			}
 			if (pressed == 1)
 			{
+				const bool prevAuto = autoMode;
+				const bool prevLocked = limitsLocked;
 				autoMode = false;
 				limitsLocked = false;
-				return tempLimitsPresets();
+				if (tempLimitsPresets())
+					return true;
+				//Back or unsaved preset: keep the mode the camera was in before
+				autoMode = prevAuto;
+				limitsLocked = prevLocked;
+				return false;
 			}
 			if (pressed == 2) return false;
 		}

@@ -313,12 +313,38 @@ bool videoCreateFolder(char *dirName) {
 }
 
 /* This screen is shown during the video capture */
+/* A recording starts a new folder every 1000 frames (frame names restart at 000000 per folder).
+   Remember each folder and its frame count so BMP conversion covers all of them. */
+static constexpr int kMaxVideoFolders = 128; // 128,000 frames (~4 h at 8.7 fps)
+static char s_videoFolders[kMaxVideoFolders][16];
+static uint16_t s_videoFolderFrames[kMaxVideoFolders];
+static int s_videoFolderCount = 0;
+static bool s_videoFoldersFull = false; //later folders are not tracked (not auto-converted)
+
+static void rememberVideoFolder(const char* dirName) {
+	if (s_videoFolderCount >= kMaxVideoFolders) {
+		s_videoFoldersFull = true;
+		return;
+	}
+	snprintf(s_videoFolders[s_videoFolderCount], sizeof(s_videoFolders[0]), "%.14s", dirName);
+	s_videoFolderFrames[s_videoFolderCount] = 0;
+	s_videoFolderCount++;
+}
+
+static void setLastVideoFolderFrames(uint16_t frames) {
+	//Once the list is full, the current folder is untracked: never overwrite the last tracked one
+	if (!s_videoFoldersFull && s_videoFolderCount > 0)
+		s_videoFolderFrames[s_videoFolderCount - 1] = frames;
+}
+
 void videoCapture() {
 	//Help variables
 	char dirName[20];
 	char buffer[36];
 	uint32_t framesCaptured = 0;
 	uint16_t folderFrames = 0;
+	s_videoFolderCount = 0;
+	s_videoFoldersFull = false;
 
 	//Show sleek 2026 startup modal card
 	showModalCard(
@@ -335,6 +361,7 @@ void videoCapture() {
 		lepton_startFrame();
 		return;
 	}
+	rememberVideoFolder(dirName);
 
 	//Switch to recording mode
 	videoSave = videoSave_recording;
@@ -349,9 +376,11 @@ void videoCapture() {
 	//Main loop
 	while (videoSave == videoSave_recording) {
 		if (folderFrames >= 1000) {
+			setLastVideoFolderFrames(folderFrames);
 			if (!videoCreateFolder(dirName)) {
 				break;
 			}
+			rememberVideoFolder(dirName);
 			folderFrames = 0;
 		}
 
@@ -386,9 +415,30 @@ void videoCapture() {
 	if (!checkScreenLight())
 		enableScreenLight();
 
-	//Post processing for interval videos if enabled
-	if ((framesCaptured > 0) && convertEnabled)
-		processVideoFrames(framesCaptured, dirName);
+	//Post processing for interval videos if enabled: convert every folder with its own frame count
+	setLastVideoFolderFrames(folderFrames);
+	if ((framesCaptured > 0) && convertEnabled) {
+		//One progress bar across all folders: total frames and the last folder with frames
+		uint32_t totalFrames = 0;
+		int lastWithFrames = -1;
+		for (int f = 0; f < s_videoFolderCount; f++) {
+			totalFrames += s_videoFolderFrames[f];
+			if (s_videoFolderFrames[f] > 0) lastWithFrames = f;
+		}
+		uint32_t doneFrames = 0;
+		for (int f = 0; f < s_videoFolderCount; f++) {
+			if (s_videoFolderFrames[f] == 0)
+				continue;
+			sd.chdir("/");
+			if (!sd.chdir(s_videoFolders[f]))
+				continue;
+			processVideoFrames(s_videoFolderFrames[f], s_videoFolders[f], doneFrames, totalFrames, f == lastWithFrames);
+			doneFrames += s_videoFolderFrames[f];
+			//Top button aborts the whole conversion, not just this folder
+			if (videoSave != videoSave_processing)
+				break;
+		}
+	}
 
 	//Show finished message
 	else {

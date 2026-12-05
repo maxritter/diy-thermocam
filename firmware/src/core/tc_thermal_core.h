@@ -40,6 +40,42 @@ void format_temp_int(char* buf, size_t buf_size, float val);
 uint16_t emissivity_pct_to_q313(uint8_t pct);
 uint8_t q313_to_emissivity_pct(uint16_t q313);
 
+// LiPo state of charge in 10 % steps from cell voltage; -1 below 3.0 V (no or broken battery)
+int lipo_percent(float volts);
+
+// Battery gauge: smooths ADC noise and load sag so the shown percentage does not jump.
+// While discharging the percentage never rises; a USB plug change or reset re-seeds it.
+struct BatteryGauge {
+	float filtered_v = 0.0f;
+	int8_t last_pct = -2; // -2 = no reading yet
+	bool last_usb = false;
+};
+// Returns the percentage to show for a new (already compensated) voltage reading.
+int battery_gauge_update(BatteryGauge& g, float volts, bool usb, bool reset);
+
+// SD file/folder names are YYYYMMDDhhmmss: fields must be in calendar range before the gallery
+// uses them as array indices (month 1..12, day 1..31, hour 0..23, minute/second 0..59)
+inline bool timestamp_fields_valid(int month, int day, int hour, int minute, int second) {
+	return month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour >= 0 && hour <= 23 &&
+	       minute >= 0 && minute <= 59 && second >= 0 && second <= 59;
+}
+
+// Raw Lepton values are Kelvin / slope (0.01 high gain, 0.1 low gain): re-express a raw value
+// captured with old_slope for new_slope (same temperature), clamped to 1..65535
+uint16_t rescale_raw_for_slope(uint16_t raw, float old_slope, float new_slope);
+// True for the two TLinear slopes the firmware uses (0.01 and 0.1)
+bool is_known_tlinear_slope(float slope);
+
+// Hot/cold isotherm level: stored in whole display degrees (°C or °F); protocol v2 uses 0.1 °C
+int16_t hot_cold_level_to_c10(int16_t level, bool fahrenheit);
+int16_t hot_cold_level_from_c10(int16_t c10, bool fahrenheit);
+int16_t hot_cold_level_convert(int16_t level, bool from_fahrenheit, bool to_fahrenheit);
+
+// A stored min/max temperature preset is usable only when min < max
+inline bool temp_limits_valid(uint16_t min_raw, uint16_t max_raw) {
+	return min_raw < max_raw;
+}
+
 // RGB565 packing & 256-entry LUT
 inline uint16_t pack_rgb565(uint8_t r, uint8_t g, uint8_t b) {
 	return static_cast<uint16_t>((((r & 248u) | (g >> 5)) << 8) | (((g & 28u) << 3) | (b >> 3)));

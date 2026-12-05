@@ -25,7 +25,8 @@ void convertVideo(char* dirname);
 void deleteImage(char* filename);
 void deleteVideo(char* dirname);
 void displayGUI(uint32_t imgCount, char* infoText);
-uint32_t getVideoFrameNumber();
+// Frame count of a video folder (current directory must be that folder; dirname is its name)
+uint32_t getVideoFrameNumber(const char* dirname);
 int loadMenu(char* title, int* array, int length);
 void openImage(char* filename, uint32_t imgCount);
 void playVideo(char* dirname, uint32_t imgCount);
