@@ -61,7 +61,7 @@ Assembled PCB, printable or laser-cut enclosure, Firmware 4.0, and Studio 1.0 �
 
 Use your own 3D printer or laser cutter, or order the enclosure from the included files. Note that the laser-cut acrylic case still needs 7 small 3D-printed internal parts.
 
-**Already have a V3?** V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install [Firmware 4.0.3](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.3) on your V3 to use Studio. V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.2](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2) and can also be flashed directly from Studio. On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
+**Already have a V3?** V3 and V4 are functionally identical; V4 only adds the 3D-printed enclosure and a mostly pre-soldered PCB for easier assembly. No hardware upgrade is needed — install [Firmware 4.0.3](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.3) on your V3 to use Studio. V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.3](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3) and can also be flashed directly from Studio. On Linux, [allow USB access](docs/manual.md#linux-usb-permissions) first.
 
 ## Reference
 

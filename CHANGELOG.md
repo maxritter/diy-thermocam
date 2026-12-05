@@ -110,15 +110,25 @@ Major release unifying firmware, desktop software, KiCad 10 hardware, parametric
 ## [3.0.0] - 2021-06-04
 - Initial DIY-Thermocam V3 (Teensy 4.1) firmware release ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/3.0.0)).
 
+## [2.5.3] - 2026-12-05 (V1 & V2 — Teensy 3.2 / 3.6)
+- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
+- **Gallery "Find" crash:** A file or folder whose name has an out-of-range date or time (for example month 13 or hour 99) could crash the camera. Such entries are now skipped.
+- **Gallery and live temperature points:** Leaving the Gallery restores your own temperature points. Out-of-range points from USB or a damaged `.DAT` file are dropped instead of reading past the image buffer.
+- **Saved settings are range-checked:** The hot/cold level and color and the combined-mode alignment offsets are checked when loaded, so corrupted values can no longer overwrite memory.
+- **Battery:** The self-test now detects a failed battery reading. The gauge averages 8 samples and smooths successive readings, so the percentage no longer jumps or climbs back up on battery.
+- **Temperature limit preset at start-up:** Radiometric Lepton 2.5/3.5 cameras load the selected preset at start-up, like the other cameras after warm-up.
+- **Studio connection (USB Protocol v2):** The hot/cold level is exchanged in 0.1 °C also in Fahrenheit mode, screen-off changes take effect immediately, and switching to manual limits turns automatic FFC off.
+- **Smaller fixes:** A second visual-camera JPEG saved in the same second replaces the first instead of being appended to it; the V1 visual camera no longer crashes or hangs when a buffer allocation fails or the camera stops responding; one button press can no longer both stop a recording and abort its BMP conversion; System Status shows the installed firmware version instead of a fixed "2.52".
+
 ## [2.5.2] - 2026-11-30 (V1 & V2 — Teensy 3.2 / 3.6)
-- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
+- Previous release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
 - Added on-device radiometric Emissivity editor (`Matte 0.95`, `Skin 0.98`, `Paint 0.90`, `Metal 0.70` presets + `0.10–1.00` stepper, EEPROM-persisted) and System Status emissivity readout.
 - Added confirmed on-device `FW Upd.` HalfKay bootloader entry in the new 6-tile 3×2 Hardware Settings menu.
 - Restored saved UI theme inside `display_init()` so the boot splash and POST match Light/Dark/High-Contrast immediately.
 - Added `< Cancel` pill during Temperature Point placement, touch-to-cancel + USB serial polling while waiting for SD card insert, bounded touch/button release waits, deduplicated date/time chooser, refactored live HUD helpers, and `snprintf`-safe calibration progress formatting.
 
 ## [2.5.1] - 2026-11-30 (V1 & V2 — Teensy 3.2 / 3.6)
-- Previous release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Can be flashed directly from DIY-Thermocam Studio 4.0.1+.
+- Older release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.1), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)). Can be flashed directly from DIY-Thermocam Studio 4.0.1+.
 - Ported the modern 2026 UI from Firmware 4.0 (Dark/Light/High-Contrast themes, vector Ironbow boot splash, crisp Monaco/Menlo fonts, 2-page vector tile Main Menu, Visual LUT Palette Picker, 1-tap 3×3 Overlays Grid, modern Gallery/Video choosers, and System Status screen), reclaiming >24 KB of flash on both V1 and V2.
 - Upgraded to Teensyduino 1.62.0 (GCC 15.2) and its bundled `ADC`, `Bounce`, `EEPROM`, `i2c_t3`, `Metro`, `SPI`, and `Time` libraries with pinned `sketch.yaml` profiles and zero firmware compiler warnings.
 - Added bulk sector-buffered SD card I/O (5×–20× faster `.DAT`/`.BMP` save and load), non-blocking touch/button ISRs with touch-release lockout, fused single-pass min/max scan, `memmove` combined-mode resize, pre-filter lossless `.DAT` video capture with drift-free `millis()` intervals, universal `checkSerial()` polling from every menu, and a native V1/V2 host UI simulator (`sim/`).

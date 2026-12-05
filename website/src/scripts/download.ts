@@ -97,9 +97,9 @@ function parseReleases(
     legacy: legacy
       ? { version: legacy.v.join('.'), tag: legacy.tag, url: legacy.url }
       : {
-          version: '2.5.2',
-          tag: '2.5.2',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.2',
+          version: '2.5.3',
+          tag: '2.5.3',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3',
         },
   };
 }
