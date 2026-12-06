@@ -4,7 +4,7 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Studio 1.2.0] - 2026-12-05
+## [Studio 1.2.0] - 2026-12-06
 
 ### Added
 - **Rotate in quarter turns and mirror (Live › Image options):** 0°, 90°, 180° or 270°. Regions, labels, the cursor reading and exported pictures turn with the image; `.DAT` files keep the sensor's orientation. This replaces the Rotate 180° switch, whose regions did not follow the picture.
