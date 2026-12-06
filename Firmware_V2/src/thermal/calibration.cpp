@@ -209,14 +209,15 @@ void calibrationProcess(bool serial, bool firstStart) {
 			long timeElapsed = millis();
 
 			//Repeat measurement as long as there is no new average
+			bool frameOk;
 			do {
 				//Safe delay for bad PCB routing
 				delay(10);
-				//Get temperatures
-				lepton_getRawValues();
+				//Get temperatures (a failed read leaves an old, possibly colour-converted buffer)
+				frameOk = lepton_getRawValues();
 				//Calculate the average
 				average = calcAverage();
-			} while ((average == average_old) || (average == 0));
+			} while (!frameOk || (average == average_old) || (average == 0));
 
 			//Store old average
 			average_old = average;

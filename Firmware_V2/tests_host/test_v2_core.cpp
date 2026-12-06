@@ -20,7 +20,7 @@ static void test_lepton_version_constants_distinct() {
 	assert(leptonVersion_2_5_shutter != leptonVersion_3_5_shutter);
 	assert(leptonVersion_2_5_shutter == 3);
 	assert(leptonVersion_3_5_shutter == 4);
-	assert(fwVersion == 253);
+	assert(fwVersion == 254);
 	assert(eeprom_uiTheme == 202);
 	assert(eeprom_uiTheme > eeprom_radParamsData + 15);
 	assert(eeprom_uiTheme < eeprom_fwVersion);
@@ -307,8 +307,64 @@ static void test_battery_gauge_and_name_ranges() {
 	assert(!v2_core::timestamp_fields_valid(1, 1, 0, 0, 60));
 }
 
+// A healthy Lepton loses sync now and then; every garbled packet of that burst fails CRC.
+// The burst must not switch CRC checking off, or later bit errors reach the frame and the
+// colour-scale min/max and hotspot labels jump for a frame.
+static void test_vospi_crc_gate_survives_desync_burst() {
+	v2_core::VospiCrcGate g;
+	for (int i = 0; i < 240; ++i) assert(v2_core::vospi_crc_gate_accept(g, true));
+	for (int i = 0; i < 40; ++i) assert(!v2_core::vospi_crc_gate_accept(g, false));
+	assert(!v2_core::vospi_crc_gate_accept(g, false)); // corrupted packet after resync
+	assert(v2_core::vospi_crc_gate_accept(g, true));
+	assert(!v2_core::vospi_crc_gate_accept(g, false));
+
+	// Garbage before the first valid packet (start-up): once valid CRCs arrive, checking resumes.
+	v2_core::VospiCrcGate boot;
+	for (int i = 0; i < 40; ++i) v2_core::vospi_crc_gate_accept(boot, false);
+	for (int i = 0; i < 240; ++i) assert(v2_core::vospi_crc_gate_accept(boot, true));
+	assert(!v2_core::vospi_crc_gate_accept(boot, false));
+
+	// A sensor that never sends a valid CRC is still accepted after 32 straight failures.
+	v2_core::VospiCrcGate noCrc;
+	for (int i = 0; i < 31; ++i) assert(!v2_core::vospi_crc_gate_accept(noCrc, false));
+	assert(!v2_core::vospi_crc_gate_accept(noCrc, false));
+	for (int i = 0; i < 100; ++i) assert(v2_core::vospi_crc_gate_accept(noCrc, false));
+}
+
+// Raw 0 is never a Lepton reading; live frames reject it per packet, but a damaged .DAT loaded in
+// the gallery can contain zeros. They must not become min/max (shown as -273.15).
+static void test_scan_min_max_skips_raw_zero() {
+	static uint16_t buf[19200];
+	for (int i = 0; i < 19200; ++i) buf[i] = 30000;
+	buf[7] = 31000;
+	for (int i = 0; i < 160; ++i) buf[800 + i] = 0;
+	v2_core::MinMaxStats st;
+	bool found = v2_core::scan_min_max(buf, 19200u, st);
+	assert(st.min_val == 30000 && st.max_val == 31000 && st.max_pos == 7);
+	assert(found);
+	for (int i = 0; i < 19200; ++i) buf[i] = 0;
+	v2_core::MinMaxStats none;
+	assert(!v2_core::scan_min_max(buf, 19200u, none));
+}
+
+// MLX90614 PEC: a board whose PEC never matches stops being checked after 10 failing reads,
+// but a sensor that has matched before keeps being checked through any burst of failures
+// (ESD, connector), so a corrupted reading is never accepted.
+static void test_pec_gate_gives_up_only_without_any_match() {
+	v2_core::PecGate never;
+	for (int i = 0; i < 9; ++i) assert(!v2_core::pec_gate_accept(never, false));
+	assert(v2_core::pec_gate_accept(never, false)); // 10th: checking off
+	assert(v2_core::pec_gate_accept(never, false));
+
+	v2_core::PecGate good;
+	assert(v2_core::pec_gate_accept(good, true));
+	for (int i = 0; i < 40; ++i) assert(!v2_core::pec_gate_accept(good, false));
+	assert(v2_core::pec_gate_accept(good, true));
+	assert(!v2_core::pec_gate_accept(good, false));
+}
+
 int main() {
-	printf("Running Firmware 2.53 host tests...\n");
+	printf("Running Firmware 2.54 host tests...\n");
 	RUN_TEST(test_lepton_version_constants_distinct);
 	RUN_TEST(test_compensate_calib_stability_fahrenheit_and_celsius);
 	RUN_TEST(test_preset_and_calibration_validation);
@@ -323,6 +379,9 @@ int main() {
 	RUN_TEST(test_bmp_row_expansion_and_be16_roundtrip);
 	RUN_TEST(test_emissivity_q313_roundtrip);
 	RUN_TEST(test_battery_gauge_and_name_ranges);
+	RUN_TEST(test_vospi_crc_gate_survives_desync_burst);
+	RUN_TEST(test_scan_min_max_skips_raw_zero);
+	RUN_TEST(test_pec_gate_gives_up_only_without_any_match);
 	printf("All %d tests passed!\n", g_passed);
 	return 0;
 }

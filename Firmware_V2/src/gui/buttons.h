@@ -16,6 +16,8 @@
 #ifndef BUTTONS_H
 #define BUTTONS_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 int buttons_addButton(uint16_t x, uint16_t y, uint16_t width, uint16_t height, const uint8_t* data, const uint16_t* palette, uint16_t flags = 0);

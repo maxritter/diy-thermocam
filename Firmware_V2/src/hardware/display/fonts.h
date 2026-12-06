@@ -16,6 +16,8 @@
 #ifndef FONTS_H
 #define FONTS_H
 
+#include <Arduino.h>
+
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 extern const uint8_t tinyFont[];

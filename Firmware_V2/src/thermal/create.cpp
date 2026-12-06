@@ -206,8 +206,8 @@ void showTemperatures() {
 		//Get index
 		uint16_t index = tempPoints[i][0];
 
-		//Check if the tempPoint is active
-		if (index != 0) {
+		//Check if the tempPoint is active and has a value (raw 0 would show as -273.15)
+		if ((index != 0) && (tempPoints[i][1] != 0)) {
 			//Index goes from 1 to max
 			index -= 1;
 
@@ -314,15 +314,11 @@ redraw:
 	//Safe delay
 	delay(10);
 
-	//Create thermal smallBuffer
-	if (displayMode == displayMode_thermal)
-		createThermalImg();
-	//Create visual or combined smallBuffer
-	else
-		createVisCombImg();
-
-	//Show it on the screen
-	displayBuffer();
+	//Create the thermal or visual / combined image and show it; a failed Lepton read keeps the
+	//previous screen instead of drawing the stale buffer
+	bool newFrame = (displayMode == displayMode_thermal) ? createThermalImg() : createVisCombImg();
+	if (newFrame)
+		displayBuffer();
 
 	//Set text color, font and background
 	changeTextColor();
@@ -413,7 +409,8 @@ redraw:
 /* Go through the array of temperatures and find min and max temp (single-pass) */
 void limitValues() {
 	v2_core::MinMaxStats st;
-	v2_core::scan_min_max(smallBuffer, 19200u, st);
+	if (!v2_core::scan_min_max(smallBuffer, 19200u, st))
+		return;
 	minValue = st.min_val;
 	maxValue = st.max_val;
 	minTempPos = st.min_pos;
@@ -518,7 +515,8 @@ void convertColors(bool small) {
 void refreshMinMax()
 {
 	v2_core::MinMaxStats st;
-	v2_core::scan_min_max(smallBuffer, 19200u, st);
+	if (!v2_core::scan_min_max(smallBuffer, 19200u, st))
+		return;
 	minTempPos = st.min_pos;
 	minTempVal = st.min_val;
 	maxTempPos = st.max_pos;
@@ -566,9 +564,10 @@ void calculatePointPos(int16_t* xpos, int16_t* ypos, uint16_t pixelIndex) {
 }
 
 /* Creates a thermal smallBuffer and stores it in the array */
-void createThermalImg(bool small) {
-	//Receive the temperatures over SPI
-	lepton_getRawValues();
+bool createThermalImg(bool small) {
+	//Receive the temperatures over SPI; on failure smallBuffer still holds the last (colour) frame
+	if (!lepton_getRawValues())
+		return false;
 
 	//Get the spot temperature (and ambient temp once per frame)
 	getSpotTemp();
@@ -604,12 +603,14 @@ void createThermalImg(bool small) {
 	//Convert lepton data to RGB565 colors
 	if (!videoSave)
 		convertColors(small);
+	return true;
 }
 
 /* Video capture pipeline: acquires frame, saves PRE-FILTER lossless .DAT when due, then filters/scales/colorizes for preview */
-void createThermalImgVideo(bool saveFrame, char* dirName, uint16_t framesCaptured) {
+bool createThermalImgVideo(bool saveFrame, char* dirName, uint16_t framesCaptured) {
 	//Receive the temperatures over SPI
-	lepton_getRawValues();
+	if (!lepton_getRawValues())
+		return false;
 
 	//Get the spot temperature (and ambient temp once per frame)
 	getSpotTemp();
@@ -644,15 +645,17 @@ void createThermalImgVideo(bool saveFrame, char* dirName, uint16_t framesCapture
 
 	//Convert lepton data to RGB565 colors for live preview
 	convertColors(false);
+	return true;
 }
 
 /* Create the visual or combined smallBuffer display */
-void createVisCombImg() {
+bool createVisCombImg() {
 	//Capture new frame from camera
 	camera_capture();
 
 	//Receive the temperatures over SPI
-	lepton_getRawValues();
+	if (!lepton_getRawValues())
+		return false;
 
 	//Get the spot temperature (and ambient temp once per frame)
 	getSpotTemp();
@@ -709,4 +712,54 @@ void createVisCombImg() {
 		//Get the visual image and decompress it combined
 		camera_get(camera_stream);
 	}
+	return true;
+}
+
+/* Delete the visual JPEG of an image save whose thermal frame never came (saveFilename holds its name) */
+void removeVisualJPEG() {
+	strcpy(&saveFilename[14], ".JPG");
+	startAltClockline();
+	sd.remove(saveFilename);
+	endAltClockline();
+}
+
+//Start of the failed reads while an image save waits for its frame (0 = none)
+static uint32_t s_saveFailSinceMs = 0;
+
+/* Live loop: create the thermal or visual / combined image; false when the Lepton read failed.
+   A pending image save gives up after about 3 s of failed reads, since the live loop ignores
+   touches and buttons while a save is pending */
+bool createLiveImage() {
+	uint32_t startMs = millis();
+	bool ok = (displayMode == displayMode_thermal) ? createThermalImg() : createVisCombImg();
+	if (ok || (imgSave != imgSave_create)) {
+		s_saveFailSinceMs = 0;
+		return ok;
+	}
+	if (s_saveFailSinceMs == 0) {
+		s_saveFailSinceMs = startMs | 1u;
+	} else if ((millis() - s_saveFailSinceMs) >= 3000u) {
+		s_saveFailSinceMs = 0;
+		imgSave = imgSave_disabled;
+		//imgSaveStart() wrote the visual JPEG under these conditions
+		if (visualEnabled && (displayMode == displayMode_thermal) && checkDiagnostic(diag_camera))
+			removeVisualJPEG();
+		showFullMessage((char*) "Save failed", true);
+		delay(1000);
+		displayBuffer();
+	}
+	return false;
+}
+
+/* Read one raw frame and refresh spot, limits, calibration, temp points and min/max (Studio).
+   false when the read failed: nothing is updated and smallBuffer is not a raw frame */
+bool acquireRawFrameStats(uint32_t timeoutMs) {
+	if (!checkDiagnostic(diag_lep_data) || !lepton_getRawValuesEx(timeoutMs, false))
+		return false;
+	getSpotTemp();
+	if (autoMode && !limitsLocked) limitValues();
+	if (!lepton_isRadiometric()) compensateCalib();
+	refreshTempPoints();
+	refreshMinMax();
+	return true;
 }

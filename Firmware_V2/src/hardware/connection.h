@@ -16,6 +16,8 @@
 #ifndef CONNECTION_H
 #define CONNECTION_H
 
+#include <Arduino.h>
+
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 //Start & Stop command

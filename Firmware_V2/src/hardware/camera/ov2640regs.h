@@ -16,6 +16,8 @@
 #ifndef OV2640_REGS_H
 #define OV2640_REGS_H
 
+#include <Arduino.h>
+
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 extern const uint8_t exifHeader_rotated[];

@@ -27,5 +27,7 @@ void displayTempMode();
 void displayTime();
 void displayWarmup();
 void showSpot();
+// On-screen width of text in the current font when drawn into the framebuffer (2x on 160x120)
+int hudTextWidth(const char* s);
 
 #endif /* LIVEMODE_H */

@@ -82,7 +82,6 @@ bool videoIntervalChooser()
 /* Drift-free millis() interval capture with PRE-FILTER lossless .DAT + optional visual JPEG */
 static void videoCaptureIntervalDriftFree(uint32_t* nextCaptureMs, int* framesCaptured, char* dirname)
 {
-	char buffer[32];
 	uint32_t nowMs = millis();
 	bool due = (*framesCaptured == 0) || (static_cast<int32_t>(nowMs - *nextCaptureMs) >= 0);
 
@@ -92,8 +91,10 @@ static void videoCaptureIntervalDriftFree(uint32_t* nextCaptureMs, int* framesCa
 	if (captureVis)
 		camera_capture();
 
-	// Acquire, save PRE-FILTER .DAT if due, then filter/scale/colorize for preview
-	createThermalImgVideo(due, dirname, static_cast<uint16_t>(*framesCaptured));
+	// Acquire, save PRE-FILTER .DAT if due, then filter/scale/colorize for preview.
+	// A failed Lepton read saves nothing and stays due, so the next loop retries the frame.
+	if (!createThermalImgVideo(due, dirname, static_cast<uint16_t>(*framesCaptured)))
+		return;
 
 	if (due) {
 		if (captureVis) {
@@ -114,29 +115,39 @@ static void videoCaptureIntervalDriftFree(uint32_t* nextCaptureMs, int* framesCa
 
 	displayInfos();
 
+	int32_t remMs = static_cast<int32_t>(*nextCaptureMs - millis());
+	if (remMs < 0) remMs = 0;
+	drawVideoIntervalOverlay(due, *framesCaptured, (remMs + 999) / 1000);
+	displayBuffer();
+}
+
+/* Draw the INTERVAL REC pill and the saved / next-frame pill into the active framebuffer */
+void drawVideoIntervalOverlay(bool saved, int framesCaptured, int32_t remSec)
+{
+	char buffer[32];
 	display_writeToImage = true;
 	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
 	display_setFont((uint8_t*)(isHQ ? smallFont : tinyFont));
 	display_setBackColor(VGA_TRANSPARENT);
 
-	display_blendRect(94, 4, 132, 18, UI_HUD_BG, 6);
-	display_setColor(UI_HUD_ACCENT);
-	display_drawRoundRect(94, 4, 225, 21);
-	display_fillCircle(104, 13, 3);
-	display_setColor(UI_HUD_TEXT);
-	display_print((char*)"INTERVAL REC", 114, 7);
-
-	int32_t remMs = static_cast<int32_t>(*nextCaptureMs - millis());
-	if (remMs < 0) remMs = 0;
-	int32_t remSec = (remMs + 999) / 1000;
-	if (due)
-		snprintf(buffer, sizeof(buffer), "Saved frame #%d", *framesCaptured);
-	else
-		snprintf(buffer, sizeof(buffer), "Next in %lds | %d FR", static_cast<long>(remSec), *framesCaptured);
-
-	int charW = isHQ ? 8 : 6;
-	int pw = static_cast<int>(strlen(buffer)) * charW + 14;
+	//Dot at +10, text at +20; widths from the measured text (V2 HQ keeps 94..225)
+	int tw = hudTextWidth("INTERVAL REC");
+	int pw = tw + 36;
 	int px = (320 - pw) / 2;
+	display_blendRect(px, 4, pw, 18, UI_HUD_BG, 6);
+	display_setColor(UI_HUD_ACCENT);
+	display_drawRoundRect(px, 4, px + pw - 1, 21);
+	display_fillCircle(px + 10, 13, 3);
+	display_setColor(UI_HUD_TEXT);
+	display_print((char*)"INTERVAL REC", px + 20, 7);
+
+	if (saved)
+		snprintf(buffer, sizeof(buffer), "Saved frame #%d", framesCaptured);
+	else
+		snprintf(buffer, sizeof(buffer), "Next in %lds | %d FR", static_cast<long>(remSec), framesCaptured);
+
+	pw = hudTextWidth(buffer) + 14;
+	px = (320 - pw) / 2;
 	if (px < 6) px = 6;
 	display_blendRect(px, 218, pw, 18, UI_HUD_BG, 6);
 	display_setColor(UI_HUD_BORDER);
@@ -145,7 +156,6 @@ static void videoCaptureIntervalDriftFree(uint32_t* nextCaptureMs, int* framesCa
 	display_print(buffer, px + 7, 221);
 
 	display_writeToImage = false;
-	displayBuffer();
 }
 
 /* Draw crisp zero-flicker REC MM:SS + frame counter pills into active framebuffer */
@@ -160,21 +170,23 @@ void drawVideoRecordingOverlay(int framesCaptured, uint32_t elapsedSec)
 	display_setFont((uint8_t*)(isHQ ? smallFont : tinyFont));
 	display_setBackColor(VGA_TRANSPARENT);
 
-	display_blendRect(108, 4, 104, 18, UI_HUD_BG, 6);
-	display_setColor(UI_HUD_ERR);
-	display_drawRoundRect(108, 4, 211, 21);
-	if ((elapsedSec & 1u) == 0u) {
-		display_fillCircle(119, 13, 4);
-	}
-	display_setColor(UI_HUD_TEXT);
+	//Blinking dot at +11, text at +21; widths from the measured text (V2 HQ keeps 108..211)
 	snprintf(buffer, sizeof(buffer), "REC %02lu:%02lu",
 		static_cast<unsigned long>(mm), static_cast<unsigned long>(ss));
-	display_print(buffer, 129, 7);
+	int pw = hudTextWidth(buffer) + 32;
+	int px = (320 - pw) / 2;
+	display_blendRect(px, 4, pw, 18, UI_HUD_BG, 6);
+	display_setColor(UI_HUD_ERR);
+	display_drawRoundRect(px, 4, px + pw - 1, 21);
+	if ((elapsedSec & 1u) == 0u) {
+		display_fillCircle(px + 11, 13, 4);
+	}
+	display_setColor(UI_HUD_TEXT);
+	display_print(buffer, px + 21, 7);
 
 	snprintf(buffer, sizeof(buffer), "%d FR", framesCaptured);
-	int charW = isHQ ? 8 : 6;
-	int pw = static_cast<int>(strlen(buffer)) * charW + 14;
-	int px = (320 - pw) / 2;
+	pw = hudTextWidth(buffer) + 14;
+	px = (320 - pw) / 2;
 	display_blendRect(px, 218, pw, 18, UI_HUD_BG, 6);
 	display_setColor(UI_HUD_BORDER);
 	display_drawRoundRect(px, 218, px + pw - 1, 235);
@@ -187,7 +199,9 @@ void drawVideoRecordingOverlay(int framesCaptured, uint32_t elapsedSec)
 /* Normal video capture (saves PRE-FILTER .DAT, renders zero-flicker REC HUD) */
 void videoCaptureNormal(char* dirname, int* framesCaptured)
 {
-	createThermalImgVideo(true, dirname, static_cast<uint16_t>(*framesCaptured));
+	//A failed Lepton read records no frame and keeps the last preview on screen
+	if (!createThermalImgVideo(true, dirname, static_cast<uint16_t>(*framesCaptured)))
+		return;
 	*framesCaptured = *framesCaptured + 1;
 	displayInfos();
 	uint32_t elapsedSec = (millis() - s_videoStartMs) / 1000u;

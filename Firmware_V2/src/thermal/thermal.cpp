@@ -147,84 +147,6 @@ void longTouchHandler() {
 	ui_waitTouchReleaseAndLockout(250u);
 }
 
-/* Show the color bar on screen (framed with translucent label backdrop on V2 HQ) */
-void showColorBar() {
-	char buffer[12];
-	byte red, green, blue, fac;
-	byte count = 0;
-
-	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != NULL);
-
-	//Calculate color bar height corresponding on color elements
-	byte height;
-	if (isHQ)
-		height = 240 - ((240 - (colorElements / 2)) / 2);
-	else
-		height = 120 - ((120 - (colorElements / 4)) / 2);
-
-	//Calculate color level for hot and cold (guarded against maxValue <= minValue)
-	float colorLevel = 0.0f;
-	if ((hotColdMode != hotColdMode_disabled) && (displayMode != displayMode_combined) && (maxValue > minValue))
-		colorLevel = (tempToRaw(hotColdLevel) * 1.0f - minValue) / (maxValue * 1.0f - minValue);
-
-	int barRows = isHQ ? (colorElements / 2) : (colorElements / 4);
-	int yTopScreen = isHQ ? (static_cast<int>(height) - barRows + 1) : ((static_cast<int>(height) - barRows + 1) * 2);
-	int yBotScreen = isHQ ? static_cast<int>(height) : (static_cast<int>(height) * 2);
-
-	//Subtle 1px dark slate frame outside colorbar
-	display_setColor(15, 23, 42);
-	display_drawHLine(297, yTopScreen - 1, 19);
-	display_drawHLine(297, yBotScreen + 1, 19);
-	display_drawVLine(297, yTopScreen, yBotScreen - yTopScreen + 1);
-	display_drawVLine(315, yTopScreen, yBotScreen - yTopScreen + 1);
-
-	//Display color bar
-	fac = isHQ ? 2 : 4;
-	for (int i = 0; i < (colorElements - 1); i++) {
-		if ((i % fac) == 0) {
-			if ((hotColdMode == hotColdMode_hot) && (i >= (colorLevel * colorElements)) && (calStatus != cal_warmup) && (displayMode != displayMode_combined))
-				getHotColdColors(&red, &green, &blue);
-			else if ((hotColdMode == hotColdMode_cold) && (i <= (colorLevel * colorElements)) && (calStatus != cal_warmup) && (displayMode != displayMode_combined))
-				getHotColdColors(&red, &green, &blue);
-			else {
-				red = colorMap[i * 3];
-				green = colorMap[(i * 3) + 1];
-				blue = colorMap[(i * 3) + 2];
-			}
-			display_setColor(red, green, blue);
-			int rowY = isHQ ? (height - count) : ((height - count) * 2);
-			display_drawHLine(298, rowY, 17);
-			count++;
-		}
-	}
-
-	//Translucent dark backdrop behind tick labels for razor-sharp contrast
-	display_blendRect(262, yTopScreen - 6, 33, (yBotScreen - yTopScreen) + 14, UI_HUD_BG, 4);
-
-	//Set text color
-	changeTextColor();
-
-	//Calculate min and max temp in celsius/fahrenheit
-	float min = calFunction(minValue);
-	float max = calFunction(maxValue);
-	float step = (max - min) / 3.0f;
-
-	fac = isHQ ? 1 : 2;
-	const int charW = 8;
-	auto printBarLabel = [&](float val, int y) {
-		v2_core::format_temp_int(buffer, sizeof(buffer), val);
-		int x = 294 - static_cast<int>(strlen(buffer)) * charW;
-		if (x < 0) x = 0;
-		display_print(buffer, x, y);
-	};
-
-	printBarLabel(min, (height * fac) - 5);
-	for (int i = 2; i >= 1; i--) {
-		printBarLabel(min + (i * step), (height * fac) - 5 - (i * (colorElements / 6)));
-	}
-	printBarLabel(max, (height * fac) - 5 - (3 * (colorElements / 6)));
-}
-
 /* Change the display options */
 void changeDisplayOptions(byte* pos) {
 	switch (*pos) {
@@ -533,12 +455,12 @@ void liveMode() {
 
 		uint32_t loopT0 = micros();
 
-		//Create thermal image
-		if (displayMode == displayMode_thermal)
-			createThermalImg();
-		//Create visual or combined image
-		else
-			createVisCombImg();
+		//Create thermal image, or visual / combined image
+		bool newFrame = createLiveImage();
+
+		//Lepton read failed: keep the last frame on screen instead of drawing stale buffer data
+		if (!newFrame)
+			continue;
 
 		//Display additional information
 		displayInfos();

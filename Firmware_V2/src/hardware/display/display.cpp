@@ -1201,18 +1201,15 @@ void display_print(char* st, int x, int y, int deg)
 /* Print a rotated string on the display */
 void display_print(String st, int x, int y, int deg)
 {
-	char buf[st.length() + 1];
-	st.toCharArray(buf, st.length() + 1);
-	display_print(buf, x, y, deg);
+	//display_print only reads the characters
+	display_print(const_cast<char*>(st.c_str()), x, y, deg);
 }
 
 /* Print string on the display */
 void display_printC(String st, int x, int y, uint32_t color)
 {
-	char buf[st.length() + 1];
 	display_setColor(color);
-	st.toCharArray(buf, st.length() + 1);
-	display_print(buf, x, y, 0);
+	display_print(const_cast<char*>(st.c_str()), x, y, 0);
 }
 
 /* Print an integer */

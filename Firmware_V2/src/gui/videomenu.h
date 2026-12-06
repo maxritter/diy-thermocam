@@ -16,10 +16,13 @@
 #ifndef VIDEOMENU_H
 #define VIDEOMENU_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void drawVideoModeMenu();
 void drawVideoRecordingOverlay(int framesCaptured, uint32_t elapsedSec);
+void drawVideoIntervalOverlay(bool saved, int framesCaptured, int32_t remSec);
 void videoCaptureNormal(char* dirname, int* framesCaptured);
 void videoCapture();
 bool videoIntervalChooser();

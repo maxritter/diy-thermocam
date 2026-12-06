@@ -6,8 +6,6 @@
 #ifndef CONNECTION_V2_H
 #define CONNECTION_V2_H
 
-#include <stdint.h>
-
 void serialConnectV2(bool headless);
 bool checkSerialV2Magic();
 

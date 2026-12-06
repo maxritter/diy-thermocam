@@ -9,7 +9,6 @@
 #include <EEPROM.h>
 #include <math.h>
 #include <stdio.h>
-#include <string.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
 #include <display.h>
@@ -26,6 +25,13 @@
 #include <mainmenu.h>
 
 namespace {
+
+//Draw the small thermal preview; a failed Lepton read keeps the previous preview on screen
+void drawLimitsPreview()
+{
+	if (createThermalImg(true))
+		display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+}
 
 int runCarouselSelector(const char* title, int initialPos, int itemCount, void (*drawItem)(int))
 {
@@ -283,8 +289,7 @@ void hotColdChooserHandler()
 			}
 			else if (pressed == 3)
 			{
-				createThermalImg(true);
-				display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+				drawLimitsPreview();
 				continue;
 			}
 			else
@@ -292,8 +297,7 @@ void hotColdChooserHandler()
 				delay(5);
 				continue;
 			}
-			createThermalImg(true);
-			display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+			drawLimitsPreview();
 			drawHotColdLimitLabel();
 		}
 		delay(5);
@@ -303,8 +307,7 @@ void hotColdChooserHandler()
 void hotColdChooser()
 {
 	ui_beginScreen("SET THRESHOLD", (hotColdMode == hotColdMode_hot) ? "HOT" : "COLD", true);
-	createThermalImg(true);
-	display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+	drawLimitsPreview();
 
 	buttons_deleteAllButtons();
 	buttons_setTextFont(bigFont);
@@ -418,14 +421,12 @@ bool tempLimitsManualHandler()
 			if (pressed == 2 || pressed == 3)
 			{
 				adjustManualMinMax(pressed, minChange, maxChange);
-				createThermalImg(true);
-				display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+				drawLimitsPreview();
 				drawManualLimitLabels();
 			}
 			else if (pressed == 4)
 			{
-				createThermalImg(true);
-				display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+				drawLimitsPreview();
 			}
 		}
 		delay(5);
@@ -436,8 +437,7 @@ void tempLimitsManual()
 {
 	ui_beginScreen("MANUAL LIMITS", "RANGE");
 	autoMode = false;
-	createThermalImg(true);
-	display_drawBitmap(80, 32, 160, 120, smallBuffer, 1);
+	drawLimitsPreview();
 
 	buttons_deleteAllButtons();
 	buttons_setTextFont(smallFont);

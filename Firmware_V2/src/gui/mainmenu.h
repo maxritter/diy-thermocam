@@ -16,6 +16,8 @@
 #ifndef MAINMENU_H
 #define MAINMENU_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 bool calibrationRepeat();

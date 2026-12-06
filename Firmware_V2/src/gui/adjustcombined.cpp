@@ -104,8 +104,9 @@ void adjustCombinedGUI()
 
 void adjustCombinedRefresh()
 {
-	createVisCombImg();
-	displayBuffer();
+	//A failed Lepton read keeps the previous image instead of drawing the stale buffer
+	if (createVisCombImg())
+		displayBuffer();
 	adjustCombinedGUI();
 }
 

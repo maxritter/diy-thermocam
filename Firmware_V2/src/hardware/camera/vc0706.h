@@ -16,6 +16,8 @@
 #ifndef VC0706_H
 #define VC0706_H
 
+#include <Arduino.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif

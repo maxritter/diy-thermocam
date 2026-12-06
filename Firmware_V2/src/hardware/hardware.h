@@ -16,6 +16,8 @@
 #ifndef HARDWARE_H
 #define HARDWARE_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 float bytesToFloat(uint8_t* farray);

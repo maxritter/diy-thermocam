@@ -1,5 +1,4 @@
 #pragma once
-#include <cstdint>
 using time_t = long;
 inline int hour() { return 14; }
 inline int minute() { return 32; }

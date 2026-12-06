@@ -16,6 +16,8 @@
 #ifndef SAVE_H
 #define SAVE_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 bool createBMPFile(char* filename);

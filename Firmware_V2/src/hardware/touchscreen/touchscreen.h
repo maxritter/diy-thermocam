@@ -16,6 +16,8 @@
 #ifndef TOUCHSCREEN_H
 #define TOUCHSCREEN_H
 
+#include <Arduino.h>
+
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 class TS_Point {

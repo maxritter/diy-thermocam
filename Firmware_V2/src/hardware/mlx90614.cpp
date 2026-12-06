@@ -22,6 +22,7 @@
 #include <hardware.h>
 #include <EEPROM.h>
 #include <gui.h>
+#include <v2_core.h>
 #include <mlx90614.h>
 
 /*################# DATA TYPES, CONSTANTS & MACRO DEFINITIONS #################*/
@@ -57,6 +58,15 @@ static const unsigned char mlx90614_crcTable[] = { 0x00, 0x07, 0x0E, 0x09, 0x1C,
 static float s_lastValidAmbC = 25.0f;
 static float s_lastValidObjC = 25.0f;
 
+//SMBus PEC of RAM reads: a mismatch is a bit error on the bus; the read is repeated once, then the
+//caller keeps its last good value. A board whose PEC has never matched (10 failing reads in a row,
+//e.g. another byte layout) would otherwise freeze the spot value, so checking then stops for this
+//session and readings update exactly as before PEC checking existed. Once a PEC has matched, a burst
+//of failures (ESD, connector) never switches checking off.
+static v2_core::PecGate s_pecGate;
+//Set when the last getRawData() was refused for a PEC mismatch
+static bool s_pecRejected = false;
+
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
 /* Calculate CRC8 checksum for PEC */
@@ -68,40 +78,54 @@ char mlx90614_crc8(byte buffer[], int len) {
 	return m_crc;
 }
 
-/* Receive data from the RAM over I2C */
-uint16_t mlx90614_getRawData(boolean TaTo, boolean* check) {
+/* One SMBus read word from RAM (LSB, MSB, PEC); false on a bus error */
+static bool mlx90614_readWord(byte reg, uint16_t* word, bool* pecOk) {
 	Wire.beginTransmission(mlx90614_RAM);
-	//Measure Ambient Temp
-	if (TaTo)
-		Wire.send(mlx90614_AmbientTemp);
-	//Measure Object Temp
-	else {
-		Wire.send(mlx90614_ObjectTemp);
-	}
-	if (Wire.endTransmission(I2C_NOSTOP) != 0) {
-		*check = 0;
-		return 0;
-	}
-	//Receive data (3 bytes: LSB, MSB, PEC)
-	if (Wire.requestFrom(mlx90614_RAM, 3) != 3) {
-		*check = 0;
-		return 0;
-	}
+	Wire.send(reg);
+	if (Wire.endTransmission(I2C_NOSTOP) != 0)
+		return false;
+	if (Wire.requestFrom(mlx90614_RAM, 3) != 3)
+		return false;
 	int dataLow = Wire.read();
 	int dataHigh = Wire.read();
 	int pec = Wire.read();
-	if ((dataLow < 0) || (dataHigh < 0) || (pec < 0)) {
+	if ((dataLow < 0) || (dataHigh < 0) || (pec < 0))
+		return false;
+	*word = static_cast<uint16_t>((dataHigh << 8) | dataLow);
+	//PEC = CRC-8 (poly 0x07) over write address, command, read address, LSB, MSB
+	byte frame[5] = { mlx90614_RAM << 1, reg, (mlx90614_RAM << 1) | 1,
+		static_cast<byte>(dataLow), static_cast<byte>(dataHigh) };
+	*pecOk = (static_cast<byte>(mlx90614_crc8(frame, 5)) == static_cast<byte>(pec));
+	return true;
+}
+
+/* Receive data from the RAM over I2C */
+uint16_t mlx90614_getRawData(boolean TaTo, boolean* check) {
+	byte reg = TaTo ? mlx90614_AmbientTemp : mlx90614_ObjectTemp;
+	uint16_t word = 0;
+	bool pecOk = false;
+	s_pecRejected = false;
+	if (!mlx90614_readWord(reg, &word, &pecOk)) {
+		*check = 0;
+		return 0;
+	}
+	//PEC mismatch: read once more
+	if (!pecOk && !s_pecGate.off && !mlx90614_readWord(reg, &word, &pecOk)) {
+		*check = 0;
+		return 0;
+	}
+	if (!v2_core::pec_gate_accept(s_pecGate, pecOk)) {
+		s_pecRejected = true;
 		*check = 0;
 		return 0;
 	}
 	//Bit 15 of MSB is the MLX90614 error flag
-	if (dataHigh & 0x80) {
+	if (word & 0x8000) {
 		*check = 0;
 		return 0;
 	}
 	//Convert data
-	uint16_t tempData = static_cast<uint16_t>(((dataHigh & 0x007F) << 8) + dataLow);
-	return tempData;
+	return static_cast<uint16_t>(word & 0x7FFF);
 }
 
 /* Send data to the EEPROM over I2C*/
@@ -304,7 +328,8 @@ float mlx90614_getAmb() {
 			s_lastValidAmbC = ambC;
 			return ambC;
 		}
-		if (count >= 10)
+		//PEC mismatch after the retry: keep the last good value for this read
+		if (s_pecRejected || (count >= 10))
 			return s_lastValidAmbC;
 		count++;
 		delay(2);
@@ -325,7 +350,8 @@ float mlx90614_getTemp() {
 			s_lastValidObjC = objC;
 			return objC;
 		}
-		if (count >= 10)
+		//PEC mismatch after the retry: keep the last good value for this read
+		if (s_pecRejected || (count >= 10))
 			return s_lastValidObjC;
 		count++;
 		delay(2);

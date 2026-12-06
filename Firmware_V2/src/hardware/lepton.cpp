@@ -32,8 +32,7 @@
 //Array to store one Lepton frame
 static byte leptonFrame[164];
 //Auto-bypass VoSPI CRC only if sensor persistently sends non-CRC packets
-static uint8_t s_crcConsecutiveFails = 0;
-static bool s_crcBypass = false;
+static v2_core::VospiCrcGate s_crcGate;
 //Preserve last good radiometric spot temperature across transient I2C glitches
 static float s_lastRadSpotC = 25.0f;
 
@@ -231,17 +230,11 @@ LeptonReadError lepton_getPackage(byte line, byte seg)
 		return DISCARD;
 
 	//Verify FLIR VoSPI CCITT CRC-16 to reject corrupted SPI pixels (prevents white/black spikes)
-	if (!s_crcBypass)
-	{
-		if (!v2_core::vospi_packet_crc_ok(leptonFrame))
-		{
-			vospiCrcErrorCount++;
-			if (++s_crcConsecutiveFails >= 32u)
-				s_crcBypass = true;
-			return ROW_ERROR;
-		}
-		s_crcConsecutiveFails = 0;
-	}
+	bool crcOk = v2_core::vospi_packet_crc_ok(leptonFrame);
+	if (!crcOk)
+		vospiCrcErrorCount++;
+	if (!v2_core::vospi_crc_gate_accept(s_crcGate, crcOk))
+		return ROW_ERROR;
 
 	//Check if the line number matches the expected line
 	if (leptonFrame[1] != line)
@@ -362,10 +355,11 @@ bool lepton_getRawValuesEx(uint32_t timeoutMs, bool abortOnSerial)
 	return true;
 }
 
-/* Get one frame of raw values from the lepton */
-void lepton_getRawValues()
+/* Get one frame of raw values from the lepton; false when the frame was not completed
+   (timeout or menu abort) and smallBuffer still holds the previous, possibly colour-converted, frame */
+bool lepton_getRawValues()
 {
-	lepton_getRawValuesEx(LEPTON_FRAME_TIMEOUT_MS, false);
+	return lepton_getRawValuesEx(LEPTON_FRAME_TIMEOUT_MS, false);
 }
 
 /* Select I2C Register on the Lepton */

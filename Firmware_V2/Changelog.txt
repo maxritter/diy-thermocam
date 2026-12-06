@@ -1,5 +1,16 @@
 *** Changelog DIY-Thermocam V1/V2 Firmware ***
 
+2.54 (06.12.2026)
+-Fixed wrong temperatures that flashed up for a split second on the color scale and the hottest/coldest point: a frame the camera could not read completely from the Lepton was still measured and drawn; it is now skipped and the last good frame stays on screen
+-The Lepton packet check (CRC) can no longer switch itself off for the rest of the session after a burst of errors
+-Text boxes in live mode and in the video recording overlays now always cover their whole text (date, time, WARMUP, spot temperature, "Sensor warmup, Ns left", storage, interval recording)
+-The hottest and coldest point labels now sit beside their marker instead of under it, clear of the center crosshair, the spot temperature, each other and the other marker; near the color bar or the screen edges they move to the free side, and their box is darker so the text stays readable on hot or cold areas
+-The spot sensor (MLX90614) reading is now checked with its checksum; a corrupted reading is read again or skipped
+-A pixel or temperature point without a value is no longer shown as -273.15 (loaded .DAT files and newly added points)
+-A failed sensor read during an image save no longer leaves the camera stuck on "SAVING": after about 3 s it shows "Save failed" and returns to live mode, without leaving a stray visual-camera JPEG
+-Saving from DIY-Thermocam Studio or from the Thermal Live Viewer after a failed sensor read now reports an error instead of saving an old or incomplete frame; the Thermal Live Viewer no longer receives color data as raw data
+-The temperature limits and combined-mode alignment screens keep the previous picture when a sensor read fails
+
 2.53 (05.12.2026)
 -Fixed a crash in the Gallery "Find" when the SD card holds a file or folder whose name has an out-of-range date or time (for example month 13 or hour 99); such entries are now skipped
 -Fixed temperature points with out-of-range positions (from USB or a damaged .DAT file) reading past the image buffer; they are now dropped

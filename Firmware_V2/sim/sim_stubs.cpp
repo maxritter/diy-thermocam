@@ -6,6 +6,8 @@
 #include <SdFat.h>
 #include <ADC.h>
 #include <deque>
+#include <set>
+#include <string>
 #include <cmath>
 #include <globaldefines.h>
 #include <globalvariables.h>
@@ -163,7 +165,9 @@ size_t FsFile::getName(char* buf, size_t len) const { if (buf && len) buf[0] = '
 bool SdFs::chdir(const char*) { return true; }
 bool SdFs::mkdir(const char*) { return true; }
 bool SdFs::exists(const char*) { return false; }
-bool SdFs::remove(const char*) { return true; }
+// Visual JPEGs on the fake SD card (camera_get(camera_save) adds one, remove() deletes it)
+static std::set<std::string> s_sdJpegs;
+bool SdFs::remove(const char* path) { s_sdJpegs.erase(path); return true; }
 bool SdFs::rmdir(const char*) { return true; }
 
 // Hardware/Thermal stubs for GUI simulator
@@ -192,12 +196,25 @@ void displayBuffer() {
 		display_writeScreen(smallBuffer, 1);
 }
 void checkBattery(bool, bool) {}
+#ifndef SIM_REAL_CONNECTION
 bool checkSerial() {
 	s_serialPolls++;
 	if (s_serialTriggerOnce) { s_serialTriggerOnce = false; return true; }
 	return false;
 }
 void checkForUpdater() {}
+#endif
+// Needed only when the real connection.cpp (USB protocol v1) is linked
+SimTeensyClock Teensy3Clock;
+byte camera_resolution = 0;
+void readEEPROM() {}
+void storeCalibration() {}
+void createSDName(char* filename, boolean) { strcpy(filename, "20261130101500"); }
+void serialConnectV2(bool) {}
+bool checkSerialV2Magic() { return false; }
+boolean extButtonPressed() { return false; }
+void calibrationProcess(bool, bool) {}
+void camera_setStreamRes() {}
 bool lepton_ffc(bool, bool) { return false; }
 void lepton_ffcMode(bool) {}
 bool lepton_isRadiometric() { return leptonVersion == leptonVersion_2_5_shutter || leptonVersion == leptonVersion_3_5_shutter; }
@@ -209,7 +226,12 @@ bool lepton_setRadParams(const tc_v2::RadParams& in) { s_radParams = in; return 
 void camera_setDisplayRes() {}
 void camera_setSaveRes() {}
 void camera_capture() {}
-void camera_get(byte, char*) {}
+// Names the file like createJPEGFile() for a single image save
+void camera_get(byte mode, char* dirname) {
+	if ((mode != camera_save) || (dirname != nullptr)) return;
+	strcpy(&saveFilename[14], ".JPG");
+	s_sdJpegs.insert(saveFilename);
+}
 bool calibration() { return false; }
 void checkWarmup() {}
 float calFunction(uint16_t rawValue) {
@@ -224,7 +246,8 @@ void massStorage() {}
 uint32_t getSDSpace() { return 14820u * 1024u; }
 void refreshFreeSpace() {}
 void formatCard() {}
-void saveBuffer(char*) {}
+static int s_bmpSaves = 0;
+void saveBuffer(char*) { s_bmpSaves++; }
 void processVideoFrames(int, char*) {}
 void createVideoFolder(char* d) { strcpy(d, "20261130101500"); }
 void frameFilename(char* f, uint16_t c) { snprintf(f, 6, "%05u", static_cast<unsigned>(c)); }
@@ -233,23 +256,33 @@ void loadRawData(char*, char*) {}
 void renderRawDataToBuffer() {}
 void loadBMPImage(char*) {}
 void loadTouchIRQ() {}
-void clearTempPoints() { memset(tempPoints, 0, sizeof(tempPoints)); }
-void tempPointFunction(bool) {}
-void createThermalImg(bool) {}
-void createThermalImgVideo(bool, char*, uint16_t) {}
-void createVisCombImg() {}
-void showTemperatures() {}
-void calculatePointPos(int16_t* xpos, int16_t* ypos, uint16_t pixelIndex) {
-	*xpos = (pixelIndex % 160) * 2;
-	*ypos = (pixelIndex / 160) * 2;
-	if (*ypos > 238) *ypos = 228;
-	if (*xpos > 318) *xpos = 318;
+
+// Fake Lepton for the real create.cpp pipeline: delivers s_sceneRaw, or fails like a timed-out read
+static uint16_t s_sceneRaw[160 * 120];
+static bool s_leptonFails = false;
+static int s_rawSaves = 0;
+static std::deque<bool> s_leptonScript;
+static uint32_t s_leptonReads = 0;
+bool lepton_getRawValuesEx(uint32_t, bool) {
+	if (++s_leptonReads > 100000u) {
+		fprintf(stderr, "sim: endless frame loop (no exit command reached)\n");
+		abort();
+	}
+	bool ok = !s_leptonFails;
+	if (!s_leptonScript.empty()) {
+		ok = s_leptonScript.front();
+		s_leptonScript.pop_front();
+	}
+	if (!ok) return false;
+	memcpy(smallBuffer, s_sceneRaw, sizeof(s_sceneRaw));
+	return true;
 }
-void getHotColdColors(byte* r, byte* g, byte* b) {
-	if (hotColdColor == hotColdColor_red) { *r = 255; *g = 0; *b = 0; }
-	else if (hotColdColor == hotColdColor_blue) { *r = 0; *g = 0; *b = 255; }
-	else { *r = 255; *g = 255; *b = 255; }
+bool lepton_getRawValues() { return lepton_getRawValuesEx(1200u, false); }
+void getSpotTemp() {
+	spotTemp = calFunction(s_sceneRaw[60 * 160 + 80]);
 }
+void compensateCalib() {}
+void saveRawData(bool, char*, uint16_t) { s_rawSaves++; }
 
 void selectColorScheme() {
 	switch (colorScheme) {
@@ -296,46 +329,6 @@ void changeDisplayOptions(byte* pos) {
 	}
 }
 
-void showColorBar() {
-	char buffer[12];
-	const bool isHQ = (teensyVersion == teensyVersion_new) && hqRes && (bigBuffer != nullptr);
-	byte height = isHQ ? (240 - ((240 - (colorElements / 2)) / 2)) : (120 - ((120 - (colorElements / 4)) / 2));
-	int barRows = isHQ ? (colorElements / 2) : (colorElements / 4);
-	int yTop = isHQ ? (static_cast<int>(height) - barRows + 1) : ((static_cast<int>(height) - barRows + 1) * 2);
-	int yBot = isHQ ? static_cast<int>(height) : (static_cast<int>(height) * 2);
-
-	display_setColor(15, 23, 42);
-	display_drawHLine(297, yTop - 1, 19);
-	display_drawHLine(297, yBot + 1, 19);
-	display_drawVLine(297, yTop, yBot - yTop + 1);
-	display_drawVLine(315, yTop, yBot - yTop + 1);
-
-	byte fac = isHQ ? 2 : 4;
-	byte count = 0;
-	for (int i = 0; i < (colorElements - 1); ++i) {
-		if ((i % fac) == 0) {
-			display_setColor(colorMap[i * 3], colorMap[i * 3 + 1], colorMap[i * 3 + 2]);
-			int rowY = isHQ ? (height - count) : ((height - count) * 2);
-			display_drawHLine(298, rowY, 17);
-			count++;
-		}
-	}
-	display_blendRect(262, yTop - 6, 33, (yBot - yTop) + 14, UI_HUD_BG, 4);
-	changeTextColor();
-	float mn = calFunction(minValue), mx = calFunction(maxValue), step = (mx - mn) / 3.0f;
-	int charW = 8;
-	int sf = isHQ ? 1 : 2;
-	auto printLbl = [&](float val, int y) {
-		v2_core::format_temp_int(buffer, sizeof(buffer), val);
-		int x = 294 - static_cast<int>(strlen(buffer)) * charW;
-		if (x < 0) x = 0;
-		display_print(buffer, x, y);
-	};
-	printLbl(mn, (height * sf) - 5);
-	for (int i = 2; i >= 1; --i) printLbl(mn + i * step, (height * sf) - 5 - i * (colorElements / 6));
-	printLbl(mx, (height * sf) - 5 - 3 * (colorElements / 6));
-}
-
 namespace sim {
 
 void reset_state() {
@@ -367,6 +360,30 @@ void reset_state() {
 	liveFpsX100 = 875;
 	vospiResyncCount = 0;
 	vospiCrcErrorCount = 0;
+	s_leptonFails = false;
+	s_leptonScript.clear();
+	s_leptonReads = 0;
+	s_rawSaves = 0;
+	s_bmpSaves = 0;
+	s_sdJpegs.clear();
+	visualEnabled = false;
+	Serial.in.clear();
+	Serial.out.clear();
+	Serial.host.clear();
+	convertEnabled = false;
+	imgSave = imgSave_disabled;
+	videoSave = videoSave_disabled;
+	showMenu = showMenu_disabled;
+	spotTemp = 34.25f;
+	calTimer = 0;
+}
+
+void set_lepton_fails(bool fails) { s_leptonFails = fails; }
+int raw_save_count() { return s_rawSaves; }
+int bmp_save_count() { return s_bmpSaves; }
+int visual_jpeg_count() { return static_cast<int>(s_sdJpegs.size()); }
+void set_lepton_script(const std::vector<bool>& results) {
+	s_leptonScript.assign(results.begin(), results.end());
 }
 
 void push_tap(int x, int y, int hold_polls, int release_polls) {
@@ -395,9 +412,10 @@ void synthesize_thermal_scene(bool hq_v2) {
 			float dx2 = (x - 28.0f) / 24.0f, dy2 = (y - 24.0f) / 20.0f;
 			float cold = expf(-(dx2 * dx2 + dy2 * dy2));
 			float raw = 30100.0f + 2700.0f * hot - 700.0f * cold + 120.0f * sinf(x * 0.08f);
-			s_smallBuf[y * 160 + x] = static_cast<uint16_t>(raw);
+			s_sceneRaw[y * 160 + x] = static_cast<uint16_t>(raw);
 		}
 	}
+	memcpy(s_smallBuf, s_sceneRaw, sizeof(s_sceneRaw));
 	v2_core::MinMaxStats st;
 	v2_core::scan_min_max(s_smallBuf, 19200u, st);
 	minValue = st.min_val;

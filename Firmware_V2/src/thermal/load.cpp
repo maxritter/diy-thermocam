@@ -446,8 +446,8 @@ bool yearChoose(char* filename) {
 		if (years[i])
 			yearnum = yearnum + 1;
 	}
-	//Create an array for those years
-	int Years[yearnum];
+	//Create an array for those years (at most the 50 checked above)
+	int Years[50];
 	yearnum = 0;
 	//Add them in descending order
 	for (int i = 49; i >= 0; i--) {
@@ -490,11 +490,9 @@ static void writeTwoDigitField(char* dst, const char* numStr) {
 static bool chooseTimeField(const bool* flags, int count, int baseVal, const char* title,
                             byte& outCount, char* numBuf, char* dst2)
 {
-	outCount = 0;
-	for (int i = 0; i < count; i++) {
-		if (flags[i]) outCount++;
-	}
-	int vals[outCount > 0 ? outCount : 1];
+	//Callers pass at most 60 fields (minutes / seconds)
+	int vals[60];
+	if (count > 60) count = 60;
 	outCount = 0;
 	for (int i = count - 1; i >= 0; i--) {
 		if (flags[i]) {

@@ -18,6 +18,7 @@
 
 /*################################# INCLUDES ##################################*/
 
+#include <Arduino.h>
 #include <Metro.h>
 #include <Bounce.h>
 #include <SdFat.h>

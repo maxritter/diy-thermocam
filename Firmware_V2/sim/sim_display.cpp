@@ -47,6 +47,19 @@ static inline void putPxSmall(int sx, int sy, word color) {
 	}
 }
 
+// HUD log: blended boxes and the ink extent of each printed string, in screen pixels
+static bool s_hudLogOn = false;
+static std::vector<sim::HudItem> s_hudLog;
+static bool s_inkActive = false;
+static sim::HudItem s_ink;
+
+static void inkScreenPx(int x0, int y0, int x1, int y1) {
+	if (!s_inkActive) return;
+	if (s_ink.x1 < s_ink.x0) { s_ink.x0 = x0; s_ink.y0 = y0; s_ink.x1 = x1; s_ink.y1 = y1; return; }
+	s_ink.x0 = std::min(s_ink.x0, x0); s_ink.y0 = std::min(s_ink.y0, y0);
+	s_ink.x1 = std::max(s_ink.x1, x1); s_ink.y1 = std::max(s_ink.y1, y1);
+}
+
 void display_clrScr() { display_fillScr(0x0000); }
 void display_clrXY() {}
 void display_enterSleepMode() {}
@@ -246,6 +259,7 @@ void display_blendRect(int x, int y, int w, int h, word color, uint8_t alpha_num
 	if (w <= 0 || h <= 0) return;
 
 	if (useBigBuf()) {
+		if (s_hudLogOn) s_hudLog.push_back({false, x, y, x + w - 1, y + h - 1, ""});
 		for (int yy = y; yy < y + h; ++yy) {
 			uint16_t* row = &bigBuffer[yy * 320 + x];
 			for (int xx = 0; xx < w; ++xx) row[xx] = v2_core::blend_rgb565(row[xx], color, alpha_num_of_8);
@@ -255,6 +269,7 @@ void display_blendRect(int x, int y, int w, int h, word color, uint8_t alpha_num
 		int sy0 = y >> 1, sy1 = (y + h - 1) >> 1;
 		if (sx1 >= 160) sx1 = 159;
 		if (sy1 >= 120) sy1 = 119;
+		if (s_hudLogOn) s_hudLog.push_back({false, sx0 * 2, sy0 * 2, sx1 * 2 + 1, sy1 * 2 + 1, ""});
 		for (int sy = sy0; sy <= sy1; ++sy) {
 			uint16_t* row = &smallBuffer[sy * 160];
 			for (int sx = sx0; sx <= sx1; ++sx) row[sx] = v2_core::blend_rgb565(row[sx], color, alpha_num_of_8);
@@ -294,6 +309,8 @@ void display_printChar(byte c, int x, int y) {
 				int px = bx + pf.xOffset + col;
 				int py = by + pf.adjYOffset + row;
 				if (set) {
+					if (useSmallBuf()) inkScreenPx(px * 2, py * 2, px * 2 + 1, py * 2 + 1);
+					else inkScreenPx(px, py, px, py);
 					if (useSmallBuf()) putPxSmall(px, py, fgColor);
 					else putPxScreen(px, py, fgColor);
 				} else if (!transparent) {
@@ -313,6 +330,7 @@ void display_printChar(byte c, int x, int y) {
 			for (int bit = 0; bit < 8; ++bit) {
 				int px = x + b * 8 + bit;
 				int py = y + row;
+				if ((ch & (1u << (7 - bit))) != 0) inkScreenPx(px, py, px, py);
 				if ((ch & (1u << (7 - bit))) != 0) putPxScreen(px, py, fgColor);
 				else if (!transparent) putPxScreen(px, py, bgColor);
 			}
@@ -323,10 +341,11 @@ void display_printChar(byte c, int x, int y) {
 int display_getStringWidth(char* str) {
 	if (!str || !cfont.font) return 0;
 	if (cfont.x_size != 0) return static_cast<int>(strlen(str)) * cfont.x_size;
+	// Like display.cpp: a proportional glyph advances xDelta + 1
 	int w = 0;
 	for (size_t i = 0; str[i]; ++i) {
 		propFont pf{};
-		if (getPropChar(static_cast<byte>(str[i]), pf)) w += pf.xDelta;
+		if (getPropChar(static_cast<byte>(str[i]), pf)) w += pf.xDelta + 1;
 	}
 	return w;
 }
@@ -339,17 +358,22 @@ void display_print(char* st, int x, int y, int) {
 	if (x == RIGHT) x = 320 - strW;
 	if (x == CENTER) x = (320 - strW) / 2;
 
+	s_inkActive = s_hudLogOn;
+	s_ink = {true, 0, 0, -1, -1, st};
 	int curX = x;
 	for (int i = 0; i < stl; ++i) {
 		display_printChar(static_cast<byte>(st[i]), curX, y);
 		if (cfont.x_size == 0) {
+			// display.cpp halves x once, then advances xDelta + 1 buffer pixels per glyph
 			propFont pf{};
-			int delta = getPropChar(static_cast<byte>(st[i]), pf) ? pf.xDelta : 4;
+			int delta = (getPropChar(static_cast<byte>(st[i]), pf) ? pf.xDelta : 4) + 1;
 			curX += useSmallBuf() ? (delta * 2) : delta;
 		} else {
 			curX += cfont.x_size;
 		}
 	}
+	if (s_inkActive && s_ink.x1 >= s_ink.x0) s_hudLog.push_back(s_ink);
+	s_inkActive = false;
 }
 
 void display_print(String st, int x, int y, int deg) {
@@ -408,6 +432,16 @@ void display_writeScreen(unsigned short* pcolors, boolean small) {
 }
 
 namespace sim {
+
+void hud_log_start() {
+	s_hudLog.clear();
+	s_hudLogOn = true;
+}
+
+std::vector<HudItem> hud_log_stop() {
+	s_hudLogOn = false;
+	return s_hudLog;
+}
 
 static void put_be32(std::vector<uint8_t>& v, uint32_t x) {
 	v.push_back(static_cast<uint8_t>((x >> 24) & 0xFF));

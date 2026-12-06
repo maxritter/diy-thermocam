@@ -18,7 +18,10 @@
 #ifndef FT6206_TOUCHSCREEN_H
 #define FT6206_TOUCHSCREEN_H
 
-#define FT6206_ADDR           0x38
+#include <Arduino.h>
+#include <touchscreen.h>
+
+#define FT6206_ADDR          0x38
 #define FT6206_G_FT5201ID     0xA8
 #define FT6206_REG_NUMTOUCHES 0x02
 

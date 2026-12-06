@@ -16,6 +16,8 @@
 #ifndef MLX90614_H
 #define MLX90614_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 boolean mlx90614_checkEmissivity();

@@ -16,6 +16,9 @@
 #ifndef XPT2046_TOUCHSCREEN_H
 #define XPT2046_TOUCHSCREEN_H
 
+#include <Arduino.h>
+#include <touchscreen.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 class XPT2046_Touchscreen {

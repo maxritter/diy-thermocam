@@ -9,7 +9,6 @@
 #include <EEPROM.h>
 #include <TimeLib.h>
 #include <stdio.h>
-#include <string.h>
 #include <globaldefines.h>
 #include <globalvariables.h>
 #include <display.h>

@@ -16,6 +16,8 @@
 #ifndef CALIBRATION_H
 #define CALIBRATION_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 uint16_t calcAverage();

@@ -52,6 +52,29 @@ bool preset_valid(uint16_t minRaw, uint16_t maxRaw, float comp, bool radiometric
 // FLIR Lepton VoSPI CCITT CRC-16 verification (poly 0x1021, init 0x0000).
 bool vospi_packet_crc_ok(const uint8_t packet[164]);
 
+// Decides per packet whether a failed CRC rejects it. Only a sensor that never sends valid CRCs
+// is trusted without them (after 32 straight failures); once 60 packets (one segment) passed
+// CRC, a desync burst can no longer switch checking off.
+static constexpr uint8_t kVospiCrcBypassAfter = 32;
+static constexpr uint8_t kVospiCrcTrustedAfter = 60;
+struct VospiCrcGate {
+	uint8_t consecutive_fails = 0;
+	uint8_t valid_packets = 0;
+	bool bypass = false;
+};
+bool vospi_crc_gate_accept(VospiCrcGate& g, bool crc_ok);
+
+// MLX90614 SMBus PEC: decides per read whether a PEC mismatch rejects it. If the PEC has never
+// matched this session, checking stops after 10 failing reads in a row, so a board whose PEC
+// never matches does not freeze the spot value; once it has matched, checking never stops.
+static constexpr uint8_t kPecGiveUpAfter = 10;
+struct PecGate {
+	uint8_t fails_in_row = 0;
+	bool ever_matched = false;
+	bool off = false;
+};
+bool pec_gate_accept(PecGate& g, bool pec_ok);
+
 // True symmetric 3x3 integer filters using a 2-row rolling line buffer (zero float).
 void gaussian_filter_160x120(uint16_t* buf);
 void box_filter_160x120(uint16_t* buf);
@@ -75,7 +98,8 @@ struct MinMaxStats {
 	uint16_t min_pos = 0;
 	uint16_t max_pos = 0;
 };
-void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out);
+// Skips raw 0; returns false (out left at its 65535/0 defaults) when no pixel is non-zero
+bool scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out);
 
 // Fast integer RGB565 alpha blend (alpha_num_of_8 in 0..8).
 uint16_t blend_rgb565(uint16_t bg, uint16_t fg, uint8_t alpha_num_of_8);

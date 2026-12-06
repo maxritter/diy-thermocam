@@ -612,17 +612,10 @@ static void handle_stream_ctrl(uint16_t seq, const uint8_t* p, uint32_t len) {
 	tx_packet(MSG_STREAM_CTRL_RESP, 0, seq, OK, out, 8);
 }
 
-static void acquire_fresh_raw_frame() {
-	if (checkDiagnostic(diag_lep_data)) {
-		if (lepton_getRawValuesEx(400u, false)) {
-			s_v2.raw_buf_valid = true;
-		}
-	}
-	getSpotTemp();
-	if (autoMode && !limitsLocked) limitValues();
-	if (!lepton_isRadiometric()) compensateCalib();
-	refreshTempPoints();
-	refreshMinMax();
+// false when the Lepton read failed: smallBuffer then holds no usable raw frame
+static bool acquire_fresh_raw_frame() {
+	s_v2.raw_buf_valid = acquireRawFrameStats(400u);
+	return s_v2.raw_buf_valid;
 }
 
 static void handle_save_capture(uint16_t seq, const uint8_t* p, uint32_t len) {
@@ -634,7 +627,11 @@ static void handle_save_capture(uint16_t seq, const uint8_t* p, uint32_t len) {
 	uint8_t flags = p[0];
 	bool want_bmp = (flags & 0x02u) ? ((flags & 0x01u) != 0) : convertEnabled;
 	if ((flags & 0x04u) || !s_v2.raw_buf_valid) {
-		acquire_fresh_raw_frame();
+		//No fresh frame: save nothing rather than a stale or partly read buffer
+		if (!acquire_fresh_raw_frame()) {
+			tx_error(MSG_SAVE_CAPTURE_RESP, seq, ERR_IO);
+			return;
+		}
 	}
 
 	uint32_t t0 = micros();

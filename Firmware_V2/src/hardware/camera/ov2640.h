@@ -16,6 +16,8 @@
 #ifndef OV2640_H
 #define OV2640_H
 
+#include <Arduino.h>
+
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 #define OV2640_160x120 		0

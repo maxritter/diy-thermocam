@@ -4,5 +4,7 @@ dist/
 tests_host/test_v2_core
 tests_host/test_tc_proto_v2
 sim/thermocam_v2_sim
+sim/thermocam_v2_proto_v1
 sim/out/
 __pycache__/
+compile_commands.json

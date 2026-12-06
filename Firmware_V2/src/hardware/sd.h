@@ -16,6 +16,8 @@
 #ifndef SD_H
 #define SD_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 bool beginSD();

@@ -16,6 +16,8 @@
 #ifndef LOAD_H
 #define LOAD_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void checkFileEnding(bool* check, char* filename);

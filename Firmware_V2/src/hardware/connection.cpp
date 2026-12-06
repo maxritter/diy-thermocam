@@ -41,6 +41,9 @@
 //Command, default send frame
 static byte sendCmd = FRAME_NORMAL;
 
+//smallBuffer holds a complete raw Lepton frame, not yet filtered or colour-converted
+static bool s_rawFrameValid = false;
+
 /*######################## PUBLIC FUNCTION BODIES #############################*/
 
 /* Get integer out of a text string */
@@ -732,6 +735,13 @@ void setTempPoints()
 
 /* Sends a raw or color frame */
 void sendFrame(bool color) {
+	//No complete raw frame (failed Lepton read, or already filtered / colour-converted): send no
+	//frame, the viewer keeps its last image and asks again
+	if ((sendCmd == FRAME_NORMAL) && !s_rawFrameValid) {
+		Serial.write(CMD_INVALID);
+		return;
+	}
+
 	//Send type of frame response
 	Serial.write(sendCmd);
 	Serial.flush();
@@ -749,6 +759,7 @@ void sendFrame(bool color) {
 				gaussianFilter();
 			//Convert to RGB565
 			convertColors(true);
+			s_rawFrameValid = false;
 		}
 		//Send raw data
 		sendRawData(color);
@@ -777,6 +788,7 @@ void saveFrame() {
 	createSDName(saveFilename);
 
 	//Capture visual image if enabled
+	bool visualSaved = false;
 	if (visualEnabled && (checkDiagnostic(diag_camera)))
 	{
 		//Capture visual frame
@@ -785,13 +797,22 @@ void saveFrame() {
 		delay(100);
 		//Save visual image in full-res
 		camera_get(camera_save);
+		visualSaved = true;
 	}
 
 	//Enable image save marker
 	imgSave = imgSave_create;
 
-	//Create image and save raw file
-	createThermalImg();
+	//Create image and save raw file; a failed Lepton read saves nothing (and drops the JPEG)
+	bool frameOk = createThermalImg();
+	s_rawFrameValid = false;
+	if (!frameOk) {
+		if (visualSaved)
+			removeVisualJPEG();
+		imgSave = imgSave_disabled;
+		Serial.write(CMD_INVALID);
+		return;
+	}
 
 	//Save Bitmap image if activated
 	if (convertEnabled) {
@@ -811,6 +832,12 @@ void saveFrame() {
 
 /* Sends the display content as frame */
 void sendDisplayFrame() {
+	//No complete raw frame (failed Lepton read, or already filtered / colour-converted): send no frame
+	if ((sendCmd == FRAME_NORMAL) && !s_rawFrameValid) {
+		Serial.write(CMD_INVALID);
+		return;
+	}
+
 	//Send type of frame response
 	Serial.write(sendCmd);
 	Serial.flush();
@@ -831,8 +858,9 @@ void sendDisplayFrame() {
 		if ((teensyVersion == teensyVersion_new) && (hqRes))
 			smallToBigBuffer();
 
-		//Convert lepton data to RGB565 colors
+		//Convert lepton data to RGB565 colors (smallBuffer is now filtered, on V1 / low-res coloured)
 		convertColors();
+		s_rawFrameValid = false;
 
 		//Display additional information
 		imgSave = imgSave_create;
@@ -1156,23 +1184,25 @@ void serialOutput() {
 		//Check warmup status
 		checkWarmup();
 
-		//Get the temps
-		if (checkDiagnostic(diag_lep_data))
-			lepton_getRawValues();
+		//Get the temps; after a failed read smallBuffer holds the last, possibly coloured, frame
+		s_rawFrameValid = checkDiagnostic(diag_lep_data) && lepton_getRawValues();
 
 		//Get the spot temperature (and ambient temp once per frame)
 		getSpotTemp();
 
-		//Find min and max BEFORE compensating calibration
-		if ((autoMode) && (!limitsLocked))
-			limitValues();
+		//Statistics only from a fresh raw frame; a failed read keeps the last good ones
+		if (s_rawFrameValid) {
+			//Find min and max BEFORE compensating calibration
+			if ((autoMode) && (!limitsLocked))
+				limitValues();
 
-		//Compensate calibration with MLX90614 for non-radiometric Lepton
-		if ((leptonVersion != leptonVersion_2_5_shutter) && (leptonVersion != leptonVersion_3_5_shutter))
-			compensateCalib();
+			//Compensate calibration with MLX90614 for non-radiometric Lepton
+			if ((leptonVersion != leptonVersion_2_5_shutter) && (leptonVersion != leptonVersion_3_5_shutter))
+				compensateCalib();
 
-		//Refresh the temp points
-		refreshTempPoints();
+			//Refresh the temp points
+			refreshTempPoints();
+		}
 
 		//Check button press if not in terminal mode
 		if (extButtonPressed())

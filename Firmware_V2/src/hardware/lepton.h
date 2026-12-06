@@ -16,6 +16,8 @@
 #ifndef LEPTON_H
 #define LEPTON_H
 
+#include <Arduino.h>
+
 namespace tc_v2 {
 struct RadParams;
 }
@@ -35,7 +37,7 @@ bool lepton_ffc(bool message = false, bool switch_gain = false);
 void lepton_ffcMode(bool automatic);
 float lepton_getFpaTempC();
 LeptonReadError lepton_getPackage(byte line, byte seg);
-void lepton_getRawValues();
+bool lepton_getRawValues();
 bool lepton_getRawValuesEx(uint32_t timeoutMs, bool abortOnSerial);
 void lepton_init();
 bool lepton_isLepton3();

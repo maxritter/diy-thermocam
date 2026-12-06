@@ -155,6 +155,37 @@ bool vospi_packet_crc_ok(const uint8_t packet[164]) {
 	return crc == expected;
 }
 
+bool vospi_crc_gate_accept(VospiCrcGate& g, bool crc_ok) {
+	if (crc_ok) {
+		g.consecutive_fails = 0;
+		if (g.valid_packets < kVospiCrcTrustedAfter) g.valid_packets++;
+		// One segment of valid CRCs proves the sensor sends them: never bypass again
+		if (g.valid_packets >= kVospiCrcTrustedAfter) g.bypass = false;
+		return true;
+	}
+	if (g.bypass) return true;
+	if (g.consecutive_fails < 255u) g.consecutive_fails++;
+	if ((g.consecutive_fails >= kVospiCrcBypassAfter) && (g.valid_packets < kVospiCrcTrustedAfter))
+		g.bypass = true;
+	return false;
+}
+
+bool pec_gate_accept(PecGate& g, bool pec_ok) {
+	if (pec_ok) {
+		g.fails_in_row = 0;
+		g.ever_matched = true;
+		return true;
+	}
+	if (g.off) return true;
+	if (g.fails_in_row < 255u) g.fails_in_row++;
+	// Only a sensor whose PEC has never matched is read without it (e.g. another byte layout)
+	if ((g.fails_in_row >= kPecGiveUpAfter) && !g.ever_matched) {
+		g.off = true;
+		return true;
+	}
+	return false;
+}
+
 void gaussian_filter_160x120(uint16_t* buf) {
 	uint16_t prevRow[160];
 	uint16_t curRow[160];
@@ -279,14 +310,19 @@ void format_temp_int(char* out, size_t outSize, float val) {
 	snprintf(out, outSize, "%ld", static_cast<long>(rounded));
 }
 
-void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
+bool scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
 	uint16_t mn = 65535u;
 	uint16_t mx = 0u;
 	uint16_t mnPos = 0u;
 	uint16_t mxPos = 0u;
+	bool found = false;
 	if (buf && count > 0u) {
 		for (size_t i = 0; i < count; ++i) {
 			uint16_t v = buf[i];
+			// Raw 0 is never a Lepton reading (e.g. a damaged .DAT): skip it
+			if (v == 0u)
+				continue;
+			found = true;
 			if (v < mn) {
 				mn = v;
 				mnPos = static_cast<uint16_t>(i);
@@ -301,6 +337,7 @@ void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
 	out.max_val = mx;
 	out.min_pos = mnPos;
 	out.max_pos = mxPos;
+	return found;
 }
 
 uint16_t blend_rgb565(uint16_t bg, uint16_t fg, uint8_t alpha_num_of_8) {

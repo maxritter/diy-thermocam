@@ -16,6 +16,8 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
+#include <Arduino.h>
+
 /*################################# INCLUDES ##################################*/
 
 #include <tjpgd.h>

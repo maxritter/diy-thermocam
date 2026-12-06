@@ -16,6 +16,8 @@
 #ifndef COLORSCHEMES_H
 #define COLORSCHEMES_H
 
+#include <Arduino.h>
+
 /*################# PUBLIC CONSTANTS, VARIABLES & DATA TYPES ##################*/
 
 extern const byte colorMap_arctic[];

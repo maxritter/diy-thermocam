@@ -1,4 +1,6 @@
 #pragma once
+// Like the real Arduino.h, this shim is an umbrella header for its users
+// IWYU pragma: begin_exports
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
@@ -8,6 +10,7 @@
 #include <cctype>
 #include <algorithm>
 #include <string>
+// IWYU pragma: end_exports
 
 using byte = uint8_t;
 using word = uint16_t;
@@ -61,7 +64,12 @@ struct String {
 	String() = default;
 	String(const char* p) : s(p ? p : "") {}
 	String(const std::string& str) : s(str) {}
+	String(int v) : s(std::to_string(v)) {}
 	size_t length() const { return s.size(); }
+	String substring(size_t from, size_t to) const {
+		return (from >= s.size()) ? String() : String(s.substr(from, (to > from) ? (to - from) : 0));
+	}
+	bool operator>=(const String& o) const { return s >= o.s; }
 	const char* c_str() const { return s.c_str(); }
 	void toCharArray(char* buf, size_t bufsize) const {
 		if (!buf || bufsize == 0) return;
@@ -95,9 +103,31 @@ inline char* dtostrf(double val, signed char width, unsigned char prec, char* s)
 	return s;
 }
 
+// USB serial: `in` holds received bytes, `out` what the camera sent. `host` holds commands a
+// request/response host (Thermal Live Viewer) sends one at a time, each once `in` is empty.
 struct SimSerial {
+	std::string in;
+	std::string out;
+	std::string host;
 	void begin(unsigned long) {}
-	int available() { return 0; }
-	void clear() {}
+	int available() {
+		if (in.empty() && !host.empty()) {
+			in.push_back(host[0]);
+			host.erase(0, 1);
+		}
+		return static_cast<int>(in.size());
+	}
+	int peek() { return in.empty() ? -1 : static_cast<uint8_t>(in[0]); }
+	int read() {
+		if (in.empty()) return -1;
+		int c = static_cast<uint8_t>(in[0]);
+		in.erase(0, 1);
+		return c;
+	}
+	String readString() { String s(in); in.clear(); return s; }
+	size_t write(uint8_t b) { out.push_back(static_cast<char>(b)); return 1; }
+	size_t write(const uint8_t* p, size_t n) { out.append(reinterpret_cast<const char*>(p), n); return n; }
+	void flush() {}
+	void clear() { in.clear(); }
 };
 inline SimSerial Serial;
