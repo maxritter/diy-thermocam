@@ -16,6 +16,8 @@
 #ifndef LOADMENU_H
 #define LOADMENU_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void drawLoadMenu();

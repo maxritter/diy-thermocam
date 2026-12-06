@@ -88,18 +88,18 @@ function parseReleases(
           fileUrl: `https://github.com/maxritter/diy-thermocam/releases/download/${latest.tag}/firmware.hex`,
         }
       : {
-          version: '4.0.3',
-          tag: 'v4.0.3',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.3',
+          version: '4.0.4',
+          tag: 'v4.0.4',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.4',
           fileUrl:
-            'https://github.com/maxritter/diy-thermocam/releases/download/v4.0.3/firmware.hex',
+            'https://github.com/maxritter/diy-thermocam/releases/download/v4.0.4/firmware.hex',
         },
     legacy: legacy
       ? { version: legacy.v.join('.'), tag: legacy.tag, url: legacy.url }
       : {
-          version: '2.5.3',
-          tag: '2.5.3',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3',
+          version: '2.5.4',
+          tag: '2.5.4',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.4',
         },
   };
 }

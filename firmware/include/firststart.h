@@ -16,6 +16,8 @@
 #ifndef FIRSTSTART_H
 #define FIRSTSTART_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 boolean checkFirstStart();

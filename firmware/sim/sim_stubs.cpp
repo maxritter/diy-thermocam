@@ -25,15 +25,14 @@
 #include "sim_harness.h"
 
 #include <map>
-#include <set>
 
 SimRuntime g_sim;
 SimEEPROM EEPROM;
 SimTeensyClock Teensy3Clock;
 
 // Globals matching src/general/globalvariables.cpp
-char versionString[] = "4.0.3 (2026-12-05)";
-uint16_t fwVersion = 403;
+char versionString[] = "4.0.4 (2026-12-06)";
+uint16_t fwVersion = 404;
 
 static uint16_t s_bigA[320 * 240];
 static uint16_t s_bigB[320 * 240];

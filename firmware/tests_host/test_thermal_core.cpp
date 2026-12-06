@@ -1,5 +1,4 @@
 #include "tc_thermal_core.h"
-#include "tc_proto_v2.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -325,7 +324,29 @@ static void test_battery_gauge_and_limits() {
 	assert(!temp_limits_valid(0xFFFF, 0xFFFF));
 }
 
+// An all-zero VoSPI packet passes CRC-16 (it maps to line 0) and the spotmeter can answer 0.
+// Raw 0 must never become a min/max or spot value: it would show as -273.15.
+static void test_raw_zero_never_shown() {
+	std::vector<uint16_t> small(SMALL_PIXELS, 30000);
+	small[5] = 31000;
+	for (int i = 0; i < 160; ++i) small[400 + i] = 0; // one zeroed line
+	MinMaxStats st{};
+	assert(scan_min_max(small.data(), small.size(), st));
+	assert(st.min_val == 30000 && st.max_val == 31000 && st.max_pos == 5);
+	assert(st.min_pos != 400);
+
+	std::vector<uint16_t> zeros(SMALL_PIXELS, 0);
+	MinMaxStats none{};
+	assert(!scan_min_max(zeros.data(), zeros.size(), none));
+
+	assert(spotmeter_to_celsius(0, true, 24.5f) == 24.5f);
+	assert(spotmeter_to_celsius(0, false, 24.5f) == 24.5f);
+	assert(std::fabs(spotmeter_to_celsius(29815, true, 0.0f) - 25.0f) < 0.01f);  // 298.15 K
+	assert(std::fabs(spotmeter_to_celsius(5232, false, 0.0f) - 250.05f) < 0.05f); // low gain
+}
+
 int main() {
+	test_raw_zero_never_shown();
 	run_proto_v2_tests();
 	test_battery_gauge_and_limits();
 	test_temp_and_float_format();

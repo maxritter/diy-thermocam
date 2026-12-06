@@ -108,6 +108,15 @@ struct SimRuntime {
 
 extern SimRuntime g_sim;
 
+// Live HUD log: a blended box, or the ink extent of one printed string (inclusive screen pixels)
+struct SimHudItem {
+	bool isText;
+	int x0, y0, x1, y1;
+	std::string text;
+};
+void sim_hud_log_start();
+std::vector<SimHudItem> sim_hud_log_stop();
+
 // Virtual SD filesystem helpers for host UI tests
 void sim_sd_clear();
 void sim_sd_add_dat_image(const std::string& filename, uint16_t fill_raw = 30500u);

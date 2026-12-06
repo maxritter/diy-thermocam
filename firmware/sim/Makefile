@@ -32,6 +32,10 @@ $(TEST_TARGET): sim_tests.cpp $(COMMON_SRCS)
 test: $(TEST_TARGET)
 	./$(TEST_TARGET)
 
+# Host compile commands (directory<TAB>file<TAB>command) for ../tools/compile_commands.py
+print-host-commands:
+	@$(foreach f,sim_main.cpp sim_tests.cpp $(COMMON_SRCS),printf '%s\t%s\t%s\n' "$(CURDIR)" "$(f)" "$(CXX) $(CXXFLAGS) -c $(f)";)
+
 screenshots: $(TARGET)
 	./$(TARGET) --screenshot-all out
 
@@ -39,4 +43,4 @@ clean:
 	rm -f $(TARGET) $(TEST_TARGET)
 	rm -rf out
 
-.PHONY: all test screenshots clean
+.PHONY: all test screenshots clean print-host-commands

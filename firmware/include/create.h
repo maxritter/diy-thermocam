@@ -16,6 +16,8 @@
 #ifndef CREATE_H
 #define CREATE_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void boxFilter();

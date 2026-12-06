@@ -1,6 +1,6 @@
 # User manual
 
-For DIY-Thermocam V3 and V4 on [firmware 4.0.3](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.3) (Teensy 4.1). V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.3](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3).
+For DIY-Thermocam V3 and V4 on [firmware 4.0.4](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.4) (Teensy 4.1). V1 and V2 cameras (Teensy 3.2 / 3.6) use [firmware 2.5.4](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.4).
 
 ## Charging and power
 

@@ -16,6 +16,8 @@
 #ifndef GUI_H
 #define GUI_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 enum UiPillStyle : uint8_t {

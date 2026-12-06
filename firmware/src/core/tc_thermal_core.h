@@ -28,6 +28,10 @@ static constexpr size_t DAT_SIZE_LEPTON3_BIG   = 38805;
 float celsius_to_fahrenheit(float tc);
 float fahrenheit_to_celsius(float tf);
 float raw_to_temp(uint16_t raw, float slope, bool fahrenheit);
+
+// Radiometric spotmeter (RAD 0x4ED0) reading in K (0.01 K/LSB high gain, 0.1 K/LSB low gain) to C.
+// A raw 0 or an implausible reading returns last_c instead.
+float spotmeter_to_celsius(uint16_t raw_kelvin, bool high_gain, float last_c);
 uint16_t temp_to_raw(float temp, float slope, bool fahrenheit);
 
 // Fixed float formatting (fixes -1 < x < 0 dropped minus sign bug)
@@ -90,7 +94,8 @@ struct MinMaxStats {
 	uint16_t min_pos = 0;
 	uint16_t max_pos = 0;
 };
-void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out);
+// Skips raw 0; returns false (out left at its 65535/0 defaults) when no pixel is non-zero
+bool scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out);
 
 // Fast integer colorization with min==max divide-by-zero guard + hot/cold isotherm
 void convert_colors_u16(

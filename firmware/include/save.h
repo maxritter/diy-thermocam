@@ -16,6 +16,8 @@
 #ifndef SAVE_H
 #define SAVE_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void createSDName(char* filename, boolean folder = false);

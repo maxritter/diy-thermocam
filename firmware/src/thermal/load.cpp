@@ -297,8 +297,8 @@ bool yearChoose(char *filename)
 		if (years[i])
 			yearnum = yearnum + 1;
 	}
-	//Create an array for those years
-	int Years[yearnum];
+	//Create an array for those years (at most the 50 checked above)
+	int Years[50];
 	yearnum = 0;
 	//Add them in descending order
 	for (int i = 49; i >= 0; i--)

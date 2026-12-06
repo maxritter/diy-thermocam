@@ -445,8 +445,7 @@ float lepton_spotTemp() {
 	byte response[8] = {};
 	if (lepton_i2cReadDataRegister(response, 8) < 2) return s_lastSpotTempC;
 	uint16_t raw = (static_cast<uint16_t>(response[0]) << 8) | response[1];
-	float t = static_cast<float>(raw) * ((leptonGainMode == lepton_gain_high) ? 0.01f : 0.1f);
-	s_lastSpotTempC = t - 273.15f;
+	s_lastSpotTempC = tc_core::spotmeter_to_celsius(raw, leptonGainMode == lepton_gain_high, s_lastSpotTempC);
 	return s_lastSpotTempC;
 }
 

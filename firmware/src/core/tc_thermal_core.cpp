@@ -4,7 +4,6 @@
 
 #include "tc_thermal_core.h"
 #include "tc_proto_v2.h"
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -87,6 +86,13 @@ float raw_to_temp(uint16_t raw, float slope, bool fahrenheit) {
 	return temp;
 }
 
+float spotmeter_to_celsius(uint16_t raw_kelvin, bool high_gain, float last_c) {
+	if (raw_kelvin == 0u) return last_c;
+	float c = static_cast<float>(raw_kelvin) * (high_gain ? 0.01f : 0.1f) - 273.15f;
+	// Same plausibility window as the V1/V2 firmware spotmeter read
+	return ((c >= -60.0f) && (c <= 600.0f)) ? c : last_c;
+}
+
 uint16_t temp_to_raw(float temp, float slope, bool fahrenheit) {
 	if (fahrenheit) {
 		temp = fahrenheit_to_celsius(temp);
@@ -158,13 +164,18 @@ void build_rgb565_lut(const uint8_t* color_map, uint16_t color_elements, uint16_
 	}
 }
 
-void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
+bool scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
 	uint16_t mn = 65535;
 	uint16_t mx = 0;
 	uint16_t mn_pos = 0;
 	uint16_t mx_pos = 0;
+	bool found = false;
 	for (size_t i = 0; i < count; ++i) {
 		uint16_t v = buf[i];
+		//Raw 0 is never a Lepton reading (an all-zero packet passes CRC-16): skip it
+		if (v == 0u)
+			continue;
+		found = true;
 		if (v < mn) {
 			mn = v;
 			mn_pos = static_cast<uint16_t>(i);
@@ -178,6 +189,7 @@ void scan_min_max(const uint16_t* buf, size_t count, MinMaxStats& out) {
 	out.max_val = mx;
 	out.min_pos = mn_pos;
 	out.max_pos = mx_pos;
+	return found;
 }
 
 void convert_colors_u16(

@@ -16,6 +16,8 @@
 #ifndef THERMAL_H
 #define THERMAL_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void buttonIRQ();

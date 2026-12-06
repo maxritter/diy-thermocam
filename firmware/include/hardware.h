@@ -16,6 +16,8 @@
 #ifndef HARDWARE_H
 #define HARDWARE_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void t4_direct_write_low(volatile uint32_t *base, uint32_t mask);

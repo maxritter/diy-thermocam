@@ -23,6 +23,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Update dialog date:** the release date reads day first, such as 5 Dec 2026, like the rest of Studio.
 - **Save error:** when Studio may not write to the captures folder (a read-only drive, missing permission or a macOS privacy block), the message now says so instead of calling the folder read-only.
 
+## [4.0.4] - 2026-12-06
+
+### Fixed
+- **Hottest and coldest labels:** The labels now sit beside their marker instead of under it, so they no longer cover the center crosshair, the spot temperature, each other or the other marker. Near the color bar or the screen edges they move to the free side, and their darker box keeps the text readable on hot or cold areas.
+- **No more -273.15 °C:** A pixel or spot reading without a value (an empty sensor packet) is ignored, so the color scale, the hottest and coldest point and the spot temperature keep their last good value.
+
 ## [4.0.3] - 2026-12-05
 
 ### Changed
@@ -129,8 +135,16 @@ Major release unifying firmware, desktop software, KiCad 10 hardware, parametric
 ## [3.0.0] - 2021-06-04
 - Initial DIY-Thermocam V3 (Teensy 4.1) firmware release ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/3.0.0)).
 
+## [2.5.4] - 2026-12-06 (V1 & V2 — Teensy 3.2 / 3.6)
+- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.4), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
+- **Wrong temperatures for a split second:** A frame the camera could not read completely from the Lepton was still measured, so the color scale and the hottest point jumped to wild values. Such a frame is now skipped and the last good one stays on screen. The Lepton packet check can no longer switch itself off after a burst of errors.
+- **Readable labels:** Text boxes cover their whole text in live mode and in the video recording overlays. The hottest and coldest labels sit beside their marker, clear of the crosshair, the spot temperature and each other, on a darker box.
+- **Spot sensor checksum:** The MLX90614 reading is checked with its checksum; a corrupted reading is read again or skipped.
+- **Saving after a failed sensor read:** The camera shows "Save failed" after about 3 s instead of staying on "SAVING", Studio and the Thermal Live Viewer get an error instead of an old or incomplete frame, and no stray JPEG is left behind.
+- **No more -273.15:** Pixels and temperature points without a value are no longer shown as -273.15, and menus keep their picture when a read fails.
+
 ## [2.5.3] - 2026-12-05 (V1 & V2 — Teensy 3.2 / 3.6)
-- Latest release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
+- Previous release for DIY-Thermocam V1 and V2 ([GitHub Release](https://github.com/maxritter/diy-thermocam/releases/tag/2.5.3), source on branch [`v2.4.x`](https://github.com/maxritter/diy-thermocam/tree/v2.4.x/Firmware_V2)).
 - **Gallery "Find" crash:** A file or folder whose name has an out-of-range date or time (for example month 13 or hour 99) could crash the camera. Such entries are now skipped.
 - **Gallery and live temperature points:** Leaving the Gallery restores your own temperature points. Out-of-range points from USB or a damaged `.DAT` file are dropped instead of reading past the image buffer.
 - **Saved settings are range-checked:** The hot/cold level and color and the combined-mode alignment offsets are checked when loaded, so corrupted values can no longer overwrite memory.

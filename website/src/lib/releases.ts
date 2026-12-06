@@ -13,12 +13,12 @@ export const FALLBACK_RELEASES: FirmwareReleases = {
     url: `${SITE.releasesUrl}/tag/studio-v1.2.0`,
   },
   latest: {
-    version: '4.0.3',
-    tag: 'v4.0.3',
-    url: `${SITE.releasesUrl}/tag/v4.0.3`,
-    fileUrl: `${SITE.releasesUrl}/download/v4.0.3/firmware.hex`,
+    version: '4.0.4',
+    tag: 'v4.0.4',
+    url: `${SITE.releasesUrl}/tag/v4.0.4`,
+    fileUrl: `${SITE.releasesUrl}/download/v4.0.4/firmware.hex`,
   },
-  legacy: { version: '2.5.3', tag: '2.5.3', url: `${SITE.releasesUrl}/tag/2.5.3` },
+  legacy: { version: '2.5.4', tag: '2.5.4', url: `${SITE.releasesUrl}/tag/2.5.4` },
 };
 
 interface GhRelease {

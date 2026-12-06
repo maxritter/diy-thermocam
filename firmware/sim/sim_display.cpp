@@ -3,6 +3,8 @@
 #include <globalvariables.h>
 #include <display.h>
 #include "sim_harness.h"
+#include <algorithm>
+#include <vector>
 
 // Host 320x240 RGB565 framebuffer
 uint16_t sim_fb[320 * 240];
@@ -30,6 +32,29 @@ static inline void putPx(int x, int y, word color) {
 	if (x >= 0 && x < 320 && y >= 0 && y < 240) {
 		activeBuf()[y * 320 + x] = color;
 	}
+}
+
+// HUD log: blended boxes and the ink extent of each printed string, in screen pixels
+static bool s_hudLogOn = false;
+static std::vector<SimHudItem> s_hudLog;
+static bool s_inkActive = false;
+static SimHudItem s_ink;
+
+static void inkPx(int x, int y) {
+	if (!s_inkActive) return;
+	if (s_ink.x1 < s_ink.x0) { s_ink.x0 = s_ink.x1 = x; s_ink.y0 = s_ink.y1 = y; return; }
+	s_ink.x0 = std::min(s_ink.x0, x); s_ink.y0 = std::min(s_ink.y0, y);
+	s_ink.x1 = std::max(s_ink.x1, x); s_ink.y1 = std::max(s_ink.y1, y);
+}
+
+void sim_hud_log_start() {
+	s_hudLog.clear();
+	s_hudLogOn = true;
+}
+
+std::vector<SimHudItem> sim_hud_log_stop() {
+	s_hudLogOn = false;
+	return s_hudLog;
 }
 
 void display_waitDmaComplete() {}
@@ -266,8 +291,10 @@ void display_printChar(byte c, int x, int y) {
 				for (byte i = 0; i < 8; i++) {
 					int px = bx + i;
 					if (px >= 0 && px < 320) {
-						if ((ch & (1u << (7 - i))) != 0)
+						if ((ch & (1u << (7 - i))) != 0) {
+							inkPx(px, py);
 							row[px] = fgColor;
+						}
 						else if (!transparent)
 							row[px] = bgColor;
 					}
@@ -283,10 +310,14 @@ void display_print(char* st, int x, int y, int) {
 	int stl = static_cast<int>(std::strlen(st));
 	if (x == RIGHT) x = 320 - (stl * cfont.x_size);
 	if (x == CENTER) x = (320 - (stl * cfont.x_size)) / 2;
+	s_inkActive = s_hudLogOn && display_writeToImage;
+	s_ink = {true, 0, 0, -1, -1, st};
 	for (int i = 0; i < stl; i++) {
 		display_printChar(static_cast<byte>(st[i]), x, y);
 		x += cfont.x_size;
 	}
+	if (s_inkActive && s_ink.x1 >= s_ink.x0) s_hudLog.push_back(s_ink);
+	s_inkActive = false;
 }
 
 void display_print(String st, int x, int y, int deg) {
@@ -371,6 +402,7 @@ void display_blendRect(int x, int y, int w, int h, word color, uint8_t alpha_num
 	if (x + w > 320) w = 320 - x;
 	if (y + h > 240) h = 240 - y;
 	if (w <= 0 || h <= 0) return;
+	if (s_hudLogOn) s_hudLog.push_back({false, x, y, x + w - 1, y + h - 1, ""});
 	uint32_t a = (alpha_num_of_8 > 8) ? 8u : alpha_num_of_8;
 	uint32_t inv = 8u - a;
 	uint32_t sr = (color >> 11) & 0x1Fu;

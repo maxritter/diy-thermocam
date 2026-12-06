@@ -1,4 +1,6 @@
 #pragma once
+// Like the real Arduino.h, this shim is an umbrella header for its users
+// IWYU pragma: begin_exports
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
@@ -8,6 +10,7 @@
 #include <cctype>
 #include <algorithm>
 #include <string>
+// IWYU pragma: end_exports
 
 using byte = uint8_t;
 using word = uint16_t;

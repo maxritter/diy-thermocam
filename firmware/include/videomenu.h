@@ -16,6 +16,8 @@
 #ifndef VIDEOMENU_H
 #define VIDEOMENU_H
 
+#include <Arduino.h>
+
 /*########################## PUBLIC PROCEDURES ################################*/
 
 void drawVideoModeMenu();

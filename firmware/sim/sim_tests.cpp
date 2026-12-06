@@ -13,6 +13,8 @@
 #include <videomenu.h>
 #include <perf.h>
 #include <tc_thermal_core.h>
+#include <livemode.h>
+#include <temperature.h>
 #include "sim_harness.h"
 
 #include <cstdio>
@@ -853,7 +855,126 @@ static void test_firmware_update_menu_cancel_and_confirm() {
 		"expected Yes to invoke enterBootloaderMode() once");
 }
 
+// Live HUD: every string inside the box blended before it, and the min/max labels beside their
+// marker, never on the marker, the centre spot reticle or the spot temperature pill, and always
+// on-screen clear of the top/bottom pills and the colour bar.
+static bool hud_overlap(const SimHudItem& a, int x0, int y0, int x1, int y1) {
+	return a.x0 <= x1 && x0 <= a.x1 && a.y0 <= y1 && y0 <= a.y1;
+}
+
+static const SimHudItem* hud_box_before(const std::vector<SimHudItem>& log, size_t idx) {
+	for (size_t i = idx; i-- > 0;)
+		if (!log[i].isText) return &log[i];
+	return nullptr;
+}
+
+static size_t hud_find_text(const std::vector<SimHudItem>& log, const std::string& text) {
+	for (size_t i = 0; i < log.size(); ++i)
+		if (log[i].isText && log[i].text == text) return i;
+	return log.size();
+}
+
+static void test_live_hud_labels_clear_of_reticle() {
+	const char* T = "live_hud_labels_clear_of_reticle";
+	const int pts[][2] = {
+		{160, 120}, {170, 120}, {150, 112}, {160, 132}, {160, 150}, {176, 140}, {140, 104},
+		{0, 0}, {318, 0}, {0, 238}, {318, 228}, {258, 120}, {300, 120}, {160, 2}, {160, 236},
+		{100, 60}, {240, 200},
+	};
+	for (int f = 0; f <= 1; ++f) {
+		for (const auto& p : pts) {
+			reset_ui_state();
+			showMenu = showMenu_disabled;
+			minMaxPoints = minMaxPoints_both;
+			tempFormat = f ? tempFormat_fahrenheit : tempFormat_celcius;
+			const float lo = -20.0f, hi = 380.0f;
+			minValue = minTempVal = static_cast<uint16_t>(std::lround((lo + 273.15f) / leptonCalSlope));
+			maxValue = maxTempVal = static_cast<uint16_t>(std::lround((hi + 273.15f) / leptonCalSlope));
+			spotTemp = f ? 716.0f : 380.0f;
+			const int minX = (p[0] < 160) ? 250 : 30, minY = 200;
+			minTempPos = static_cast<uint16_t>((minY / 2) * 160 + minX / 2);
+			maxTempPos = static_cast<uint16_t>((p[1] / 2) * 160 + p[0] / 2);
+
+			sim_hud_log_start();
+			displayInfos();
+			std::vector<SimHudItem> log = sim_hud_log_stop();
+
+			for (size_t i = 0; i < log.size(); ++i) {
+				if (!log[i].isText) continue;
+				const SimHudItem* b = hud_box_before(log, i);
+				const SimHudItem& t = log[i];
+				check(b && t.x0 > b->x0 && t.x1 < b->x1 && t.y0 > b->y0 && t.y1 < b->y1, T,
+					"text \"" + t.text + "\" not inside its box");
+			}
+
+			char spot[16], lbl[2][12];
+			floatToChar(spot, spotTemp);
+			std::strcat(spot, f ? "F" : "C");
+			floatToChar(lbl[0], rawToTemp(minTempVal));
+			floatToChar(lbl[1], rawToTemp(maxTempVal));
+			size_t spotIdx = hud_find_text(log, spot);
+			check(spotIdx < log.size(), T, std::string("spot text missing: ") + spot);
+			const SimHudItem* pill = hud_box_before(log, spotIdx);
+			const int at[2][2] = {{minX, minY}, {p[0], p[1]}};
+			for (int k = 0; k < 2; ++k) {
+				size_t idx = hud_find_text(log, lbl[k]);
+				check(idx < log.size(), T, std::string("label missing: ") + lbl[k]);
+				const SimHudItem* b = hud_box_before(log, idx);
+				int mx = at[k][0], my = at[k][1];
+				bool onMarker = hud_overlap(*b, mx - 4, my - 4, mx + 4, my + 4);
+				bool onReticle = hud_overlap(*b, 144, 104, 175, 135);
+				bool onPill = hud_overlap(*b, pill->x0, pill->y0, pill->x1, pill->y1);
+				bool offArea = b->x0 < 2 || b->x1 > 261 || b->y0 < 22 || b->y1 > 217;
+				char detail[160];
+				std::snprintf(detail, sizeof(detail), "label %s for marker (%d,%d): box x %d..%d y %d..%d%s%s%s%s",
+					lbl[k], mx, my, b->x0, b->x1, b->y0, b->y1, onMarker ? " ON MARKER" : "",
+					onReticle ? " ON RETICLE" : "", onPill ? " ON SPOT PILL" : "", offArea ? " OFF AREA" : "");
+				check(!onMarker && !onReticle && !onPill && !offArea, T, detail);
+			}
+		}
+	}
+}
+
+// Close min/max markers: neither label may cover either marker
+static void test_live_hud_labels_avoid_the_other_marker() {
+	const char* T = "live_hud_labels_avoid_the_other_marker";
+	const int pairs[][4] = {{60, 100, 76, 100}, {76, 100, 60, 100}, {120, 60, 120, 76}, {200, 180, 214, 186}};
+	for (const auto& p : pairs) {
+		reset_ui_state();
+		showMenu = showMenu_disabled;
+		minMaxPoints = minMaxPoints_both;
+		tempFormat = tempFormat_celcius;
+		minValue = minTempVal = static_cast<uint16_t>(std::lround((12.5f + 273.15f) / leptonCalSlope));
+		maxValue = maxTempVal = static_cast<uint16_t>(std::lround((56.03f + 273.15f) / leptonCalSlope));
+		spotTemp = 17.24f;
+		minTempPos = static_cast<uint16_t>((p[1] / 2) * 160 + p[0] / 2);
+		maxTempPos = static_cast<uint16_t>((p[3] / 2) * 160 + p[2] / 2);
+
+		sim_hud_log_start();
+		displayInfos();
+		std::vector<SimHudItem> log = sim_hud_log_stop();
+
+		char lbl[2][12];
+		floatToChar(lbl[0], rawToTemp(minTempVal));
+		floatToChar(lbl[1], rawToTemp(maxTempVal));
+		for (int k = 0; k < 2; ++k) {
+			size_t idx = hud_find_text(log, lbl[k]);
+			check(idx < log.size(), T, std::string("label missing: ") + lbl[k]);
+			const SimHudItem* b = hud_box_before(log, idx);
+			for (int m = 0; m < 2; ++m) {
+				int mx = p[m * 2], my = p[m * 2 + 1];
+				char detail[160];
+				std::snprintf(detail, sizeof(detail), "label %s: box x %d..%d y %d..%d covers marker (%d,%d)",
+					lbl[k], b->x0, b->x1, b->y0, b->y1, mx, my);
+				check(!hud_overlap(*b, mx - 4, my - 4, mx + 4, my + 4), T, detail);
+			}
+		}
+	}
+}
+
 int main() {
+	run_test("live_hud_labels_clear_of_reticle", test_live_hud_labels_clear_of_reticle);
+	run_test("live_hud_labels_avoid_the_other_marker", test_live_hud_labels_avoid_the_other_marker);
 	run_test("gallery_menu_idle_and_back", test_gallery_menu_idle_and_back);
 	run_test("gallery_images_no_infinite_refresh_xpt2046", test_gallery_images_no_infinite_refresh_xpt2046);
 	run_test("gallery_images_navigation_and_center_tap", test_gallery_images_navigation_and_center_tap);

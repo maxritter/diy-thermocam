@@ -279,7 +279,8 @@ void tempPointFunction(bool remove)
 void limitValues()
 {
 	tc_core::MinMaxStats st{};
-	tc_core::scan_min_max(smallBuffer, 19200, st);
+	if (!tc_core::scan_min_max(smallBuffer, 19200, st))
+		return;
 	minValue = st.min_val;
 	maxValue = st.max_val;
 	minTempVal = st.min_val;
@@ -350,7 +351,8 @@ void convertColors(bool small)
 void refreshMinMax()
 {
 	tc_core::MinMaxStats st{};
-	tc_core::scan_min_max(smallBuffer, tc_core::SMALL_PIXELS, st);
+	if (!tc_core::scan_min_max(smallBuffer, tc_core::SMALL_PIXELS, st))
+		return;
 	minTempPos = st.min_pos;
 	minTempVal = st.min_val;
 	maxTempPos = st.max_pos;

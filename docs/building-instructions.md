@@ -135,7 +135,7 @@ Solder the display header onto the assembled main board, plug in the modules, cl
 
 - Connect USB-C to a port or powered hub rated **1.5 A or more** (the camera's USB input limit is 1.3 A nominal, up to 1.45 A worst case; a 500 mA hub port can cut out) and switch the camera on.
 - In [Studio](https://www.diy-thermocam.net/software/#download), open **Camera › Update firmware…**.
-- Choose the `firmware.hex` file from the [latest firmware release](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.3). Studio restarts the camera.
+- Choose the `firmware.hex` file from the [latest firmware release](https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.4). Studio restarts the camera.
 
 <!-- studio-download -->
 
