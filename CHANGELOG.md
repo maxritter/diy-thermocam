@@ -4,6 +4,11 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.2.1] - 2026-12-06
+
+### Fixed
+- **Live image after a firmware update:** After Studio updated the camera's firmware, it said the camera was connected again, but the live image stayed frozen and the Camera page kept showing the old version until you reconnected by hand. Studio now opens the camera again by itself, and a camera that is still restarting is retried quietly.
+
 ## [Studio 1.2.0] - 2026-12-06
 
 ### Added

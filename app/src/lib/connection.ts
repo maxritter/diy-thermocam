@@ -52,7 +52,9 @@ export type ConnEvent =
   /** Try again on a busy or permission card. */
   | { type: "retry" }
   /** The development control's replug of the demo camera. */
-  | { type: "replug" };
+  | { type: "replug" }
+  /** Open a lost camera's port again now; a failure keeps it lost, without a message. */
+  | { type: "reopen"; port: string };
 
 export type Effect =
   | { type: "connect"; port: string }
@@ -127,6 +129,8 @@ export function step(m: Machine, ev: ConnEvent): { machine: Machine; effects: Ef
       return connecting(m, DEMO_PORT);
     case "replug":
       return s.name === "lost" && s.kind === "demo" ? connecting(m, DEMO_PORT, true) : same(m);
+    case "reopen":
+      return s.name === "lost" && s.port === ev.port ? connecting(m, ev.port, true) : same(m);
     case "connected":
       if (s.name !== "connecting" || s.port !== ev.port) return same(m);
       return {
@@ -214,6 +218,11 @@ export interface Connection {
   dispatch(ev: ConnEvent): void;
   /** Connects `port` as if chosen, and settles when that attempt does. */
   connectNow(port: string): Promise<void>;
+  /**
+   * Opens `port` again after the backend released it behind the machine's back (a firmware
+   * update restarts the camera under the same port name): the old session counts as ended.
+   */
+  reconnect(port: string): Promise<void>;
 }
 
 /** The machine with its effects run: connect, disconnect and messages. */
@@ -241,6 +250,17 @@ export function createConnection(deps: ConnectionDeps): Connection {
         conn.dispatch({ type: "choose", port });
         const s = machine.state;
         if (s.name === "streaming" && s.port === port) settle(port, null);
+      });
+    },
+    reconnect(port) {
+      const s = machine.state;
+      if (s.name === "streaming" && s.port === port) conn.dispatch({ type: "unplugged" });
+      if (machine.state.name !== "lost" || machine.state.port !== port) {
+        return conn.connectNow(port);
+      }
+      return new Promise<void>((resolve, reject) => {
+        waiters.set(port, [...(waiters.get(port) ?? []), { resolve, reject }]);
+        conn.dispatch({ type: "reopen", port });
       });
     },
     dispatch(ev) {

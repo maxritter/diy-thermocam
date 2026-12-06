@@ -76,9 +76,9 @@ function parseReleases(
     studio: studio
       ? { version: studio.v.join('.'), tag: studio.tag, url: studio.url }
       : {
-          version: '1.2.0',
-          tag: 'studio-v1.2.0',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/studio-v1.2.0',
+          version: '1.2.1',
+          tag: 'studio-v1.2.1',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/studio-v1.2.1',
         },
     latest: latest
       ? {

@@ -1230,7 +1230,7 @@ export function App(): React.JSX.Element {
             liveMaterial={{ emissivity: rad.emissivity, reflected_c: rad.reflected_temp_c }}
             onDisconnect={() => conn.dispatch({ type: "disconnect" })}
             onUseDemo={() => conn.dispatch({ type: "demo" })}
-            onReconnect={(p) => conn.connectNow(p)}
+            onReconnect={(p) => conn.reconnect(p)}
             onOpenFirmwareUpdate={openCameraFirmwareUpdate}
             firmwareUpdateState={camFwState}
             correction={{

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   type ConnEvent,
+  createConnection,
   DEMO_PORT,
   type Effect,
   initialConnection,
@@ -277,5 +278,47 @@ describe("connection rules", () => {
     const m = run([ports([CAM])]).m;
     expect(step(m, { type: "connected", port: CAM2 }).machine).toBe(m);
     expect(step(m, { type: "failed", port: CAM2, kind: "busy", detail: "" }).machine).toBe(m);
+  });
+});
+
+describe("after a firmware update", () => {
+  test("reconnecting the same port opens it again, it does not reuse the released session", async () => {
+    const opened: string[] = [];
+    const conn = createConnection({
+      connect: async (port) => {
+        opened.push(port);
+      },
+      disconnect: async () => {},
+      notify: () => {},
+    });
+    await conn.connectNow(CAM);
+    expect(opened).toEqual([CAM]);
+    // The flash released the port behind the machine's back; the camera returns under the same
+    // name. Reconnecting must open it again, or Studio shows the old image and firmware version.
+    await conn.reconnect(CAM);
+    expect(opened).toEqual([CAM, CAM]);
+    expect(conn.get().state).toEqual({ name: "streaming", port: CAM, kind: "camera" });
+  });
+
+  test("a failed reopen leaves the camera lost, so the next try can still open it", async () => {
+    let fail = true;
+    const messages: string[] = [];
+    const conn = createConnection({
+      connect: async () => {
+        if (fail) throw { kind: "not_found", detail: "still restarting" };
+      },
+      disconnect: async () => {},
+      notify: (text) => messages.push(text),
+    });
+    fail = false;
+    await conn.connectNow(CAM);
+    fail = true;
+    await expect(conn.reconnect(CAM)).rejects.toBeDefined();
+    expect(conn.get().state.name).toBe("lost");
+    // While the camera restarts a failed try is expected: no error message.
+    expect(messages).toEqual([]);
+    fail = false;
+    await conn.reconnect(CAM);
+    expect(conn.get().state.name).toBe("streaming");
   });
 });
