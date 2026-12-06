@@ -9,6 +9,8 @@ export default defineConfig({
   site: 'https://www.diy-thermocam.net',
   trailingSlash: 'always',
   output: 'static',
+  /* Starlight 0.36 forced :where() scoping site-wide and the design's cascade depends on it; Starlight 0.43 no longer does. */
+  scopedStyleStrategy: 'where',
   integrations: [
     starlight({
       title: 'DIY-Thermocam Docs',

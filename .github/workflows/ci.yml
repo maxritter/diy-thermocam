@@ -189,7 +189,12 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      - name: Install, lint, typecheck & build Astro 5 website
+      # Astro 7 refuses to start on Node older than 22.23.4.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+
+      - name: Install, lint, typecheck & build Astro 7 website
         working-directory: website
         run: |
           bun install --frozen-lockfile

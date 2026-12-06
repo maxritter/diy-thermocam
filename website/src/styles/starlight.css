@@ -70,7 +70,7 @@ site-search button[data-open-modal]:hover { border-color: var(--border-strong); 
 .social-icons::after { border-color: var(--border) !important; }
 
 /* Phone header: square menu button and "On this page" toggle, like the rest of the site. */
-starlight-menu-button button { border-radius: var(--radius); background: var(--surface-2); color: var(--text); box-shadow: none; border: 1px solid var(--border); }
+.sl-menu-button { border-radius: var(--radius); background: var(--surface-2); color: var(--text); box-shadow: none; border: 1px solid var(--border); }
 mobile-starlight-toc summary, .mobile-preferences, mobile-starlight-toc .toggle { border-radius: var(--radius); }
 mobile-starlight-toc .toggle { font: 500 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; }
 
@@ -106,7 +106,8 @@ h1#_top { font: 400 clamp(36px, 4vw, 48px)/1.08 var(--font-pixel); letter-spacin
 .sl-markdown-content a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .sl-markdown-content code:not(pre code) { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.05em 0.35em; font-size: 0.86em; }
 .sl-markdown-content table { display: table; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; border-collapse: collapse; }
-.sl-markdown-content th { background: transparent; color: var(--dim); font: 500 11.5px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; text-align: left; border-bottom: 1px solid var(--border); }
+/* Headers stay left even over right-aligned columns; !important beats the inline text-align the Markdown renderer writes. */
+.sl-markdown-content th { background: transparent; color: var(--dim); font: 500 11.5px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; text-align: left !important; border-bottom: 1px solid var(--border); }
 .sl-markdown-content td, .sl-markdown-content th { border: 0; border-bottom: 1px solid var(--border); padding: 10px 12px 10px 0; vertical-align: top; }
 .sl-markdown-content img { border: 1px solid var(--border); border-radius: var(--radius-lg); }
 

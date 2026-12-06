@@ -1,5 +1,5 @@
 # Monorepo Netlify configuration for https://www.diy-thermocam.net
-# Builds the unified Astro 5 + Starlight + Pagefind + Tailwind CSS v4 site in website/ with Bun.
+# Builds the unified Astro 7 + Starlight + Pagefind + Tailwind CSS v4 site in website/ with Bun.
 
 [build]
   base = "website"
@@ -10,9 +10,9 @@
   # build Netlify sets CACHED_COMMIT_REF to COMMIT_REF, and then it must build.
   ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../docs ../hardware/bom ../netlify.toml"
 
-# Astro 5 needs Node 18.20.8 or newer; this overrides the NODE_VERSION left in the dashboard from the Gatsby site.
+# Astro 7 needs Node 22.23.4 or newer; this overrides the NODE_VERSION left in the dashboard from the Gatsby site.
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "22.23.5"
 
 [[redirects]]
   from = "/images/icon.png"

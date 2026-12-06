@@ -1,6 +1,6 @@
 # DIY-Thermocam Website
 
-Astro 5 + Starlight source for [www.diy-thermocam.net](https://www.diy-thermocam.net).
+Astro 7 + Starlight source for [www.diy-thermocam.net](https://www.diy-thermocam.net). Astro 7 needs Node.js 22.23.4 or newer.
 
 Technical pages read directly from `../docs/` and `../hardware/bom/bom.csv` at build time.
 
