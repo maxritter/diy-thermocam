@@ -47,6 +47,8 @@ export type ConnEvent =
   | { type: "failed"; port: string; kind: ConnErrorKind | string; detail: string }
   /** `camera-disconnected`, or the development control's unplug. */
   | { type: "unplugged" }
+  /** The camera intentionally exited the USB session (touchscreen hold or bootloader reboot). */
+  | { type: "camera_exited" }
   /** A person chose Disconnect. */
   | { type: "disconnect" }
   /** Try again on a busy or permission card. */
@@ -173,6 +175,14 @@ export function step(m: Machine, ev: ConnEvent): { machine: Machine; effects: Ef
           machine: { ...m, state: { name: "lost", port: s.port, kind: s.kind } },
           effects: [],
         };
+      }
+      return same(m);
+    case "camera_exited":
+      // The user switched the camera back to standalone mode (or it rebooted to HalfKay):
+      // drop to "none" rather than "lost" so the 2 s port poll never hijacks the camera back
+      // out of its on-device menu while USB stays plugged in.
+      if (s.name === "streaming" || s.name === "connecting") {
+        return { machine: { ...m, state: { name: "none" }, lostPolls: 0 }, effects: [] };
       }
       return same(m);
     case "disconnect":

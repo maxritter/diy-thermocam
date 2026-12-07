@@ -4,6 +4,23 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.2.2] - 2026-12-07
+
+### Fixed
+- **Camera menu stay-in after exiting USB PC mode:** When you hold the camera touchscreen to leave USB PC mode (`EVT_SESSION_EXIT` reason `user_touch`), Studio now releases the serial port and stays disconnected with a **Reconnect** action instead of auto-reconnecting 6 seconds later and pulling the camera back out of its menu.
+- **Bootloader reboot notice:** Entering HalfKay update mode no longer shows a spurious "Thermocam unplugged" toast.
+
+## [4.0.5] - 2026-12-07
+
+### Fixed
+- **Touchscreen exit from USB PC mode:** Holding the screen (~0.8 s with 200 ms resistive-touch bounce tolerance) now reliably leaves USB PC mode, opens the Main Menu directly, and ignores incoming USB reconnect probes until you return to Live mode.
+
+## [2.5.5] - 2026-12-07 (V1 & V2 — Teensy 3.2 / 3.6)
+
+### Fixed
+- **V1/V2 USB unplug freeze:** Added the `written == 0` bounded-timeout guard to `write_all_bounded()` and immediate TX-stall session exit so unplugging the USB cable during PC streaming never hangs or freezes the live screen.
+- **V1/V2 touchscreen exit from USB PC mode:** Holding the screen (~0.8 s with 200 ms XPT2046 bounce tolerance) exits USB PC mode directly into the Main Menu and ignores reconnect probes from older Studio versions while you navigate menus.
+
 ## [Studio 1.2.1] - 2026-12-06
 
 ### Fixed

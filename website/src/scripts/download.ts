@@ -76,9 +76,9 @@ function parseReleases(
     studio: studio
       ? { version: studio.v.join('.'), tag: studio.tag, url: studio.url }
       : {
-          version: '1.2.1',
-          tag: 'studio-v1.2.1',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/studio-v1.2.1',
+          version: '1.2.2',
+          tag: 'studio-v1.2.2',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/studio-v1.2.2',
         },
     latest: latest
       ? {
@@ -88,18 +88,18 @@ function parseReleases(
           fileUrl: `https://github.com/maxritter/diy-thermocam/releases/download/${latest.tag}/firmware.hex`,
         }
       : {
-          version: '4.0.4',
-          tag: 'v4.0.4',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.4',
+          version: '4.0.5',
+          tag: 'v4.0.5',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/v4.0.5',
           fileUrl:
-            'https://github.com/maxritter/diy-thermocam/releases/download/v4.0.4/firmware.hex',
+            'https://github.com/maxritter/diy-thermocam/releases/download/v4.0.5/firmware.hex',
         },
     legacy: legacy
       ? { version: legacy.v.join('.'), tag: legacy.tag, url: legacy.url }
       : {
-          version: '2.5.4',
-          tag: '2.5.4',
-          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.4',
+          version: '2.5.5',
+          tag: '2.5.5',
+          url: 'https://github.com/maxritter/diy-thermocam/releases/tag/2.5.5',
         },
   };
 }

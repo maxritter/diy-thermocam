@@ -322,3 +322,32 @@ describe("after a firmware update", () => {
     expect(conn.get().state.name).toBe("streaming");
   });
 });
+
+describe("user exits USB PC mode from the camera touchscreen", () => {
+  test("camera_exited stays disconnected across port polls and reconnects only on choose or replug", () => {
+    let { m } = run([ports([CAM]), { type: "connected", port: CAM }, { type: "camera_exited" }]);
+    expect(m.state).toEqual({ name: "none" });
+    // Even after 10 polls while USB stays plugged in, Studio must NOT auto-hijack the camera menu.
+    for (let i = 0; i < 10; i++) {
+      const r = step(m, ports([CAM]));
+      m = r.machine;
+      expect(m.state).toEqual({ name: "none" });
+      expect(r.effects).toEqual([]);
+    }
+    // Choosing Reconnect opens it again immediately.
+    const rChoose = step(m, { type: "choose", port: CAM });
+    expect(rChoose.machine.state).toEqual({
+      name: "connecting",
+      port: CAM,
+      kind: "camera",
+      fromLost: false,
+    });
+    expect(rChoose.effects).toEqual([{ type: "connect", port: CAM }]);
+
+    // Unplugging and replugging USB also reconnects automatically.
+    const rGone = step(m, ports([]));
+    const rBack = step(rGone.machine, ports([CAM]));
+    expect(rBack.machine.state.name).toBe("connecting");
+    expect(rBack.effects).toEqual([{ type: "connect", port: CAM }]);
+  });
+});

@@ -245,18 +245,31 @@ pub async fn cmd_start_stream(
                                     record_frame(&app, &recorder.slot, &recorder.last, &fr_arc);
                                 }
                             } else if let Ok(Some(ev)) = AsyncEvent::from_packet(&pkt) {
-                                let is_exit = matches!(ev, AsyncEvent::SessionExit { .. });
+                                let exit_reason = match ev {
+                                    AsyncEvent::SessionExit { reason } => Some(reason),
+                                    _ => None,
+                                };
                                 let _ = app.emit("camera-event", ev);
-                                if is_exit && worker_gen.load(Ordering::SeqCst) == my_gen {
-                                    worker_streaming.store(false, Ordering::SeqCst);
-                                    on_camera_lost(&app, &recorder.slot, &recorder.last);
-                                    let _ = app.emit(
-                                        CAMERA_DISCONNECTED_EVENT,
-                                        Disconnected {
-                                            reason: "camera exited session".into(),
-                                        },
-                                    );
-                                    return;
+                                if let Some(code) = exit_reason {
+                                    if worker_gen.load(Ordering::SeqCst) == my_gen {
+                                        if let Ok(mut g) = worker_client.lock() {
+                                            *g = None;
+                                        }
+                                        worker_streaming.store(false, Ordering::SeqCst);
+                                        on_camera_lost(&app, &recorder.slot, &recorder.last);
+                                        let reason = match code {
+                                            0 => "user_touch",
+                                            2 => "reboot_bootloader",
+                                            _ => "camera exited session",
+                                        };
+                                        let _ = app.emit(
+                                            CAMERA_DISCONNECTED_EVENT,
+                                            Disconnected {
+                                                reason: reason.into(),
+                                            },
+                                        );
+                                        return;
+                                    }
                                 }
                             }
                         }

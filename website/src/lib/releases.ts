@@ -8,17 +8,17 @@ export interface FirmwareReleases {
 
 export const FALLBACK_RELEASES: FirmwareReleases = {
   studio: {
-    version: '1.2.1',
-    tag: 'studio-v1.2.1',
-    url: `${SITE.releasesUrl}/tag/studio-v1.2.1`,
+    version: '1.2.2',
+    tag: 'studio-v1.2.2',
+    url: `${SITE.releasesUrl}/tag/studio-v1.2.2`,
   },
   latest: {
-    version: '4.0.4',
-    tag: 'v4.0.4',
-    url: `${SITE.releasesUrl}/tag/v4.0.4`,
-    fileUrl: `${SITE.releasesUrl}/download/v4.0.4/firmware.hex`,
+    version: '4.0.5',
+    tag: 'v4.0.5',
+    url: `${SITE.releasesUrl}/tag/v4.0.5`,
+    fileUrl: `${SITE.releasesUrl}/download/v4.0.5/firmware.hex`,
   },
-  legacy: { version: '2.5.4', tag: '2.5.4', url: `${SITE.releasesUrl}/tag/2.5.4` },
+  legacy: { version: '2.5.5', tag: '2.5.5', url: `${SITE.releasesUrl}/tag/2.5.5` },
 };
 
 interface GhRelease {

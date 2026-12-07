@@ -584,9 +584,31 @@ export function App(): React.JSX.Element {
     let active = true;
     let unlisten: (() => void) | null = null;
     void backend
-      .onCameraDisconnected(() => {
+      .onCameraDisconnected((reason) => {
         if (!active) return;
         const s = conn.get().state;
+        if (reason === "user_touch") {
+          const portToReconnect = s.name === "streaming" ? s.port : null;
+          conn.dispatch({ type: "camera_exited" });
+          if (portToReconnect && !isDemoPort(portToReconnect)) {
+            toasts.show({
+              tone: "info",
+              icon: "usb",
+              text: "Camera switched to standalone mode.",
+              actions: [
+                {
+                  label: "Reconnect",
+                  onClick: () => conn.dispatch({ type: "choose", port: portToReconnect }),
+                },
+              ],
+            });
+          }
+          return;
+        }
+        if (reason === "reboot_bootloader") {
+          conn.dispatch({ type: "camera_exited" });
+          return;
+        }
         if (s.name === "streaming" && s.kind === "camera") {
           toasts.show({
             tone: "info",

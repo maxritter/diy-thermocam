@@ -68,14 +68,17 @@ struct V2Session {
 	uint32_t btn_down_ms = 0;
 	bool     touch_down = false;
 	uint32_t touch_down_ms = 0;
+	uint32_t touch_release_ms = 0;
 	uint16_t touch_x = 0;
 	uint16_t touch_y = 0;
+	bool     exited_by_touch = false;
 	StreamCtrl stream = {};
 	ActiveFsRead fs_read = {};
 };
 
 static V2Session s_v2;
 static Parser s_parser(s_rxBuf, sizeof(s_rxBuf));
+static bool s_holdUsbWhileInMenu = false;
 
 static bool write_all_bounded(const uint8_t* data, size_t len, uint32_t max_ms) {
 	uint32_t start = millis();
@@ -1092,30 +1095,39 @@ static void poll_async_events(uint32_t now_ms) {
 		emit_event(MSG_EVT_BUTTON, p_act, 4);
 	}
 
-	// Touch tracking -> EVT_TOUCH or long-touch session exit
+	// Touch tracking -> EVT_TOUCH or glitch-tolerant long-touch (800 ms) session exit
 	if (!s_v2.headless && checkDiagnostic(diag_touch)) {
 		bool pressed = touch_capacitive ? touch_touched() : (!digitalRead(pin_touch_irq));
-		if (pressed && !s_v2.touch_down) {
-			s_v2.touch_down = true;
-			s_v2.touch_down_ms = now_ms;
-			TS_Point pt = touch_getPoint();
-			s_v2.touch_x = static_cast<uint16_t>(pt.x);
-			s_v2.touch_y = static_cast<uint16_t>(pt.y);
-		} else if (pressed && s_v2.touch_down && (now_ms - s_v2.touch_down_ms) >= 1200u) {
-			uint8_t p[6] = {1, 0, 0, 0, 0, 0};
-			write_u16_le(p + 2, s_v2.touch_x);
-			write_u16_le(p + 4, s_v2.touch_y);
-			emit_event(MSG_EVT_TOUCH, p, 6);
-			emit_session_exit(0); // user_touch
-			s_v2.running = false;
-			s_v2.touch_down = false;
-			return;
-		} else if (!pressed && s_v2.touch_down) {
-			s_v2.touch_down = false;
-			uint8_t p[6] = {0, 0, 0, 0, 0, 0};
-			write_u16_le(p + 2, s_v2.touch_x);
-			write_u16_le(p + 4, s_v2.touch_y);
-			emit_event(MSG_EVT_TOUCH, p, 6);
+		if (pressed) {
+			s_v2.touch_release_ms = 0;
+			if (!s_v2.touch_down) {
+				s_v2.touch_down = true;
+				s_v2.touch_down_ms = now_ms;
+				TS_Point pt = touch_getPoint();
+				s_v2.touch_x = static_cast<uint16_t>(pt.x);
+				s_v2.touch_y = static_cast<uint16_t>(pt.y);
+			} else if ((now_ms - s_v2.touch_down_ms) >= 800u) {
+				uint8_t p[6] = {1, 0, 0, 0, 0, 0};
+				write_u16_le(p + 2, s_v2.touch_x);
+				write_u16_le(p + 4, s_v2.touch_y);
+				emit_event(MSG_EVT_TOUCH, p, 6);
+				emit_session_exit(0); // user_touch
+				s_v2.exited_by_touch = true;
+				s_v2.running = false;
+				s_v2.touch_down = false;
+				return;
+			}
+		} else if (s_v2.touch_down) {
+			if (s_v2.touch_release_ms == 0) {
+				s_v2.touch_release_ms = now_ms;
+			} else if ((now_ms - s_v2.touch_release_ms) >= 200u) {
+				s_v2.touch_down = false;
+				s_v2.touch_release_ms = 0;
+				uint8_t p[6] = {0, 0, 0, 0, 0, 0};
+				write_u16_le(p + 2, s_v2.touch_x);
+				write_u16_le(p + 4, s_v2.touch_y);
+				emit_event(MSG_EVT_TOUCH, p, 6);
+			}
 		}
 	}
 
@@ -1311,13 +1323,26 @@ void serialConnectV2(bool headless) {
 	if (!headless) {
 		enableScreenLight();
 		ui_waitTouchReleaseAndLockout(250u);
-		// Preserve caller menu state if USB session ran from inside a menu/gallery/video screen
-		showMenu = prevShowMenu;
+		if (s_v2.exited_by_touch) {
+			s_holdUsbWhileInMenu = true;
+			showMenu = (prevShowMenu == showMenu_disabled) ? showMenu_desired : prevShowMenu;
+		} else {
+			// Preserve caller menu state if USB session ran from inside a menu/gallery/video screen
+			showMenu = prevShowMenu;
+		}
 	}
 	lepton_startFrame();
 }
 
 bool checkSerialV2OrV1(bool headless) {
+	if (!headless && s_holdUsbWhileInMenu) {
+		if (showMenu == showMenu_disabled) {
+			s_holdUsbWhileInMenu = false;
+		} else {
+			while (Serial.available() > 0) (void)Serial.read();
+			return false;
+		}
+	}
 	if (Serial.available() <= 0) return false;
 	uint8_t b = static_cast<uint8_t>(Serial.read());
 
