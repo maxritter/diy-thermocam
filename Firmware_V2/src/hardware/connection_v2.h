@@ -8,5 +8,6 @@
 
 void serialConnectV2(bool headless);
 bool checkSerialV2Magic();
+bool usbSessionHeldInMenu();
 
 #endif /* CONNECTION_V2_H */

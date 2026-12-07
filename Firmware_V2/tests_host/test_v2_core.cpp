@@ -20,7 +20,7 @@ static void test_lepton_version_constants_distinct() {
 	assert(leptonVersion_2_5_shutter != leptonVersion_3_5_shutter);
 	assert(leptonVersion_2_5_shutter == 3);
 	assert(leptonVersion_3_5_shutter == 4);
-	assert(fwVersion == 254);
+	assert(fwVersion == 255);
 	assert(eeprom_uiTheme == 202);
 	assert(eeprom_uiTheme > eeprom_radParamsData + 15);
 	assert(eeprom_uiTheme < eeprom_fwVersion);
@@ -364,7 +364,7 @@ static void test_pec_gate_gives_up_only_without_any_match() {
 }
 
 int main() {
-	printf("Running Firmware 2.54 host tests...\n");
+	printf("Running Firmware 2.55 host tests...\n");
 	RUN_TEST(test_lepton_version_constants_distinct);
 	RUN_TEST(test_compensate_calib_stability_fahrenheit_and_celsius);
 	RUN_TEST(test_preset_and_calibration_validation);

@@ -116,8 +116,10 @@ struct V2Session {
 	uint32_t btn_down_ms = 0;
 	bool     touch_down = false;
 	uint32_t touch_down_ms = 0;
+	uint32_t touch_release_ms = 0;
 	uint16_t touch_x = 0;
 	uint16_t touch_y = 0;
+	bool     exited_by_touch = false;
 	StreamCtrl stream = {};
 	ActiveFsRead fs_read = {};
 };
@@ -125,6 +127,7 @@ struct V2Session {
 static V2Session s_v2;
 static V2Perf s_perf;
 static Parser s_parser(s_rxBuf, sizeof(s_rxBuf));
+static bool s_holdUsbWhileInMenu = false;
 
 static bool write_all_bounded(const uint8_t* data, size_t len, uint32_t max_ms) {
 	uint32_t start = millis();
@@ -136,6 +139,8 @@ static bool write_all_bounded(const uint8_t* data, size_t len, uint32_t max_ms) 
 				? static_cast<size_t>(avail) : (len - off);
 			size_t written = Serial.write(data + off, chunk);
 			off += written;
+			// A disconnected USB host on Teensy 3.x can report buffer space while accepting 0 bytes
+			if (written == 0 && (millis() - start) >= max_ms) return false;
 		} else {
 			if ((millis() - start) >= max_ms) return false;
 			yield();
@@ -453,7 +458,11 @@ static void tx_frame_raw(uint32_t frame_seq, uint64_t ts_us, float spot_c) {
 		s_v2.stream.mode = 0;
 		s_perf.stream_fps_x100 = 0;
 		s_perf.frames_dropped++;
-		tx_error(MSG_GENERIC_ERROR_RESP, 0, ERR_IO, "stream tx stall");
+		// On Teensy 3.x (V1/V2), unplugging USB can leave Serial DTR high while TX stalls:
+		// exit immediately instead of freezing the live LCD until the 5 s heartbeat watchdog.
+		if (!Serial || (millis() - s_v2.last_rx_ms) >= 1000u) {
+			s_v2.running = false;
+		}
 	}
 }
 
@@ -496,7 +505,11 @@ static void tx_frame_rendered(uint32_t frame_seq, uint64_t ts_us) {
 		s_v2.stream.mode = 0;
 		s_perf.stream_fps_x100 = 0;
 		s_perf.frames_dropped++;
-		tx_error(MSG_GENERIC_ERROR_RESP, 0, ERR_IO, "stream tx stall");
+		// On Teensy 3.x (V1/V2), unplugging USB can leave Serial DTR high while TX stalls:
+		// exit immediately instead of freezing the live LCD until the 5 s heartbeat watchdog.
+		if (!Serial || (millis() - s_v2.last_rx_ms) >= 1000u) {
+			s_v2.running = false;
+		}
 	}
 }
 
@@ -1249,30 +1262,41 @@ static void poll_async_events(uint32_t now_ms) {
 		emit_event(MSG_EVT_BUTTON, p_act, 4);
 	}
 
-	// Touch tracking -> EVT_TOUCH or long-touch session exit
+	// Touch tracking -> EVT_TOUCH or glitch-tolerant long-touch (800 ms) session exit
 	if (!s_v2.headless && checkDiagnostic(diag_touch)) {
 		bool pressed = touch_capacitive ? touch_touched() : (!digitalRead(pin_touch_irq));
-		if (pressed && !s_v2.touch_down) {
-			s_v2.touch_down = true;
-			s_v2.touch_down_ms = now_ms;
-			TS_Point pt = touch_getPoint();
-			s_v2.touch_x = static_cast<uint16_t>(pt.x);
-			s_v2.touch_y = static_cast<uint16_t>(pt.y);
-		} else if (pressed && s_v2.touch_down && (now_ms - s_v2.touch_down_ms) >= 1200u) {
-			uint8_t p[6] = {1, 0, 0, 0, 0, 0};
-			write_u16_le(p + 2, s_v2.touch_x);
-			write_u16_le(p + 4, s_v2.touch_y);
-			emit_event(MSG_EVT_TOUCH, p, 6);
-			emit_session_exit(0); // user_touch
-			s_v2.running = false;
-			s_v2.touch_down = false;
-			return;
-		} else if (!pressed && s_v2.touch_down) {
-			s_v2.touch_down = false;
-			uint8_t p[6] = {0, 0, 0, 0, 0, 0};
-			write_u16_le(p + 2, s_v2.touch_x);
-			write_u16_le(p + 4, s_v2.touch_y);
-			emit_event(MSG_EVT_TOUCH, p, 6);
+		if (pressed) {
+			s_v2.touch_release_ms = 0;
+			if (!s_v2.touch_down) {
+				s_v2.touch_down = true;
+				s_v2.touch_down_ms = now_ms;
+				TS_Point pt = touch_getPoint();
+				s_v2.touch_x = static_cast<uint16_t>(pt.x);
+				s_v2.touch_y = static_cast<uint16_t>(pt.y);
+			} else if ((now_ms - s_v2.touch_down_ms) >= 800u) {
+				uint8_t p[6] = {1, 0, 0, 0, 0, 0};
+				write_u16_le(p + 2, s_v2.touch_x);
+				write_u16_le(p + 4, s_v2.touch_y);
+				emit_event(MSG_EVT_TOUCH, p, 6);
+				emit_session_exit(0); // user_touch
+				s_v2.exited_by_touch = true;
+				s_v2.running = false;
+				s_v2.touch_down = false;
+				return;
+			}
+		} else if (s_v2.touch_down) {
+			// Resistive XPT2046 PENIRQ can drop briefly across a 114 ms frame read:
+			// require 200 ms continuous release before resetting the long-press timer.
+			if (s_v2.touch_release_ms == 0) {
+				s_v2.touch_release_ms = now_ms;
+			} else if ((now_ms - s_v2.touch_release_ms) >= 200u) {
+				s_v2.touch_down = false;
+				s_v2.touch_release_ms = 0;
+				uint8_t p[6] = {0, 0, 0, 0, 0, 0};
+				write_u16_le(p + 2, s_v2.touch_x);
+				write_u16_le(p + 4, s_v2.touch_y);
+				emit_event(MSG_EVT_TOUCH, p, 6);
+			}
 		}
 	}
 
@@ -1320,6 +1344,17 @@ static void drain_serial_rx(uint32_t now_ms) {
 }
 
 } // namespace
+
+bool usbSessionHeldInMenu() {
+	if (!s_holdUsbWhileInMenu) return false;
+	if (showMenu == showMenu_disabled) {
+		s_holdUsbWhileInMenu = false;
+		return false;
+	}
+	// Drain reconnect probes from older Studio builds while the user navigates a menu
+	while (Serial.available() > 0) (void)Serial.read();
+	return true;
+}
 
 bool checkSerialV2Magic() {
 	if (Serial.available() <= 0 || Serial.peek() != MAGIC[0]) return false;
@@ -1525,6 +1560,11 @@ void serialConnectV2(bool headless) {
 			camera_setSaveRes();
 		else
 			camera_setDisplayRes();
-		showMenu = prevShowMenu;
+		if (s_v2.exited_by_touch) {
+			s_holdUsbWhileInMenu = true;
+			showMenu = (prevShowMenu == showMenu_disabled) ? showMenu_desired : prevShowMenu;
+		} else {
+			showMenu = prevShowMenu;
+		}
 	}
 }

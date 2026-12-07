@@ -683,7 +683,7 @@ int main(int argc, char** argv) {
 		export_screenshots(argv[2]);
 		return 0;
 	}
-	printf("Running Firmware 2.54 V1/V2 UI simulator tests...\n");
+	printf("Running Firmware 2.55 V1/V2 UI simulator tests...\n");
 	RUN_TEST(test_boot_splash_v1_and_v2);
 	RUN_TEST(test_live_hud_v2_hq_and_v1_lowres);
 	RUN_TEST(test_failed_lepton_read_keeps_scale_and_hotspot);

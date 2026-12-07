@@ -1,5 +1,10 @@
 *** Changelog DIY-Thermocam V1/V2 Firmware ***
 
+2.55 (07.12.2026)
+-Holding the touchscreen (~0.8 s) while connected to DIY-Thermocam Studio ("USB PC") now reliably exits PC mode even on resistive V1 screens (200 ms bounce tolerance) and opens the Main Menu directly
+-While navigating a menu entered from USB PC mode, incoming USB reconnect probes from older Studio versions are ignored until you return to Live mode, preventing the 5-second menu kick-out
+-Unplugging the USB cable during live PC streaming exits USB PC mode immediately on TX stall instead of freezing the screen for 5 seconds
+
 2.54 (06.12.2026)
 -Fixed wrong temperatures that flashed up for a split second on the color scale and the hottest/coldest point: a frame the camera could not read completely from the Lepton was still measured and drawn; it is now skipped and the last good frame stays on screen
 -The Lepton packet check (CRC) can no longer switch itself off for the rest of the session after a burst of errors

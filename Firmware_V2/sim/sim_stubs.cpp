@@ -212,6 +212,7 @@ void storeCalibration() {}
 void createSDName(char* filename, boolean) { strcpy(filename, "20261130101500"); }
 void serialConnectV2(bool) {}
 bool checkSerialV2Magic() { return false; }
+bool usbSessionHeldInMenu() { return false; }
 boolean extButtonPressed() { return false; }
 void calibrationProcess(bool, bool) {}
 void camera_setStreamRes() {}

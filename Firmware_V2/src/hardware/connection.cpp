@@ -1106,6 +1106,8 @@ bool touchHandler()
 
 /* Check for serial connection */
 bool checkSerial() {
+	if (usbSessionHeldInMenu())
+		return false;
 	if (Serial.available() <= 0)
 		return false;
 
