@@ -541,8 +541,9 @@ void liveMode()
 	{
 		//Check for serial connection (non-blocking, <1 ms response!)
 		if (Serial.available() > 0) {
-			checkSerial();
-			resetLiveWatchdog();
+			if (checkSerial()) {
+				resetLiveWatchdog();
+			}
 		}
 
 		//Poll deferred touch/button edge flags

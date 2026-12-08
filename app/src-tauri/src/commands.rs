@@ -35,7 +35,8 @@ use thermocam_core::protocol::stream::{
     Disconnected, StreamStep, StreamWatch, CAMERA_DISCONNECTED_EVENT,
 };
 use thermocam_core::protocol::transport::{
-    list_ports, ProtocolClient, SerialPortInfo, SerialTransport, SimulatorTransport,
+    connect_with_reopen, list_ports, ConnectRetryPolicy, ProtocolClient, SerialPortInfo,
+    SerialTransport, SimulatorTransport,
 };
 use thermocam_core::protocol::{ConnectError, ConnectErrorKind, MsgType};
 
@@ -97,13 +98,18 @@ pub async fn cmd_connect(
         let _lifecycle = stream_lifecycle.lock().map_err(|e| other(e.to_string()))?;
         stop_stream_and_join(&streaming, &stream_gen, &stream_thread);
         release_client(&client_arc);
-        let mut active = if port.starts_with("sim://") {
-            ActiveTransport::Simulator(Box::new(ProtocolClient::new(SimulatorTransport::new())))
+        let (active, hello) = if port.starts_with("sim://") {
+            let mut sim = ProtocolClient::new(SimulatorTransport::new());
+            let hello = sim.hello().map_err(|e| ConnectError::from(&e))?;
+            (ActiveTransport::Simulator(Box::new(sim)), hello)
         } else {
-            let serial = SerialTransport::open(&port).map_err(|e| ConnectError::from(&e))?;
-            ActiveTransport::Serial(Box::new(ProtocolClient::new(serial)))
+            let (client, hello) = connect_with_reopen(
+                || SerialTransport::open(&port),
+                ConnectRetryPolicy::default(),
+            )
+            .map_err(|e| ConnectError::from(&e))?;
+            (ActiveTransport::Serial(Box::new(client)), hello)
         };
-        let hello = active.hello().map_err(|e| ConnectError::from(&e))?;
         *client_arc.lock().map_err(|e| other(e.to_string()))? = Some(active);
         spawn_keepalive(
             Arc::clone(&client_arc),

@@ -116,15 +116,22 @@ pub struct SerialTransport {
     last_timeout: Duration,
 }
 
+/// Settle delay after asserting DTR on a freshly opened USB CDC port: lets Windows `usbser.sys`
+/// finish `SET_CONTROL_LINE_STATE` / endpoint setup and clears Teensy's 15 ms DTR guard before
+/// the first `HELLO_REQ` is written.
+const SERIAL_OPEN_SETTLE: Duration = Duration::from_millis(50);
+
 impl SerialTransport {
     pub fn open(port_name: &str) -> Result<Self, ProtocolError> {
         let initial_timeout = Duration::from_millis(10);
         let mut port = serialport::new(port_name, 115_200)
+            .dtr_on_open(true)
             .timeout(initial_timeout)
             .open()
             .map_err(|e| ProtocolError::Io(serialport_error_to_io(e)))?;
         let _ = port.write_data_terminal_ready(true);
-        let _ = port.clear(serialport::ClearBuffer::All);
+        std::thread::sleep(SERIAL_OPEN_SETTLE);
+        let _ = port.clear(serialport::ClearBuffer::Input);
         Ok(Self {
             port,
             last_timeout: initial_timeout,
@@ -1025,13 +1032,88 @@ impl<T: Transport> ProtocolClient<T> {
         self.parser.stats()
     }
 
+    fn recv_hello_for_seqs(
+        &mut self,
+        seqs: &[u16],
+        timeout: Duration,
+    ) -> Result<Packet, ProtocolError> {
+        let last_seq = *seqs.last().unwrap_or(&1);
+        let deadline = Instant::now() + timeout;
+        loop {
+            if let Some(pos) = self.pending.iter().position(|p| {
+                !Self::is_unsolicited_msg(p.header.msg_type)
+                    && seqs.contains(&p.header.seq)
+                    && (p.is_error() || p.msg_type().ok() == Some(MsgType::HelloResp))
+            }) {
+                // Drop anything buffered *before* HELLO_RESP (e.g. a stale EvtSessionExit from
+                // a prior session winding down) plus any duplicate HELLO_RESP from earlier tries.
+                let mut pkt = None;
+                for _ in 0..=pos {
+                    pkt = self.pending.pop_front();
+                }
+                let pkt = pkt.expect("valid idx");
+                self.pending.retain(|p| {
+                    !(seqs.contains(&p.header.seq) && p.msg_type().ok() == Some(MsgType::HelloResp))
+                });
+                if pkt.is_error() {
+                    return Err(ProtocolError::DeviceError {
+                        status: pkt.header.status_or_sub,
+                        message: String::from_utf8_lossy(&pkt.payload).into_owned(),
+                    });
+                }
+                return Ok(pkt);
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return Err(ProtocolError::Timeout(last_seq));
+            }
+            let wait = deadline
+                .saturating_duration_since(now)
+                .min(Duration::from_millis(10));
+            let n = self.transport.read_chunk(&mut self.rx_scratch, wait)?;
+            if n > 0 {
+                for pkt in self
+                    .parser
+                    .feed(&self.rx_scratch[..n])
+                    .into_iter()
+                    .flatten()
+                {
+                    self.pending.push_back(pkt);
+                }
+            }
+        }
+    }
+
     pub fn hello(&mut self) -> Result<HelloResp, ProtocolError> {
-        let pkt = self.request(
-            MsgType::HelloReq,
-            &HelloReq::default().to_bytes(),
-            Duration::from_millis(1000),
-        )?;
-        HelloResp::from_bytes(&pkt.payload)
+        self.hello_with_retries(3, Duration::from_millis(750))
+    }
+
+    /// Perform the `HELLO_REQ` → `HELLO_RESP` handshake, resending on timeout.
+    /// Accepts a delayed `HELLO_RESP` matching any attempt's sequence number so a camera
+    /// finishing boot, screen wake, or FFC succeeds immediately when its first reply arrives.
+    /// Non-timeout errors (I/O disconnect, protocol error) fail immediately without retrying.
+    pub fn hello_with_retries(
+        &mut self,
+        attempts: usize,
+        per_attempt_timeout: Duration,
+    ) -> Result<HelloResp, ProtocolError> {
+        let attempts = attempts.max(1);
+        let payload = HelloReq::default().to_bytes();
+        let mut sent_seqs = Vec::with_capacity(attempts);
+        let mut last_err = ProtocolError::Timeout(1);
+        for _ in 0..attempts {
+            let seq = self.alloc_seq();
+            sent_seqs.push(seq);
+            let bytes = Packet::encode(MsgType::HelloReq, 0, seq, 0, &payload)?;
+            self.transport.write_all(&bytes)?;
+            self.transport.flush()?;
+            match self.recv_hello_for_seqs(&sent_seqs, per_attempt_timeout) {
+                Ok(pkt) => return HelloResp::from_bytes(&pkt.payload),
+                Err(ProtocolError::Timeout(s)) => last_err = ProtocolError::Timeout(s),
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last_err)
     }
 
     pub fn ping(&mut self, host_time_us: u64) -> Result<PongResp, ProtocolError> {
@@ -1148,4 +1230,65 @@ impl<T: Transport> ProtocolClient<T> {
         let _ = self.request(MsgType::FsDeleteReq, &req, Duration::from_millis(2000))?;
         Ok(())
     }
+}
+
+/// Retry/reopen policy for establishing a fresh serial Protocol v2 session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectRetryPolicy {
+    /// How many fresh open + HELLO cycles to try when `HELLO_REQ` times out.
+    pub open_attempts: usize,
+    /// How many `HELLO_REQ` packets to send per open handle.
+    pub hello_attempts: usize,
+    /// Wait per `HELLO_REQ` packet before resending.
+    pub hello_timeout: Duration,
+    /// Pause after closing a timed-out handle before reopening. Exceeds the firmware's
+    /// 250 ms DTR-low debounce and lets Windows `usbser.sys` finish handle teardown.
+    pub reopen_delay: Duration,
+}
+
+impl Default for ConnectRetryPolicy {
+    fn default() -> Self {
+        Self {
+            open_attempts: 3,
+            hello_attempts: 2,
+            hello_timeout: Duration::from_millis(750),
+            reopen_delay: Duration::from_millis(300),
+        }
+    }
+}
+
+/// Open a transport and complete the `HELLO` handshake, closing and reopening on timeout.
+///
+/// On Windows, a newly enumerated USB CDC+MTP port can accept `CreateFile` while `usbser.sys`
+/// or a booting camera (`initHardware()` + startup FFC) is still settling. Reopening after a
+/// brief pause drops DTR past the firmware's 250 ms debounce and gets a fresh OS handle.
+/// Non-timeout errors (`Busy`, `Permission`, `NotFound`, I/O disconnects, protocol errors)
+/// return immediately without retrying.
+pub fn connect_with_reopen<T, F>(
+    mut open: F,
+    policy: ConnectRetryPolicy,
+) -> Result<(ProtocolClient<T>, HelloResp), ProtocolError>
+where
+    T: Transport,
+    F: FnMut() -> Result<T, ProtocolError>,
+{
+    let open_attempts = policy.open_attempts.max(1);
+    let mut last_err = ProtocolError::Timeout(1);
+    for attempt in 0..open_attempts {
+        if attempt > 0 && !policy.reopen_delay.is_zero() {
+            std::thread::sleep(policy.reopen_delay);
+        }
+        let transport = open()?;
+        let mut client = ProtocolClient::new(transport);
+        match client.hello_with_retries(policy.hello_attempts, policy.hello_timeout) {
+            Ok(hello) => return Ok((client, hello)),
+            Err(ProtocolError::Timeout(seq)) => {
+                // Explicit drop closes the OS serial handle before the reopen pause.
+                drop(client);
+                last_err = ProtocolError::Timeout(seq);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last_err)
 }

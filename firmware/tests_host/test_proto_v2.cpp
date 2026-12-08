@@ -208,5 +208,47 @@ void run_proto_v2_tests() {
 	rp.flags = 0x02; // reset_to_defaults
 	assert(validate_rad_params(rp));
 
-	std::printf("PASS: proto_v2 tests (all 7 golden vectors, resync, CRC, timeout, validation)\n");
+	// MagicScanner: leading noise, stray 'T' / "TC", and timeout recovery
+	{
+		MagicScanner ms;
+		assert(!ms.in_progress());
+		// Clean magic
+		assert(!ms.feed('T', 10));
+		assert(ms.in_progress());
+		assert(!ms.feed('C', 11));
+		assert(!ms.feed('2', 12));
+		assert(ms.feed(0x00, 13));
+		assert(!ms.in_progress());
+
+		// Stray 'T' + non-matching byte clears in_progress immediately (no 50 ms stall)
+		assert(!ms.feed('T', 20));
+		assert(ms.in_progress());
+		assert(!ms.feed('X', 21));
+		assert(!ms.in_progress());
+
+		// Stray 'T' immediately before real "TC2\0" still matches and refreshes timestamp
+		assert(!ms.feed('T', 100));
+		assert(!ms.feed('T', 145));
+		assert(!ms.timed_out(160, 50));
+		assert(!ms.feed('C', 160));
+		assert(!ms.feed('2', 161));
+		assert(ms.feed(0x00, 162));
+
+		// Partial "TC" followed by real "TC2\0" matches cleanly
+		assert(!ms.feed('T', 200));
+		assert(!ms.feed('C', 201));
+		assert(!ms.feed('T', 202));
+		assert(!ms.feed('C', 203));
+		assert(!ms.feed('2', 204));
+		assert(ms.feed(0x00, 205));
+
+		// Orphan 'T' times out after 50 ms
+		assert(!ms.feed('T', 300));
+		assert(!ms.timed_out(349, 50));
+		assert(ms.timed_out(350, 50));
+		ms.reset();
+		assert(!ms.in_progress());
+	}
+
+	std::printf("PASS: proto_v2 tests (all 7 golden vectors, resync, CRC, timeout, validation, magic scanner)\n");
 }

@@ -228,6 +228,36 @@ private:
 	uint32_t crc_errors_ = 0;
 };
 
+// Lightweight Protocol v2 magic ("TC2\0") detector for idle serial polling
+struct MagicScanner {
+	uint8_t matched = 0;
+	uint32_t last_match_ms = 0;
+
+	void reset() { matched = 0; last_match_ms = 0; }
+	bool in_progress() const { return matched > 0 && matched < 4; }
+	bool timed_out(uint32_t now_ms, uint32_t timeout_ms = 50u) const {
+		return in_progress() && (now_ms - last_match_ms) >= timeout_ms;
+	}
+	bool feed(uint8_t b, uint32_t now_ms) {
+		if (b == MAGIC[matched]) {
+			matched++;
+			last_match_ms = now_ms;
+			if (matched == 4) {
+				matched = 0;
+				return true;
+			}
+			return false;
+		}
+		if (b == MAGIC[0]) {
+			matched = 1;
+			last_match_ms = now_ms;
+		} else {
+			matched = 0;
+		}
+		return false;
+	}
+};
+
 // Typed payload structs & exact LE codecs
 struct HelloReq {
 	uint8_t host_proto_major = PROTO_MAJOR;

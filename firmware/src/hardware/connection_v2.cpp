@@ -1344,44 +1344,48 @@ bool checkSerialV2OrV1(bool headless) {
 		}
 	}
 	if (Serial.available() <= 0) return false;
-	uint8_t b = static_cast<uint8_t>(Serial.read());
 
-	// Protocol v2 magic: 'T' followed within 50 ms by 'C', '2', '\0'
-	if (b == MAGIC[0]) {
-		uint32_t start = millis();
-		uint8_t matched = 1;
-		while (matched < 4 && (millis() - start) < 50u) {
-			if (Serial.available() > 0) {
-				uint8_t nxt = static_cast<uint8_t>(Serial.read());
-				if (nxt == MAGIC[matched]) {
-					matched++;
-				} else {
-					matched = (nxt == MAGIC[0]) ? 1 : 0;
+	MagicScanner scanner;
+	// Drain any leading noise bytes in one bounded pass so stale bytes never stall handshake
+	for (uint16_t scanned = 0; scanned < 512u && Serial.available() > 0; ++scanned) {
+		uint8_t b = static_cast<uint8_t>(Serial.read());
+
+		// Protocol v2 magic: 'T' followed within 50 ms by 'C', '2', '\0'
+		if (b == MAGIC[0]) {
+			scanner.reset();
+			scanner.feed(b, millis());
+			while (scanner.in_progress() && !scanner.timed_out(millis(), 50u)) {
+				if (Serial.available() > 0) {
+					uint8_t nxt = static_cast<uint8_t>(Serial.read());
+					if (scanner.feed(nxt, millis())) {
+						serialConnectV2(headless);
+						return true;
+					}
+					if (!scanner.in_progress() && nxt == CMD_START) {
+						b = CMD_START;
+						break;
+					}
 				}
 			}
+			if (b != CMD_START) continue;
 		}
-		if (matched == 4) {
-			serialConnectV2(headless);
+
+		// Temporary Phase 3 legacy v1 auto-detect (deleted at Phase 4 cutover per A2)
+		if (b == CMD_START) {
+			serialMode = true;
+			if (headless) {
+				Serial.write(CMD_START);
+				Serial.send_now();
+				serialOutput();
+				Serial.write(CMD_END);
+				Serial.send_now();
+			} else {
+				serialConnect();
+			}
+			serialMode = false;
+			lepton_startFrame();
 			return true;
 		}
-		return false;
-	}
-
-	// Temporary Phase 3 legacy v1 auto-detect (deleted at Phase 4 cutover per A2)
-	if (b == CMD_START) {
-		serialMode = true;
-		if (headless) {
-			Serial.write(CMD_START);
-			Serial.send_now();
-			serialOutput();
-			Serial.write(CMD_END);
-			Serial.send_now();
-		} else {
-			serialConnect();
-		}
-		serialMode = false;
-		lepton_startFrame();
-		return true;
 	}
 
 	return false;

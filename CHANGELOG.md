@@ -4,6 +4,17 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.2.3] - 2026-12-08
+
+### Fixed
+- **First-connect USB timeout on Windows (`timeout waiting for response to seq 1`):** Opening a serial port now asserts DTR on open, waits 50 ms for the OS USB serial driver to settle, flushes only stale input bytes, retries the `HELLO` handshake (accepting delayed replies and clearing stale pre-session events), and closes/reopens the port on timeout so freshly plugged or booting cameras connect without needing to unplug or power-cycle.
+
+## [4.0.6] - 2026-12-08
+
+### Fixed
+- **USB serial handshake scanner:** Drains leading stray bytes in one bounded pass and resets the 50 ms magic-byte window cleanly so a `HELLO` packet arriving after serial noise is never dropped.
+- **Live mode watchdog on stray USB bytes:** Non-protocol bytes on USB no longer reset Lepton frame capture in Live mode.
+
 ## [Studio 1.2.2] - 2026-12-07
 
 ### Fixed
