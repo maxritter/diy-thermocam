@@ -103,10 +103,11 @@ Each part comes as STEP, STL and 3MF, plus a print plate for one camera.
 ### Cutting the acrylic case
 
 - Upload `diy-thermocam-v4.0-laser-sheet.svg` at [Formulor](https://www.formulor.de/dateien) (or `DXF` elsewhere).
-- Pick **Acrylglas Spezial → Acrylglas GS matt — schwarz, opak, einseitig matt (9H01 SC), 3 mm** and ask to confirm 2.8–3.2 mm before cutting.
+- Pick **Acrylglas Spezial → Acrylglas GS matt — schwarz, opak, einseitig matt (9H01 SC), 3 mm** and confirm the bare sheet measures 2.8–3.2 mm.
 - Formulor auto-selects plate **P2 (384 × 384 mm)** from the 213.1 × 195.6 mm drawing.
 - Keep the 8 tiny 0.8 mm button bridges (Formulor shows a non-blocking yellow warning for them).
-- Blue RGB(0, 0, 255) lines cut; red RGB(255, 0, 0) lines engrave the optional logo.
+- Cut only the blue RGB(0, 0, 255) lines at 1:1 with no extra kerf compensation.
+- Test one wall tab in a slot on the same material before cutting the set. Dry-fit the six plates without film or electronics. The tabs should slide in by hand.
 
 > **3D-printed parts still required:** Even with laser-cut acrylic outer plates, V4 requires **7 small 3D-printed internal parts** (`battery_cradle`, 2× `battery_spacer`, `tripod_mount`, 2× `display_spacer`, and `sd_chute` — about $7 / €6.50 at JLC3DP in your combined JLC cart, or print at home). Button and power-switch keys are cut directly from the acrylic sheet.
 

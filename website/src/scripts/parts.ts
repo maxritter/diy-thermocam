@@ -330,7 +330,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
             'File to cut',
             fileRow(
               sheet,
-              'your laser. Blue hairlines cut, red ones engrave the optional logo. Parts span 213.1 × 195.6 mm (0.35 mm kerf).',
+              'your laser. Cut blue lines at 1:1 without extra kerf compensation. Test one joint first. Parts span 213.1 × 195.6 mm.',
               'Open in',
             ),
           )
@@ -339,7 +339,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
               'File to upload',
               fileRow(
                 sheet,
-                'Formulor (plate P2 auto-selects from the 213.1 × 195.6 mm drawing).',
+                'Formulor (plate P2 auto-selects from the 213.1 × 195.6 mm drawing). Cut only. Test one joint first.',
               ) +
                 `<b class="h sub">Choose on Formulor after upload</b>` +
                 specGrid([
@@ -357,7 +357,7 @@ if (form && orders && totalEl && plusEl && statusEl) {
               'File to upload',
               fileRow(
                 sheet,
-                `${m.name}. 3 mm black matte cast acrylic (213.1 × 195.6 mm; confirm 2.8–3.2 mm thickness). Blue cuts, red engraves.`,
+                `${m.name}. 3 mm black matte cast acrylic (213.1 × 195.6 mm; confirm 2.8–3.2 mm thickness). Cut blue lines at 1:1 without extra kerf compensation. Test one joint first.`,
               ),
             );
       shellRow(

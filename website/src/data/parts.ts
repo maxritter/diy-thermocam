@@ -985,7 +985,7 @@ export const MAKERS: Maker[] = [
     name: 'My laser cutter',
     url: '',
     short: '3 mm black cast acrylic, 220 × 200 mm',
-    how: 'One 220 × 200 mm blank of 3 mm black cast acrylic. Slots fit 2.8–3.2 mm.',
+    how: 'One 220 × 200 mm blank of 3 mm black cast acrylic. Check for 2.8–3.2 mm without film.',
     where: '',
     file: 'svg',
   },
