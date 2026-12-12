@@ -1054,14 +1054,20 @@ def test_exported_parts_match_the_cad(enc, laser) -> None:
         assert exported.volume == pytest.approx(solid.volume, rel=1e-4), f"{name}: stale export ({EXPORT_HINT})"
 
 
-def test_laser_sheet_uses_the_cutting_services_colours() -> None:
-    """Formulor (and services with its rules) read colour, not layer names: cuts pure blue
-    RGB(0,0,255) hairlines, engraving pure red RGB(255,0,0) hairlines."""
+def test_laser_sheet_is_cut_only() -> None:
+    """Check both standalone sheets and the files a customer unpacks."""
     import ezdxf
 
-    svg = (ENCLOSURE_ROOT / "exports" / "laser-cut" / f"{P.file_prefix}-laser-sheet.svg").read_text()
-    groups = dict(re.findall(r'<g [^>]*stroke="(rgb\([^)]*\))"[^>]*id="(\w+)"', svg))
-    assert {v: k for k, v in groups.items()} == {"cut": "rgb(0,0,255)", "engrave": "rgb(255,0,0)"}, groups
+    root = ENCLOSURE_ROOT / "exports" / "laser-cut"
+    sheets = [root / f"{P.file_prefix}-laser-sheet.{ext}" for ext in ("svg", "dxf")]
+    with zipfile.ZipFile(service_files(ENCLOSURE_ROOT)["laser_zip"]) as zf:
+        for path in sheets:
+            assert zf.read(f"laser-sheet/{path.name}") == path.read_bytes()
+        assert "engrave" not in zf.read("ORDER.txt").decode().lower()
+
+    svg = sheets[0].read_text()
+    group, = ET.fromstring(svg)
+    assert group.get("id") == "cut" and group.get("stroke") == "rgb(0,0,255)"
     assert set(re.findall(r'stroke-width="([^"]+)"', svg)) == {"0.01"}
     # Formulor flags unjoined line segments as open paths: every closed loop must be a single <path ... Z>
     assert "<line" not in svg, "SVG must chain edges into <path> loops, not disconnected <line> elements"
@@ -1069,12 +1075,69 @@ def test_laser_sheet_uses_the_cutting_services_colours() -> None:
     cut_paths = re.findall(r'<path d="([^"]+)"', cut_group)
     open_cut = [p for p in cut_paths if not p.strip().endswith("Z")]
     assert len(open_cut) == 8, f"Expected only 8 bridged open arcs (4 small keys x 2), got {len(open_cut)}"
-    doc = ezdxf.readfile(ENCLOSURE_ROOT / "exports" / "laser-cut" / f"{P.file_prefix}-laser-sheet.dxf")
-    assert (doc.layers.get("CUT").dxf.color, doc.layers.get("ENGRAVE").dxf.color) == (5, 1)  # ACI blue, red
-    assert {e.dxf.layer for e in doc.modelspace()} == {"CUT", "ENGRAVE"}
+    doc = ezdxf.readfile(sheets[1])
+    assert doc.layers.get("CUT").dxf.color == 5 and "ENGRAVE" not in doc.layers
+    assert {e.dxf.layer for e in doc.modelspace()} == {"CUT"}
     assert {e.dxf.color for e in doc.modelspace()} == {256}  # BYLAYER
-    rings = sorted(round(e.dxf.radius, 2) for e in doc.modelspace().query('CIRCLE[layer=="ENGRAVE"]'))
-    assert rings == [1.2, 2.7, 4.2], f"lens mark rings {rings}"  # Three lines, not one fused disc
+
+
+def test_laser_joints_on_exported_cut_paths() -> None:
+    """All 20 wall tabs must fit the thickest specified stock at the narrowest expected kerf."""
+    import ezdxf
+
+    base = ENCLOSURE_ROOT / "exports" / "laser-cut" / f"{P.file_prefix}-laser-sheet"
+    svg = ET.parse(str(base) + ".svg")
+    slots = []
+    for path in svg.findall(".//{*}path"):
+        d = path.attrib["d"]
+        if "A" in d or not d.endswith("Z"):
+            continue
+        points = [(float(x), float(y)) for x, y in re.findall(r"([0-9.]+),([0-9.]+)", d)]
+        x, y = zip(*points)
+        slots.append(sorted((max(x) - min(x), max(y) - min(y))))
+    assert len(slots) == 20
+    for width, length in slots:
+        assert (width, length) == pytest.approx((3.20, 12.00))
+
+    # Measure spans between the two straight flanks of each tab in the DXF.
+    # The rounded tips are narrower. Each wall row has tabs at both edges.
+    doc = ezdxf.readfile(str(base) + ".dxf")
+    rows: dict[float, list[float]] = {}
+    lengths = []
+    for line in doc.modelspace().query("LINE"):
+        a, b = line.dxf.start, line.dxf.end
+        lengths.append(round((a - b).magnitude, 4))
+        if abs(a.x - b.x) < 1e-6 and 2.85 < abs(a.y - b.y) < 2.95:
+            rows.setdefault(round((a.y + b.y) / 2, 4), []).append(a.x)
+    assert lengths.count(3.20) == lengths.count(12.00) == 40
+    assert sorted(map(len, rows.values())) == [8, 8, 12, 12]
+    spans = []
+    for xs in rows.values():
+        xs.sort()
+        spans.extend(right - left for left, right in zip(xs[::2], xs[1::2]))
+    assert spans == pytest.approx([12.0] * 20)
+
+    min_kerf, thick_stock = 0.30, 3.20
+    assert min(w for w, _ in slots) + min_kerf - thick_stock >= 0.30 - 1e-6
+    assert min(l for _, l in slots) - max(spans) + 2 * min_kerf >= 0.60 - 1e-6
+
+
+def test_wall_shoulders_and_corners_clear_at_minimum_kerf(laser) -> None:
+    """The widest walls and thickest stock still seat between both fixed plates."""
+    from build123d import GeomType
+
+    for name in ("left", "right", "top", "bottom"):
+        wall = laser.plates_2d[name]
+        # At minimum kerf each cut leaves 0.025 mm extra on each edge.
+        extra = (P.laser_kerf - 0.30) / 2
+        shoulders = [e.center().Y for e in wall.outer_wire().edges()
+                     if e.geom_type == GeomType.LINE and e.length > 5
+                     and abs(e.start_point().Y - e.end_point().Y) < 1e-6
+                     and 0 <= e.center().Y <= P.laser_internal_depth]
+        assert max(shoulders) - min(shoulders) + 2 * extra < P.laser_internal_depth
+        for other in (("top", "bottom") if name in ("left", "right") else ()):
+            gap = laser.plates_3d[name].distance_to(laser.plates_3d[other])
+            assert gap > extra + (3.20 - P.laser_t) / 2
 
 
 def test_small_laser_parts_hang_on_bridges(laser) -> None:

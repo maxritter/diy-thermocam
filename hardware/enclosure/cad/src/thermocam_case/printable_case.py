@@ -385,8 +385,7 @@ def _build_back_shell(p: EnclosureParams, e: dict[str, float]) -> Solid:
                 Box(LEFT_TAB_RECESS + 0.1, LEFT_TAB_LEN + 2.0 * SEAM_TAB_GAP, z_seam + 1.0 - z_rec0,
                     align=(Align.CENTER, Align.CENTER, Align.MIN), mode=Mode.SUBTRACT)
 
-        # 13. Industrial design details, all at least 0.8 mm wide and deep (JLC3DP MJF minimum detail;
-        #     text this small would blur, so the laser case alone carries the engraved wordmark)
+        # 13. Industrial design details, all at least 0.8 mm wide and deep (JLC3DP MJF minimum detail)
         #     (a) Concentric thermal-lens mark centred below the lens-cap track (Y 4.1..13.1)
         brand_plane = Plane(origin=(e["ocx"], 0.0, z0), x_dir=(-1, 0, 0), z_dir=(0, 0, -1))
         with BuildSketch(brand_plane):

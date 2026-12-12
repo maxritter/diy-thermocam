@@ -148,8 +148,8 @@ def export_service_files(root: Path, laser_sheet: tuple[Path, Path], p: Enclosur
         ["Laser sheet (laser-sheet/): upload to Formulor (https://www.formulor.de/dateien).",
          "  Material: Acrylglas Spezial -> Acrylglas GS matt -> schwarz, opak, einseitig matt (9H01 SC), 3 mm.",
          "  Plate:    P2 (384 x 384 mm) is auto-selected from the 213.1 x 195.6 mm drawing.",
-         "  Tolerance: confirm the sheet measures 2.8-3.2 mm before cutting (slots are 3.2 mm wide).",
-         "  Colours:  blue RGB(0,0,255) cuts; red RGB(255,0,0) engraves the optional back logo.",
+         "  Cut only: blue RGB(0,0,255) at 1:1, on the line. No extra kerf compensation.",
+         "  Check bare stock (2.8-3.2 mm) and test-fit one wall tab in a slot before cutting the set.",
          "  Warning:  Formulor flags 8 tiny 0.8 mm button bridges as open paths (non-blocking; keep them).",
          FR4_NOTE])
     _write_zip(out["laser_zip"], members)

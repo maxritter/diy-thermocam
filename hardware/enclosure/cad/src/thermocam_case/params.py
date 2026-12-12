@@ -61,7 +61,6 @@ class BatterySpec:
 class EnclosureParams:
     """Complete parametric dimensions for the DIY-Thermocam V4.0 enclosures."""
 
-    version_tag: str = "V4.0"  # Debossed / engraved under the wordmark on the back face
     file_prefix: str = "diy-thermocam-v4.0"
 
     # --- Verified PCB geometry (from hardware/pcb/diy-thermocam-v4.0.kicad_pcb) ---
@@ -209,10 +208,9 @@ class EnclosureParams:
     # --- Laser-cut acrylic parameters (3.0 mm cast acrylic) ---
     laser_t: float = 3.00
     laser_internal_depth: float = 39.70  # Back plate inner face at Z=-0.5 (standoff seat) to Z=39.2
-    laser_slot_clearance: float = 0.20   # Slots 3.2 mm wide: fits 2.8..3.2 mm stock
-    # Formulor cuts centred on the line with ~0.35 mm kerf in 3 mm acrylic ("twice the kerf, around
-    # 0.7 mm" of play per tab and slot): the sheet file grows each outline and shrinks each hole by
-    # half of it, so parts and slots come out at their drawn size
+    laser_slot_clearance: float = 0.20   # Extra width on the slot cut path before the beam widens it
+    # Nominal beam width. Compensate component outlines but retain the natural
+    # play of the laser cut at sheet-to-sheet joints (see laser_case.py).
     laser_kerf: float = 0.35
     laser_inner_margin_x_neg: float = 0.60  # Display PCB width tolerance is +-0.3 mm
     laser_inner_margin_x_pos: float = 2.20  # Room for the switch key shoulder
@@ -222,7 +220,7 @@ class EnclosureParams:
     laser_inner_margin_y_pos: float = 2.40  # Room for the capture key hook
     laser_plate_overhang: float = 2.50
     laser_corner_r: float = 3.50
-    laser_tab_len: float = 12.00
+    laser_tab_len: float = 12.00  # Shared tab and slot length on the cut path
 
     # --- Battery stack between the main PCB (21.6) and the display back parts (30.1) ---
     # 0.6 mm FR4 floor at Z 23.4..24.0, 0.2 mm over the 1.6 mm THT tails and Lepton screw heads;

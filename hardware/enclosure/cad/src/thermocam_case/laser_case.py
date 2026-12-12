@@ -1,13 +1,8 @@
 """Six-plate laser-cut acrylic case (3 mm) for the DIY-Thermocam V4.0.
 
 Front and back plates carry slots; the four side plates carry tabs and interlock at the corners.
-The capture key and switch key are cut from the same sheet. Slots are 0.2 mm wider than the
-stock, so 2.8..3.2 mm acrylic fits. The back plate's inner face sits at Z=-0.5, the depth of the
-standoff seats in the printed shell, so both enclosures share one board stack.
-The back plate has a separate engrave layer with the lens mark and wordmark.
-
-Sheet colours follow Formulor's file rules (formulor.de/en/help/files): cuts are pure blue
-RGB(0, 0, 255) hairlines, vector engraving pure red RGB(255, 0, 0) hairlines, exact values only.
+The keys come from the same sheet. The back plate's inner face is at the standoff seats
+so both enclosures share one board stack. Formulor cuts the blue hairlines on centre.
 """
 
 from __future__ import annotations
@@ -24,9 +19,7 @@ from build123d import (
     Compound,
     Edge,
     ExportDXF,
-    ExportSVG,
     Face,
-    FontStyle,
     GeomType,
     LineType,
     Location,
@@ -37,7 +30,6 @@ from build123d import (
     RectangleRounded,
     Rotation,
     Solid,
-    Text,
     Unit,
     extrude,
     mirror,
@@ -55,7 +47,7 @@ from .accessories import (
 )
 from .params import EnclosureParams
 
-CUT_RGB, ENGRAVE_RGB, HAIRLINE_MM = (0, 0, 255), (255, 0, 0), 0.01
+CUT_RGB, HAIRLINE_MM = (0, 0, 255), 0.01
 # Formulor: parts under 15 x 15 mm stay in the sheet on bridges, cut contour interrupted 0.5..0.8 mm
 BRIDGE_PART_MAX, BRIDGE_W = 15.0, 0.8
 
@@ -67,14 +59,13 @@ SWITCH_POCKET_W = 1.90
 
 @dataclass(frozen=True)
 class LaserEnclosure:
-    """Assembled 3D solids and 2D flat cutting/engraving sheets for the 6-plate acrylic case."""
+    """Assembled 3D solids and 2D flat cutting sheets for the 6-plate acrylic case."""
 
     params: EnclosureParams
     plates_3d: dict[str, Solid]
     plates_2d: dict[str, Face]
     sheet_2d: Compound
     cut_edges: list[Edge]  # sheet_2d's outlines as cut, with bridges on the small parts
-    engrave_2d: Compound
     sheet_labels: list[tuple[str, float, float]]
     printed: dict[str, Solid]  # Laser-only printed parts in their assembled position
 
@@ -119,11 +110,13 @@ def _fb_tab_centers(b: dict[str, float]) -> tuple[list[float], list[float]]:
 
 
 def _build_front_or_back_2d(
-    p: EnclosureParams, b: dict[str, float], is_front: bool, slot_clr: float = 0.0
+    p: EnclosureParams, b: dict[str, float], is_front: bool
 ) -> Face:
     t = b["t"]
-    slot_t = t + slot_clr
-    tab_l = p.laser_tab_len + slot_clr
+    # Preserve the proven 3.2 x 12 mm *cut paths* through the global tool offset.
+    # The slot gains one kerf and the mating tab loses one in the finished assembly.
+    slot_t = t + p.laser_slot_clearance + p.laser_kerf
+    tab_l = p.laser_tab_len + p.laser_kerf
     tb_xs, lr_ys = _fb_tab_centers(b)
 
     with BuildSketch() as sk:
@@ -157,43 +150,32 @@ def _build_front_or_back_2d(
     return sk.sketch.faces()[0]
 
 
-def _build_back_engrave_2d(p: EnclosureParams, b: dict[str, float]) -> Compound:
-    """Separate laser-engrave layer: concentric lens mark and wordmark."""
-    cx = b["fb_cx"]
-    with BuildSketch() as sk:
-        with Locations((cx + 5.5, 18.2)):
-            Text("DIY-THERMOCAM", font_size=4.8, font_style=FontStyle.BOLD)
-        with Locations((cx + 5.5, 12.2)):
-            Text(p.version_tag, font_size=3.2, font_style=FontStyle.REGULAR)
-    # Three concentric lens rings as separate lines (as sketch faces they would fuse into one disc)
-    rings = [Location((cx - 25.5, 16.0, 0.0)) * Edge.make_circle(r) for r in (4.2, 2.7, 1.2)]
-    return Compound(children=[*rings, *sk.sketch.edges()])
-
-
-# Corner joints: each corner column is split into thirds of the case depth. Top and bottom own the
-# third at the back plate, left and right the two thirds toward the front, so every plate drops onto
-# the back plate past the ones already in: bottom, top, then left and right.
-CORNER_SEGMENTS_TB = (0,)
-CORNER_SEGMENTS_LR = (1, 2)
+def _wall_outline(p: EnclosureParams, start: float, end: float, centers: list[float], *, rear: bool) -> None:
+    """Draw a side wall in the active sketch. Rear fingers go on first, then the front ones."""
+    t, depth = p.laser_t, p.laser_internal_depth
+    # Leave the corner seams on their original cut lines too. A compensated zero-gap
+    # seam binds when the sheet runs thick or the beam cuts narrower than expected.
+    relief = p.laser_kerf / 2
+    # The standoffs set plate spacing. Recess each shoulder 0.05 mm so even a
+    # 0.30 mm cut (0.05 mm narrower than nominal) leaves 0.05 mm across the stack.
+    seat = 0.05
+    with Locations(((start + end) / 2, depth / 2)):
+        Rectangle(end - start - 2 * relief, depth - 2 * seat)
+    z0, z1 = (seat, depth / 3 - relief) if rear else (depth / 3 + relief, depth - seat)
+    for edge, sign in ((start, -1), (end, 1)):
+        with Locations((edge + sign * (t - relief) / 2, (z0 + z1) / 2)):
+            Rectangle(t + relief, z1 - z0)
+    for center in centers:
+        with Locations((center, (seat - t) / 2), (center, depth + (t - seat) / 2)):
+            Rectangle(p.laser_tab_len - p.laser_kerf, t + seat)
 
 
 def _build_top_or_bottom_2d(p: EnclosureParams, b: dict[str, float], is_top: bool) -> Face:
     """Top or bottom plate in local (X, Z - z0) coordinates."""
-    t, tab_l = b["t"], p.laser_tab_len
+    t, z0 = b["t"], b["z0"]
     tb_xs, _ = _fb_tab_centers(b)
-    x0, x1, d_in, z0 = b["x0"], b["x1"], b["d_in"], b["z0"]
-    seg = d_in / 3.0
-
     with BuildSketch() as sk:
-        with Locations((0.5 * (x0 + x1), d_in / 2.0)):
-            Rectangle(x1 - x0, d_in)
-        for corner_x in (x0 - t / 2.0, x1 + t / 2.0):
-            with Locations(*[(corner_x, (i + 0.5) * seg) for i in CORNER_SEGMENTS_TB]):
-                Rectangle(t, seg)
-        for tx in tb_xs:
-            with Locations((tx, -t / 2.0), (tx, d_in + t / 2.0)):
-                Rectangle(tab_l, t)
-
+        _wall_outline(p, b["x0"], b["x1"], tb_xs, rear=True)
         if is_top:
             # Capture-key slot (5.0 mm neck + 0.6) and the printed microSD chute's neck
             with Locations((p.button_x, CAPTURE_KEY_Z0 + t / 2.0 - z0)):
@@ -211,20 +193,10 @@ def _build_top_or_bottom_2d(p: EnclosureParams, b: dict[str, float], is_top: boo
 
 
 def _build_left_or_right_2d(p: EnclosureParams, b: dict[str, float], is_right: bool) -> Face:
-    t, tab_l = b["t"], p.laser_tab_len
+    t = b["t"]
     _, lr_ys = _fb_tab_centers(b)
-    y0, y1, d_in = b["y0"], b["y1"], b["d_in"]
-    seg = d_in / 3.0
-
     with BuildSketch() as sk:
-        with Locations((0.5 * (y0 + y1), d_in / 2.0)):
-            Rectangle(y1 - y0, d_in)
-        for corner_y in (y0 - t / 2.0, y1 + t / 2.0):
-            with Locations(*[(corner_y, (i + 0.5) * seg) for i in CORNER_SEGMENTS_LR]):
-                Rectangle(t, seg)
-        for ty in lr_ys:
-            with Locations((ty, -t / 2.0), (ty, d_in + t / 2.0)):
-                Rectangle(tab_l, t)
+        _wall_outline(p, b["y0"], b["y1"], lr_ys, rear=False)
         if is_right:
             # 10.2 mm slot for the switch key's 6.0 mm neck: stops at +-2.1 mm
             with Locations((p.switch_y, SWITCH_KEY_Z0 + t / 2.0 - b["z0"])):
@@ -326,17 +298,12 @@ def build_laser_enclosure(p: EnclosureParams, *, kerf: float | None = None) -> L
     t, d_in = b["t"], b["d_in"]
     eff_kerf = p.laser_kerf if kerf is None else kerf
 
-    # 3D nominal faces (0 slot clearance for exact 3D B-Rep interference checking)
-    front_3d_f = _build_front_or_back_2d(p, b, is_front=True, slot_clr=0.0)
-    back_3d_f = _build_front_or_back_2d(p, b, is_front=False, slot_clr=0.0)
-    # 2D cutting faces (with 0.20 mm cast-acrylic stock tolerance -> 3.20 mm slots, ENC-2D-P1-1!)
-    front_2d = _build_front_or_back_2d(p, b, is_front=True, slot_clr=p.laser_slot_clearance)
-    back_2d = _build_front_or_back_2d(p, b, is_front=False, slot_clr=p.laser_slot_clearance)
+    front_2d = _build_front_or_back_2d(p, b, is_front=True)
+    back_2d = _build_front_or_back_2d(p, b, is_front=False)
     top_2d = _build_top_or_bottom_2d(p, b, is_top=True)
     bottom_2d = _build_top_or_bottom_2d(p, b, is_top=False)
     right_2d = _build_left_or_right_2d(p, b, is_right=True)
     left_2d = _build_left_or_right_2d(p, b, is_right=False)
-    engrave_local = _build_back_engrave_2d(p, b)
 
     plates_2d = {
         "front": front_2d, "back": back_2d, "top": top_2d,
@@ -351,8 +318,8 @@ def build_laser_enclosure(p: EnclosureParams, *, kerf: float | None = None) -> L
     left_plane = Plane(origin=(b["x0"] - t, 0, z0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
     right_plane = Plane(origin=(b["x1"], 0, z0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
     plates_3d = {
-        "front": _to_solid(Location((0, 0, z0 + d_in)) * _extrude_plate_on_plane(front_3d_f, t)),
-        "back": _to_solid(Location((0, 0, z0 - t)) * _extrude_plate_on_plane(back_3d_f, t)),
+        "front": _to_solid(Location((0, 0, z0 + d_in)) * _extrude_plate_on_plane(front_2d, t)),
+        "back": _to_solid(Location((0, 0, z0 - t)) * _extrude_plate_on_plane(back_2d, t)),
         "bottom": _to_solid(Location((0, b["y0"], z0)) * Rotation(90, 0, 0) * _extrude_plate_on_plane(bottom_2d, t)),
         "top": _to_solid(Location((0, b["y1"] + t, z0)) * Rotation(90, 0, 0) * _extrude_plate_on_plane(top_2d, t)),
         "left": _to_solid(Location(left_plane) * _extrude_plate_on_plane(left_2d, t)),
@@ -365,18 +332,15 @@ def build_laser_enclosure(p: EnclosureParams, *, kerf: float | None = None) -> L
     placed_faces: list[Face] = []
     cut_edges: list[Edge] = []
     sheet_labels: list[tuple[str, float, float]] = []
-    engrave_placed = engrave_local
 
     kerfed = {name: _apply_kerf(f, eff_kerf) for name, f in plates_2d.items()}
-    # Flip the back plate outside-face UP on the flat cutting sheet so laser ENGRAVE text
-    # lands directly on the exterior face and reads forward from the outside when assembled!
+    # Lay the back plate exterior up for single-sided matte stock.
     back_mir = mirror(kerfed["back"], about=Plane.YZ.offset(b["fb_cx"]))
     kerfed["back"] = back_mir if isinstance(back_mir, Face) else back_mir.faces()[0]
 
     x_at: dict[str, float] = {}
 
     def _place_row(names: tuple[str, ...], y_pos: float, x0: float = margin) -> float:
-        nonlocal engrave_placed
         cx, max_h = x0, 0.0
         for name in names:
             f = kerfed[name]
@@ -386,8 +350,6 @@ def build_laser_enclosure(p: EnclosureParams, *, kerf: float | None = None) -> L
             pf = shift * f
             placed_faces.append(pf if isinstance(pf, Face) else pf.faces()[0])
             cut_edges.extend(_cut_edges(placed_faces[-1], on_press_face=name == "capture_key"))
-            if name == "back":
-                engrave_placed = shift * engrave_local
             short_lbl = {"capture_key": "CAP", "switch_key": "SW"}.get(name, name.upper())
             sheet_labels.append((short_lbl, cx + bb.size.X / 2.0, y_pos - 2.5))
             cx += bb.size.X + (14.0 if name.endswith("_key") else gap)
@@ -408,7 +370,6 @@ def build_laser_enclosure(p: EnclosureParams, *, kerf: float | None = None) -> L
         plates_2d=plates_2d,
         sheet_2d=Compound(children=placed_faces),
         cut_edges=cut_edges,
-        engrave_2d=engrave_placed,
         sheet_labels=sheet_labels,
         printed={
             "tripod_mount": build_laser_tripod_mount(p),
@@ -448,11 +409,7 @@ def _svg_edge_cmd(edge: Edge, reverse: bool, h_max: float) -> str:
         sweep = 1 if total > 0 else 0
         large = 1 if abs(total) > math.pi else 0
         return f"A {r:.4f},{r:.4f} 0 {large},{sweep} {x1:.4f},{y1:.4f}"
-    # Fallback for Bezier / BSpline curves (engraved text outlines): sample smoothly into L segments
-    n = max(8, int(math.ceil(edge.length / 0.25)))
-    ts = [1.0 - k / n for k in range(1, n + 1)] if reverse else [k / n for k in range(1, n + 1)]
-    pts = [edge.position_at(t) for t in ts]
-    return " ".join(f"L {pt.X:.4f},{h_max - pt.Y:.4f}" for pt in pts)
+    raise ValueError(f"Unsupported laser cut edge: {gt}")
 
 
 def _edges_to_svg_elements(edges: list[Edge], h_max: float, tol: float = 1e-3) -> list[str]:
@@ -535,12 +492,7 @@ def _edges_to_svg_elements(edges: list[Edge], h_max: float, tol: float = 1e-3) -
 
 
 def export_laser_sheet(enc: LaserEnclosure, svg_path: Path, dxf_path: Path) -> None:
-    """Export the flat cutting sheet to SVG and DXF: blue hairline CUT layer, red hairline ENGRAVE layer.
-
-    SVG paths are chained into true closed `<path ... Z>` contours in Y-down mm coordinates (no
-    disconnected line segments, no transform flip, no stray scale bar) so Formulor imports zero
-    open-path warnings.
-    """
+    """Export cut-only blue hairlines in millimetres, with bridges on the keys."""
     svg_path.parent.mkdir(parents=True, exist_ok=True)
     dxf_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -549,27 +501,20 @@ def export_laser_sheet(enc: LaserEnclosure, svg_path: Path, dxf_path: Path) -> N
     w = bb.max.X + margin
     h = bb.max.Y + margin
     cut_elems = _edges_to_svg_elements(list(enc.cut_edges), h)
-    engrave_elems = _edges_to_svg_elements(list(enc.engrave_2d.edges()), h)
     cut_rgb = f"rgb({CUT_RGB[0]},{CUT_RGB[1]},{CUT_RGB[2]})"
-    eng_rgb = f"rgb({ENGRAVE_RGB[0]},{ENGRAVE_RGB[1]},{ENGRAVE_RGB[2]})"
     svg_lines = [
         "<?xml version='1.0' encoding='utf-8'?>",
         f'<svg width="{w:.2f}mm" height="{h:.2f}mm" viewBox="0 0 {w:.2f} {h:.2f}" version="1.1" xmlns="http://www.w3.org/2000/svg">',
         f'  <g fill="none" stroke="{cut_rgb}" stroke-width="{HAIRLINE_MM:g}" stroke-linecap="round" stroke-linejoin="round" id="cut">',
         *cut_elems,
         "  </g>",
-        f'  <g fill="none" stroke="{eng_rgb}" stroke-width="{HAIRLINE_MM:g}" stroke-linecap="round" stroke-linejoin="round" id="engrave">',
-        *engrave_elems,
-        "  </g>",
         "</svg>",
         "",
     ]
     svg_path.write_text("\n".join(svg_lines), encoding="utf-8")
 
-    # DXF: the same split by layer and ACI colour (5 = blue, 1 = red), 1:1 mm
+    # DXF in millimetres, ACI 5 (blue).
     exporter_dxf = ExportDXF(unit=Unit.MM, line_weight=0.0)
     exporter_dxf.add_layer("CUT", color=ColorIndex.BLUE, line_type=LineType.CONTINUOUS)
-    exporter_dxf.add_layer("ENGRAVE", color=ColorIndex.RED, line_type=LineType.CONTINUOUS)
     exporter_dxf.add_shape(enc.cut_edges, layer="CUT")
-    exporter_dxf.add_shape(enc.engrave_2d.edges(), layer="ENGRAVE")
     exporter_dxf.write(str(dxf_path))
