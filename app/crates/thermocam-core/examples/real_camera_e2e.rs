@@ -393,6 +393,7 @@ fn run_session(
         show_hud: true,
         unit: TempUnit::Celsius,
         jpeg_quality: 94,
+        ..ExportOptions::default()
     };
 
     let t_png = Instant::now();

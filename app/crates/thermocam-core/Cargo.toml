@@ -7,14 +7,16 @@ repository.workspace = true
 description = "Core protocol v2, radiometry, palettes, .DAT, high-res imaging, zero-FFmpeg export, and HalfKay flasher for DIY-Thermocam"
 
 [dependencies]
+ab_glyph = "0.2"
 base64 = "0.22"
 crc32fast = "1.4"
 gif = "0.13"
 hidapi = { version = "2.6", default-features = false, features = ["macos-shared-device"] }
 ihex = "3.0"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 mp4 = "0.14"
 openh264 = { version = "0.9", features = ["source"] }
+png = "0.18"
 rayon = "1.10"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

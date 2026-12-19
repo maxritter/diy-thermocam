@@ -31,8 +31,8 @@ SimEEPROM EEPROM;
 SimTeensyClock Teensy3Clock;
 
 // Globals matching src/general/globalvariables.cpp
-char versionString[] = "4.0.6 (2026-12-08)";
-uint16_t fwVersion = 406;
+char versionString[] = "4.0.7 (2026-12-19)";
+uint16_t fwVersion = 407;
 
 static uint16_t s_bigA[320 * 240];
 static uint16_t s_bigB[320 * 240];
@@ -424,6 +424,8 @@ bool lepton_ffc(bool, bool) { return false; }
 void lepton_ffcMode(bool) {}
 void lepton_setHighGain() {}
 void lepton_setLowGain() {}
+bool lepton_isGainConfigured() { return true; }
+uint32_t lepton_waitFfcDone(uint32_t) { return 0; }
 void lepton_startFrame() {}
 void lepton_endFrame() {}
 bool lepton_getRadParams(tc_v2::RadParams& out) {

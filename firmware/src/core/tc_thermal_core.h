@@ -40,6 +40,22 @@ void format_float_2dp(char* buf, size_t buf_size, float val);
 // Clamped integer temperature formatting for colorbar/labels (NaN-safe, zero overflow)
 void format_temp_int(char* buf, size_t buf_size, float val);
 
+// FLIR Lepton CCI STATUS register (0x0002) helpers (IDD §4.2.1.1):
+// Bit 0 = BUSY, Bit 1 = BOOT_MODE (1 = ROM), Bit 2 = BOOT_STATUS (1 = booted), Bits 15:8 = signed LEP_RESULT.
+inline bool lepton_cci_booted_ready(int status_reg) {
+	return (status_reg >= 0) && ((status_reg & 0x0007) == 0x0006);
+}
+
+inline int8_t lepton_cci_response_code(int status_reg) {
+	if (status_reg < 0) return -1;
+	return static_cast<int8_t>((status_reg >> 8) & 0xFF);
+}
+
+// SYS FFC Status (0x0244): 0 = ready, 1 = busy, 2 = collecting frames
+inline bool lepton_ffc_is_active(int ffc_status) {
+	return (ffc_status == 1) || (ffc_status == 2);
+}
+
 // Radiometric emissivity percentage (10..100%) <-> FLIR Lepton Q3.13 fixed-point (819..8192)
 uint16_t emissivity_pct_to_q313(uint8_t pct);
 uint8_t q313_to_emissivity_pct(uint16_t q313);

@@ -37,6 +37,12 @@ pub struct RenderSpec {
     /// Integer upscale of the 160 × 120 sensor image (1 to 8).
     #[serde(default = "one")]
     pub scale: u32,
+    /// Optional explicit resolution preset (e.g. `thermal_hd`, `thermal2k`, `thermal4k`); overrides `scale` when set.
+    #[serde(default)]
+    pub resolution: Option<ExportResolution>,
+    /// Optional display pipeline (upscaler, sharpening, denoise, contrast boost, isotherms).
+    #[serde(default)]
+    pub pipeline: Option<DisplayPipeline>,
     /// How the picture turns; regions are given in the sensor's orientation.
     #[serde(default)]
     pub orientation: Orientation,
@@ -59,11 +65,32 @@ pub struct Overlays {
     pub hud: bool,
     #[serde(default)]
     pub unit: TempUnit,
+    #[serde(default)]
+    pub hot_cold: bool,
+    #[serde(default)]
+    pub center: bool,
+    #[serde(default)]
+    pub grid: bool,
+    #[serde(default)]
+    pub histogram: Option<bool>,
+    #[serde(default)]
+    pub roi_colors: Vec<Option<u8>>,
+    #[serde(default)]
+    pub roi_detail: crate::export::RoiLabelDetail,
+    #[serde(default)]
+    pub theme: crate::export::ExportTheme,
+    #[serde(default)]
+    pub title: Option<String>,
 }
 
 impl Overlays {
     fn any(&self) -> bool {
-        !self.regions.is_empty() || self.colorbar || self.hud
+        !self.regions.is_empty()
+            || self.colorbar
+            || self.hud
+            || self.hot_cold
+            || self.center
+            || self.grid
     }
 }
 
@@ -214,17 +241,30 @@ pub fn render_rgb(
     let sh = usize::from(frame.height);
     let (dw, dh) = (frame.width as u32 * scale, frame.height as u32 * scale);
 
-    if spec.overlays.any() {
+    let pipeline = spec.pipeline.unwrap_or_default().upright();
+
+    if spec.overlays.any() || spec.resolution.is_some() {
         let rois: Vec<Roi> = spec.overlays.regions.iter().map(Region::to_roi).collect();
+        let resolution = spec.resolution.unwrap_or(ExportResolution::Custom {
+            width: dw,
+            height: dh,
+        });
         let opts = ExportOptions {
-            resolution: ExportResolution::Custom {
-                width: dw,
-                height: dh,
-            },
+            resolution,
             show_colorbar: spec.overlays.colorbar,
+            show_histogram: spec.overlays.histogram.unwrap_or(true),
             show_hud: spec.overlays.hud,
+            show_regions: !rois.is_empty(),
+            roi_colors: spec.overlays.roi_colors.clone(),
+            roi_detail: spec.overlays.roi_detail,
+            show_hot_cold: spec.overlays.hot_cold,
+            show_center: spec.overlays.center,
+            show_grid: spec.overlays.grid,
+            theme: spec.overlays.theme,
+            title: spec.overlays.title.clone(),
             unit: spec.overlays.unit,
-            jpeg_quality: 94,
+            jpeg_quality: 95,
+            ..ExportOptions::default()
         };
         return render_export_canvas(
             frame.pixels,
@@ -234,12 +274,12 @@ pub fn render_rgb(
             max_raw,
             palette,
             rad,
-            &DisplayPipeline::default(),
+            &pipeline,
             &rois,
             &opts,
         );
     }
-    if scale == 1 {
+    if scale == 1 && spec.pipeline.is_none() {
         return (
             dw,
             dh,
@@ -256,7 +296,7 @@ pub fn render_rgb(
         max_raw,
         palette,
         rad,
-        &DisplayPipeline::default(),
+        &pipeline,
     );
     (dw, dh, rgb)
 }

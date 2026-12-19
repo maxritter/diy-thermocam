@@ -1,13 +1,22 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Share, X } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ExportApi,
+  type ExportChoices,
+  ExportDialog,
+  type ExportSource,
+  type ReportHeaderFields,
+} from "@/app/ExportDialog";
+import { createToastStore, type Platform, type ToastStore } from "@/app/Toasts";
 import type { CaptureItem, SidecarLoad } from "@/lib/api/captures";
+import { backend } from "@/lib/backend";
 import { createFrameStore } from "@/lib/frameStore";
 import { renderOrientation } from "@/lib/orientation";
-import type { DisplayPipeline, Palette, TempUnit, ThermalFrame } from "@/lib/types";
+import { rawToObjectC } from "@/lib/thermal";
+import type { DisplayPipeline, Palette, RenderSpec, TempUnit, ThermalFrame } from "@/lib/types";
 import { CaptureView, type SideTab } from "./CaptureView";
 import { CompareControl, CompareSlot } from "./CompareView";
-import { ExportMenu } from "./ExportMenu";
-import { editsFromSidecar, originalEdits, useCaptureEdits } from "./edits";
+import { editsFromSidecar, originalEdits, regionFromRoi, useCaptureEdits } from "./edits";
 import type { CapturesApi, LibraryEntry } from "./Library";
 import { NotesTab } from "./NotesTab";
 import { captureLabel, systemLocale } from "./names";
@@ -33,6 +42,18 @@ export interface OpenedCaptureProps {
   onUnitChange?: (unit: TempUnit) => void;
   engineeringDetails: boolean;
   notify: (msg: string) => void;
+  toasts?: ToastStore;
+  platform?: Platform;
+  exportApi?: ExportApi;
+  reportHeader?: ReportHeaderFields;
+  onReportHeaderChange?: (h: ReportHeaderFields) => void;
+  onCopySpec?: (
+    source:
+      | { kind: "local"; path: string }
+      | { kind: "camera"; serial: string; sd_path: string }
+      | { kind: "recording"; path: string; index: number },
+    spec: RenderSpec,
+  ) => void;
   locale?: string;
   saveDelayMs?: number;
   initialTab?: SideTab;
@@ -276,6 +297,7 @@ function OpenedSnapshot(
   });
   const [quarantined, setQuarantined] = useState(side.quarantined);
   const [compareWith, setCompareWith] = useState<CaptureItem | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const dateLabel = captureLabel(item.fileName, locale);
   const typed = ed.edits.notes.name.trim();
@@ -286,121 +308,248 @@ function OpenedSnapshot(
     props.onOpen(to);
   };
 
-  const savePng = (pipeline: DisplayPipeline) => {
-    const r = ed.edits.range;
-    void api
-      .savePng(item.ref, {
-        palette_id: ed.edits.paletteId,
-        range:
-          r.mode === "manual"
-            ? { mode: "manual", min_c: r.lo_c, max_c: r.hi_c }
-            : { mode: "auto", min_c: null, max_c: null },
-        orientation: renderOrientation(pipeline),
-      })
-      .then((path) => path && props.notify(`Saved ${path}`))
-      .catch((err) => props.notify(`Couldn’t save the PNG: ${String(err?.detail ?? err)}`));
+  const viewSnapRef = useRef<{
+    pipeline: DisplayPipeline;
+    showHotCold: boolean;
+    showGrid: boolean;
+    gridSize: [number, number];
+    palette: Palette;
+    range: ExportSource["range"];
+    rad: ExportSource["rad"];
+  } | null>(null);
+
+  const fallbackToasts = useMemo(() => {
+    const store = createToastStore();
+    return {
+      ...store,
+      show: (t: Parameters<ToastStore["show"]>[0]) => {
+        props.notify(t.text);
+        return store.show(t);
+      },
+    } satisfies ToastStore;
+  }, [props.notify]);
+  const toasts = props.toasts ?? fallbackToasts;
+
+  const exportApi: ExportApi = useMemo(
+    () =>
+      props.exportApi ?? {
+        exportMedia: (req) => backend.exportMedia(req),
+        onProgress: (cb) => backend.onExportProgress(cb),
+        reveal: (path) => api.revealInFolder(path),
+        exportReport: (req) => backend.exportReport(req),
+      },
+    [props.exportApi, api],
+  );
+
+  const exportSource = (): ExportSource => {
+    const v = viewSnapRef.current;
+    return {
+      frame,
+      palette:
+        v?.palette ?? props.palettes.find((p) => p.id === ed.edits.paletteId) ?? props.palettes[0],
+      range: v?.range ?? { mode: "auto" },
+      rad: v?.rad ?? {
+        cal_offset: frame.cal_offset,
+        cal_slope: frame.cal_slope,
+        emissivity: ed.edits.material.emissivity,
+        reflected_temp_c: ed.edits.material.reflected_c,
+        sensor_material: sensorMaterial,
+      },
+      pipeline: v?.pipeline ?? {
+        filter: "none",
+        upscaler: "edge_preserve",
+        sharpen_amount: 0.45,
+        rotate_180: false,
+        flip_horizontal: false,
+        histogram_eq: false,
+        isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
+        isotherm2: { mode: "off", low_c: 40, high_c: 60, color: [56, 189, 248] },
+        quarter_turns: 0,
+      },
+      rois: ed.edits.rois,
+      unit: props.unit,
+      showHotCold: v?.showHotCold ?? true,
+      showGrid: v?.showGrid ?? false,
+      gridCols: v?.gridSize[0] ?? 4,
+      gridRows: v?.gridSize[1] ?? 3,
+      captureTitle: typed || dateLabel,
+      captureNotes: ed.edits.notes.text,
+    };
+  };
+
+  const handleCopyFromDialog = (choices: ExportChoices, selectedRoiIds: ReadonlySet<string>) => {
+    const src = exportSource();
+    const mat = { emissivity: src.rad.emissivity, reflected_c: src.rad.reflected_temp_c };
+    const chosenRois = choices.labels
+      ? src.rois.filter((r) => r.visible && selectedRoiIds.has(r.id))
+      : [];
+    const spec: RenderSpec = {
+      palette_id: src.palette.id,
+      range:
+        src.range.mode === "manual"
+          ? {
+              mode: "manual",
+              min_c: rawToObjectC(src.range.lo, src.rad),
+              max_c: rawToObjectC(src.range.hi, src.rad),
+            }
+          : { mode: "auto", min_c: null, max_c: null },
+      material: mat,
+      sensor_material: sensorMaterial,
+      resolution: choices.imageSize,
+      pipeline: src.pipeline,
+      orientation: renderOrientation(src.pipeline),
+      overlays: {
+        regions: chosenRois.map((r) => regionFromRoi(r, mat)),
+        roi_colors: chosenRois.map((r) => {
+          const i = src.rois.findIndex((x) => x.id === r.id);
+          return r.color ?? (i >= 0 ? i % 4 : 0);
+        }),
+        roi_detail: choices.roiDetail,
+        colorbar: choices.colorbar,
+        histogram: choices.histogram,
+        hud: choices.infoBar,
+        hot_cold: choices.hotCold,
+        center: choices.center,
+        grid: choices.grid,
+        theme: choices.theme,
+        title: src.captureTitle ?? null,
+        unit: src.unit,
+      },
+    };
+    props.onCopySpec?.(item.ref, spec);
   };
 
   return (
-    <CaptureView
-      store={store}
-      edits={ed.edits}
-      onEdit={ed.update}
-      sensorMaterial={sensorMaterial}
-      palettes={props.palettes}
-      recentPaletteIds={props.recentPaletteIds}
-      onImportPalette={props.onImportPalette}
-      unit={props.unit}
-      onUnitChange={props.onUnitChange}
-      engineeringDetails={props.engineeringDetails}
-      initialTab={props.initialTab}
-      barLeft={
-        <BarTitle
-          onBack={() => {
-            ed.flush();
-            props.onBack();
-          }}
-          title={typed || dateLabel}
-          muted={typed ? dateLabel : ""}
-        />
-      }
-      barRight={(panel) => (
-        <>
-          <StepButtons item={item} entries={props.entries} onOpen={(to) => go(to)} />
-          <span className="st-vsep" aria-hidden="true" />
-          <CompareControl
-            candidates={props.candidates.filter((c) => c.item.id !== item.id && !c.other)}
-            current={compareWith}
-            onChange={setCompareWith}
+    <>
+      <CaptureView
+        store={store}
+        edits={ed.edits}
+        onEdit={ed.update}
+        sensorMaterial={sensorMaterial}
+        palettes={props.palettes}
+        recentPaletteIds={props.recentPaletteIds}
+        onImportPalette={props.onImportPalette}
+        unit={props.unit}
+        onUnitChange={props.onUnitChange}
+        engineeringDetails={props.engineeringDetails}
+        initialTab={props.initialTab}
+        barLeft={
+          <BarTitle
+            onBack={() => {
+              ed.flush();
+              props.onBack();
+            }}
+            title={typed || dateLabel}
+            muted={typed ? dateLabel : ""}
           />
-          <ExportMenu
-            choices={[
-              {
-                label: "PNG image…",
-                sub: "As shown, with the color scale",
-                run: () => savePng(panel.pipeline),
-              },
+        }
+        barRight={(panel) => {
+          viewSnapRef.current = {
+            pipeline: panel.pipeline,
+            showHotCold: panel.showHotCold,
+            showGrid: panel.showGrid,
+            gridSize: panel.gridSize,
+            palette: panel.palette,
+            range: panel.range,
+            rad: panel.rad,
+          };
+          return (
+            <>
+              <StepButtons item={item} entries={props.entries} onOpen={(to) => go(to)} />
+              <span className="st-vsep" aria-hidden="true" />
+              <CompareControl
+                candidates={props.candidates.filter((c) => c.item.id !== item.id && !c.other)}
+                current={compareWith}
+                onChange={setCompareWith}
+              />
+              <button
+                className="tc-btn tc-btn-primary"
+                type="button"
+                onClick={() => setExportOpen(true)}
+              >
+                <Share size={16} strokeWidth={1.75} aria-hidden="true" />
+                Export…
+              </button>
+              {panel.button}
+            </>
+          );
+        }}
+        renderImage={
+          compareWith
+            ? (slot) => (
+                <CompareSlot
+                  api={api}
+                  slot={slot}
+                  leftTitle={typed || dateLabel}
+                  right={compareWith}
+                  rightTitle={
+                    props.candidates.find((c) => c.item.id === compareWith.id)?.title ??
+                    captureLabel(compareWith.fileName, locale)
+                  }
+                  paletteId={props.paletteId}
+                  palettes={props.palettes}
+                  unit={props.unit}
+                />
+              )
+            : undefined
+        }
+        stageOverlay={
+          quarantined ? (
+            <QuarantineBanner
+              file={quarantined}
+              onDismiss={() => {
+                api.forgetSetAside(item.ref);
+                setQuarantined(null);
+              }}
+            />
+          ) : null
+        }
+        notes={
+          <NotesTab
+            name={ed.edits.notes.name}
+            text={ed.edits.notes.text}
+            placeholder={dateLabel}
+            onName={(name) =>
+              ed.update((e) => ({ ...e, notes: { ...e.notes, name } }), "notes.name")
+            }
+            onText={(text) =>
+              ed.update((e) => ({ ...e, notes: { ...e.notes, text } }), "notes.text")
+            }
+            save={ed.save}
+            canUndo={ed.canUndo}
+            canRedo={ed.canRedo}
+            onUndo={ed.undo}
+            onRedo={ed.redo}
+            onReset={() => void ed.reset()}
+            details={[
+              { k: "Taken", v: dateLabel === item.fileName ? "Not in the file name" : dateLabel },
+              { k: "Where", v: whereText(item) },
+              { k: "Resolution", v: `${frame.width} × ${frame.height}` },
+              { k: "File", v: item.fileName, mono: true },
             ]}
           />
-          {panel.button}
-        </>
-      )}
-      renderImage={
-        compareWith
-          ? (slot) => (
-              <CompareSlot
-                api={api}
-                slot={slot}
-                leftTitle={typed || dateLabel}
-                right={compareWith}
-                rightTitle={
-                  props.candidates.find((c) => c.item.id === compareWith.id)?.title ??
-                  captureLabel(compareWith.fileName, locale)
-                }
-                paletteId={props.paletteId}
-                palettes={props.palettes}
-                unit={props.unit}
-              />
-            )
-          : undefined
-      }
-      stageOverlay={
-        quarantined ? (
-          <QuarantineBanner
-            file={quarantined}
-            onDismiss={() => {
-              api.forgetSetAside(item.ref);
-              setQuarantined(null);
-            }}
-          />
-        ) : null
-      }
-      notes={
-        <NotesTab
-          name={ed.edits.notes.name}
-          text={ed.edits.notes.text}
-          placeholder={dateLabel}
-          onName={(name) => ed.update((e) => ({ ...e, notes: { ...e.notes, name } }), "notes.name")}
-          onText={(text) => ed.update((e) => ({ ...e, notes: { ...e.notes, text } }), "notes.text")}
-          save={ed.save}
-          canUndo={ed.canUndo}
-          canRedo={ed.canRedo}
-          onUndo={ed.undo}
-          onRedo={ed.redo}
-          onReset={() => void ed.reset()}
-          details={[
-            { k: "Taken", v: dateLabel === item.fileName ? "Not in the file name" : dateLabel },
-            { k: "Where", v: whereText(item) },
-            { k: "Resolution", v: `${frame.width} × ${frame.height}` },
-            { k: "File", v: item.fileName, mono: true },
-          ]}
-        />
-      }
-      onPrevious={() => go(prev)}
-      onNext={() => go(next)}
-      onUndo={ed.undo}
-      onRedo={ed.redo}
-      imageLabel={`Opened capture: ${typed || dateLabel}`}
-    />
+        }
+        onPrevious={() => go(prev)}
+        onNext={() => go(next)}
+        onUndo={ed.undo}
+        onRedo={ed.redo}
+        imageLabel={`Opened capture: ${typed || dateLabel}`}
+      />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        api={exportApi}
+        toasts={toasts}
+        source={exportSource}
+        recordings={{ video: null, timelapse: null }}
+        hideVideo
+        dialogTitle={`Export · ${typed || dateLabel}`}
+        onCopyImage={props.onCopySpec ? handleCopyFromDialog : undefined}
+        platform={props.platform}
+        reportHeader={props.reportHeader}
+        onReportHeaderChange={props.onReportHeaderChange}
+        locale={locale}
+      />
+    </>
   );
 }

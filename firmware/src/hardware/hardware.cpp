@@ -240,19 +240,21 @@ void readEEPROM()
 	read = EEPROM.read(eeprom_uiTheme);
 	ui_setThemeMode((read <= uiTheme_highContrast) ? read : uiTheme_dark);
 
-	//Gain Mode
+	//Gain Mode (lepton_init() already applied stored EEPROM gain before the boot FFC;
+	//only switch + re-FFC here if the requested gain differs or was not yet configured)
 	read = EEPROM.read(eeprom_lepton_gain);
-	if (read == lepton_gain_high)
+	byte targetGain = (read == lepton_gain_low) ? lepton_gain_low : lepton_gain_high;
+	if (!lepton_isGainConfigured() || (leptonGainMode != targetGain))
 	{
-		lepton_setHighGain();
-	}
-	else if (read == lepton_gain_low)
-	{
-		lepton_setLowGain();
-	}
-	else
-	{
-		lepton_setHighGain();
+		if (targetGain == lepton_gain_low)
+			lepton_setLowGain();
+		else
+			lepton_setHighGain();
+		if (checkDiagnostic(diag_lepton))
+		{
+			lepton_ffc(false, true);
+			lepton_waitFfcDone(3000);
+		}
 	}
 }
 
@@ -642,7 +644,7 @@ void initHardware()
 
 	//Wait until the Lepton finished the FFC started in lepton_init() (was a fixed 2 s wait)
 	if (checkDiagnostic(diag_lepton))
-		bootFfcWaitMs = lepton_waitFfcDone(2000);
+		bootFfcWaitMs = lepton_waitFfcDone(3000);
 }
 
 /* Keep WFI in RUN mode. The i.MX RT1062 resets with CCM_CLPCR.LPM = WAIT, where WFI gates the

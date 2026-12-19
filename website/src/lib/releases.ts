@@ -8,15 +8,15 @@ export interface FirmwareReleases {
 
 export const FALLBACK_RELEASES: FirmwareReleases = {
   studio: {
-    version: '1.2.3',
-    tag: 'studio-v1.2.3',
-    url: `${SITE.releasesUrl}/tag/studio-v1.2.3`,
+    version: '1.3.0',
+    tag: 'studio-v1.3.0',
+    url: `${SITE.releasesUrl}/tag/studio-v1.3.0`,
   },
   latest: {
-    version: '4.0.6',
-    tag: 'v4.0.6',
-    url: `${SITE.releasesUrl}/tag/v4.0.6`,
-    fileUrl: `${SITE.releasesUrl}/download/v4.0.6/firmware.hex`,
+    version: '4.0.7',
+    tag: 'v4.0.7',
+    url: `${SITE.releasesUrl}/tag/v4.0.7`,
+    fileUrl: `${SITE.releasesUrl}/download/v4.0.7/firmware.hex`,
   },
   legacy: { version: '2.5.5', tag: '2.5.5', url: `${SITE.releasesUrl}/tag/2.5.5` },
 };

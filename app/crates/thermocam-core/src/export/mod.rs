@@ -1,5 +1,7 @@
-//! Pro-grade HD/1440p/4K export pipeline: PNG, JPEG, zero-FFmpeg H.264 MP4 (`openh264` + `mp4`),
-//! animated GIF, 16-bit radiometric Kelvin TIFF, temperature matrix CSV, and HTML/Markdown reports.
+//! Pro-grade high-resolution export pipeline: PNG, JPEG, lossless visual TIFF, lossless WebP,
+//! zero-FFmpeg H.264 MP4 (`openh264` + `mp4`), animated GIF, 32-bit float & 16-bit Kelvin
+//! radiometric TIFF, temperature matrix CSV, region measurements CSV, NumPy `.npy`, and
+//! HTML/Markdown reports.
 
 pub mod hud;
 pub mod report;
@@ -9,17 +11,21 @@ use std::io::{Cursor, Seek, Write};
 
 use base64::Engine as _;
 use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::PngEncoder;
+use image::codecs::webp::WebPEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 use openh264::formats::YUVBuffer;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use tiff::encoder::colortype;
+use tiff::tags::Tag;
 
 use crate::imaging::{render_thermal_rgb_with_scratch, DisplayPipeline, RenderScratch};
 use crate::orientation::{orient_pixels, orient_rois};
 use crate::palettes::Palette;
 use crate::radiometry::{raw_to_object_c, RadiometryParams, TempUnit};
 use crate::roi::{evaluate_roi, sample_line_profile, LineSample, Roi, RoiGeometry, RoiStats};
+
+pub use hud::{ExportTheme, RoiLabelDetail};
 
 #[derive(Debug, Error)]
 pub enum ExportError {
@@ -38,19 +44,62 @@ pub enum ExportError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportResolution {
+    /// Exact 1× sensor pixels (e.g. 160×120), aspect-matched.
+    Sensor1x,
+    /// Legacy ×4 (640×480), aspect-matched.
     Native,
+    /// Aspect-matched HD thermal area (1280px long edge, e.g. 1280×960).
+    ThermalHd,
+    /// Aspect-matched 2K thermal area (2400px long edge, e.g. 2400×1800).
+    Thermal2k,
+    /// Aspect-matched 4K thermal area (3840px long edge, e.g. 3840×2880).
+    Thermal4k,
+    /// Fixed 16:9 1280×720 (primarily for video).
     Hd720p,
+    /// Fixed 16:9 1920×1080 (primarily for video).
     FullHd1080p,
+    /// Fixed 16:9 2560×1440 (primarily for video).
     Qhd1440p,
+    /// Fixed 16:9 3840×2160 (primarily for video).
     Uhd4k,
-    Custom { width: u32, height: u32 },
+    Custom {
+        width: u32,
+        height: u32,
+    },
 }
 
 impl ExportResolution {
+    /// True when the canvas should fit the thermal aspect ratio tightly with zero letterbox bars.
+    #[must_use]
+    pub fn is_aspect_matched(self) -> bool {
+        matches!(
+            self,
+            Self::Sensor1x | Self::ThermalHd | Self::Thermal2k | Self::Thermal4k
+        )
+    }
+
+    /// Target thermal image dimensions (for aspect-matched presets) or total canvas dimensions (for fixed presets).
     #[must_use]
     pub fn dimensions(self, sensor_w: u16, sensor_h: u16) -> (u32, u32) {
+        let sw = u32::from(sensor_w.max(1));
+        let sh = u32::from(sensor_h.max(1));
+        let fit_long_edge = |long_edge: u32| -> (u32, u32) {
+            if sw >= sh {
+                let h =
+                    ((f64::from(long_edge) * f64::from(sh) / f64::from(sw)).round() as u32).max(2);
+                (long_edge & !1, h & !1)
+            } else {
+                let w =
+                    ((f64::from(long_edge) * f64::from(sw) / f64::from(sh)).round() as u32).max(2);
+                (w & !1, long_edge & !1)
+            }
+        };
         match self {
-            Self::Native => (u32::from(sensor_w) * 4, u32::from(sensor_h) * 4),
+            Self::Sensor1x => (sw, sh),
+            Self::Native => (sw * 4, sh * 4),
+            Self::ThermalHd => fit_long_edge(1280),
+            Self::Thermal2k => fit_long_edge(2400),
+            Self::Thermal4k => fit_long_edge(3840),
             Self::Hd720p => (1280, 720),
             Self::FullHd1080p => (1920, 1080),
             Self::Qhd1440p => (2560, 1440),
@@ -60,13 +109,55 @@ impl ExportResolution {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_grid_cols() -> u8 {
+    4
+}
+
+fn default_grid_rows() -> u8 {
+    3
+}
+
+fn default_jpeg_quality() -> u8 {
+    95
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportOptions {
     pub resolution: ExportResolution,
     pub show_colorbar: bool,
+    /// Show the metadata info bar footer (also accepted as legacy `show_hud`).
     pub show_hud: bool,
     pub unit: TempUnit,
+    #[serde(default = "default_jpeg_quality")]
     pub jpeg_quality: u8,
+    #[serde(default = "default_true")]
+    pub show_histogram: bool,
+    #[serde(default = "default_true")]
+    pub show_regions: bool,
+    #[serde(default)]
+    pub roi_detail: RoiLabelDetail,
+    #[serde(default)]
+    pub roi_colors: Vec<Option<u8>>,
+    #[serde(default)]
+    pub show_hot_cold: bool,
+    #[serde(default)]
+    pub show_center: bool,
+    #[serde(default)]
+    pub show_grid: bool,
+    #[serde(default = "default_grid_cols")]
+    pub grid_cols: u8,
+    #[serde(default = "default_grid_rows")]
+    pub grid_rows: u8,
+    #[serde(default)]
+    pub theme: ExportTheme,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub subtitle: Option<String>,
 }
 
 impl Default for ExportOptions {
@@ -76,9 +167,226 @@ impl Default for ExportOptions {
             show_colorbar: true,
             show_hud: true,
             unit: TempUnit::Celsius,
-            jpeg_quality: 94,
+            jpeg_quality: 95,
+            show_histogram: true,
+            show_regions: true,
+            roi_detail: RoiLabelDetail::Compact,
+            roi_colors: Vec::new(),
+            show_hot_cold: false,
+            show_center: false,
+            show_grid: false,
+            grid_cols: 4,
+            grid_rows: 3,
+            theme: ExportTheme::Dark,
+            title: None,
+            subtitle: None,
         }
     }
+}
+
+/// Optional radiometric metadata embedded inside exported PNG/JPEG/TIFF files.
+#[derive(Debug, Clone)]
+pub struct RadiometricMeta<'a> {
+    pub title: &'a str,
+    pub palette_label: &'a str,
+    pub sensor_w: u16,
+    pub sensor_h: u16,
+    pub rad: RadiometryParams,
+    pub unit: TempUnit,
+    pub min_c: f32,
+    pub max_c: f32,
+}
+
+fn ascii_unit(unit: TempUnit) -> &'static str {
+    match unit {
+        TempUnit::Celsius => "C",
+        TempUnit::Fahrenheit => "F",
+        TempUnit::Kelvin => "K",
+    }
+}
+
+impl<'a> RadiometricMeta<'a> {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let ascii_title: String = self
+            .title
+            .chars()
+            .map(|c| if c.is_ascii() { c } else { '-' })
+            .collect();
+        serde_json::json!({
+            "software": "DIY-Thermocam Studio",
+            "title": ascii_title,
+            "palette": self.palette_label,
+            "sensor_w": self.sensor_w,
+            "sensor_h": self.sensor_h,
+            "unit": ascii_unit(self.unit),
+            "emissivity": self.rad.emissivity,
+            "reflected_temp_c": self.rad.reflected_temp_c,
+            "cal_offset": self.rad.cal_offset,
+            "cal_slope": self.rad.cal_slope,
+            "min_c": self.min_c,
+            "max_c": self.max_c,
+        })
+        .to_string()
+    }
+}
+
+struct CanvasLayout {
+    out_w: usize,
+    out_h: usize,
+    img_rect: (usize, usize, usize, usize),
+    bar_rect: Option<(usize, usize, usize, usize)>,
+    info_rect: Option<(usize, usize, usize, usize)>,
+}
+
+fn compute_canvas_layout(sensor_w: u16, sensor_h: u16, opts: &ExportOptions) -> CanvasLayout {
+    if opts.resolution.is_aspect_matched() {
+        let (tw_u32, th_u32) = opts.resolution.dimensions(sensor_w, sensor_h);
+        let img_w = tw_u32 as usize;
+        let img_h = th_u32 as usize;
+        let framed = opts.show_colorbar || opts.show_hud;
+        if !framed {
+            return CanvasLayout {
+                out_w: img_w,
+                out_h: img_h,
+                img_rect: (0, 0, img_w, img_h),
+                bar_rect: None,
+                info_rect: None,
+            };
+        }
+        let pad = ((img_h as f32 * 0.025).round() as usize).clamp(8, 96);
+        let bar_gap = if opts.show_colorbar {
+            ((img_h as f32 * 0.022).round() as usize).clamp(8, 72)
+        } else {
+            0
+        };
+        let bar_w = if opts.show_colorbar {
+            let frac = if opts.show_histogram { 0.145 } else { 0.115 };
+            ((img_w.max(img_h) as f32 * frac).round() as usize).clamp(64, 520)
+        } else {
+            0
+        };
+        let info_gap = if opts.show_hud {
+            ((img_h as f32 * 0.018).round() as usize).clamp(6, 56)
+        } else {
+            0
+        };
+        let info_h = if opts.show_hud {
+            ((img_h as f32 * 0.052).round() as usize).clamp(24, 156)
+        } else {
+            0
+        };
+        // Keep even dimensions cleanly for maximum compatibility with image/video decoders.
+        let mut out_w = pad * 2 + img_w + bar_gap + bar_w;
+        let mut out_h = pad * 2 + img_h + info_gap + info_h;
+        if out_w > 16 && out_w % 2 == 1 {
+            out_w += 1;
+        }
+        if out_h > 16 && out_h % 2 == 1 {
+            out_h += 1;
+        }
+        let img_rect = (pad, pad, img_w, img_h);
+        let bar_rect = if opts.show_colorbar {
+            Some((pad + img_w + bar_gap, pad, bar_w, img_h))
+        } else {
+            None
+        };
+        let info_rect = if opts.show_hud {
+            Some((
+                pad,
+                pad + img_h + info_gap,
+                out_w.saturating_sub(pad * 2),
+                info_h,
+            ))
+        } else {
+            None
+        };
+        return CanvasLayout {
+            out_w,
+            out_h,
+            img_rect,
+            bar_rect,
+            info_rect,
+        };
+    }
+
+    // Fixed canvas preset (720p / 1080p / 1440p / 4K video / Native / Custom)
+    let (out_w_u32, out_h_u32) = opts.resolution.dimensions(sensor_w, sensor_h);
+    let ow = out_w_u32 as usize;
+    let oh = out_h_u32 as usize;
+    let framed = opts.show_colorbar || opts.show_hud;
+    let pad = if framed {
+        ((oh as f32 * 0.025).round() as usize).clamp(6, 64)
+    } else {
+        0
+    };
+    let info_h = if opts.show_hud {
+        ((oh as f32 * 0.055).round() as usize).clamp(24, 132)
+    } else {
+        0
+    };
+    let info_gap = if opts.show_hud { (pad / 2).max(4) } else { 0 };
+    let bar_w = if opts.show_colorbar {
+        let frac = if opts.show_histogram { 0.14 } else { 0.11 };
+        ((ow as f32 * frac).round() as usize).clamp(72, 420)
+    } else {
+        0
+    };
+    let bar_gap = if opts.show_colorbar {
+        (pad / 2).max(6)
+    } else {
+        0
+    };
+    let avail_w = ow.saturating_sub(pad * 2 + bar_gap + bar_w).max(16);
+    let avail_h = oh.saturating_sub(pad * 2 + info_gap + info_h).max(16);
+    let aspect = f64::from(sensor_w) / f64::from(sensor_h.max(1));
+    let (img_w, img_h) = if (avail_w as f64 / avail_h as f64) > aspect {
+        let h = avail_h;
+        let w = ((h as f64 * aspect).round() as usize).min(avail_w);
+        (w.max(2), h.max(2))
+    } else {
+        let w = avail_w;
+        let h = ((w as f64 / aspect).round() as usize).min(avail_h);
+        (w.max(2), h.max(2))
+    };
+    let total_content_w = img_w + bar_gap + bar_w;
+    let ix = (ow.saturating_sub(total_content_w)) / 2;
+    let iy = pad + (avail_h.saturating_sub(img_h)) / 2;
+    let bar_rect = if opts.show_colorbar {
+        Some((ix + img_w + bar_gap, iy, bar_w, img_h))
+    } else {
+        None
+    };
+    let info_rect = if opts.show_hud {
+        Some((
+            ix,
+            oh.saturating_sub(pad + info_h),
+            total_content_w.max(img_w),
+            info_h,
+        ))
+    } else {
+        None
+    };
+    CanvasLayout {
+        out_w: ow,
+        out_h: oh,
+        img_rect: (ix, iy, img_w, img_h),
+        bar_rect,
+        info_rect,
+    }
+}
+
+/// Compute exact output pixel dimensions `(width, height)` for the given sensor size & options.
+#[must_use]
+pub fn preview_export_dimensions(
+    sensor_w: u16,
+    sensor_h: u16,
+    pipeline: &DisplayPipeline,
+    opts: &ExportOptions,
+) -> (u32, u32) {
+    let (tw, th) = pipeline.orientation().size(sensor_w, sensor_h);
+    let layout = compute_canvas_layout(tw, th, opts);
+    (layout.out_w as u32, layout.out_h as u32)
 }
 
 /// Render a target-resolution RGB frame into `scratch.canvas` with zero per-frame heap churn.
@@ -97,8 +405,6 @@ pub fn render_export_canvas_with_scratch(
     use_temporal_heq: bool,
     scratch: &mut RenderScratch,
 ) -> (u32, u32) {
-    // Turn the pixels and the regions first, so the picture, its scale and its region
-    // outlines all agree; readings are the same pixels in a new order.
     let o = pipeline.orientation();
     if !o.is_identity() {
         let (turned, w, h) = orient_pixels(pixels, sensor_w, sensor_h, o);
@@ -149,29 +455,10 @@ fn render_upright_canvas(
     use_temporal_heq: bool,
     scratch: &mut RenderScratch,
 ) -> (u32, u32) {
-    let (out_w, out_h) = opts.resolution.dimensions(sensor_w, sensor_h);
-    let ow = out_w as usize;
-    let oh = out_h as usize;
-
-    let right_gutter = if opts.show_colorbar {
-        (ow / 7).clamp(110, 380)
-    } else {
-        0
-    };
-    let avail_w = ow.saturating_sub(right_gutter).max(16);
-    let avail_h = oh.max(16);
-    let aspect = f64::from(sensor_w) / f64::from(sensor_h.max(1));
-    let (img_w, img_h) = if (avail_w as f64 / avail_h as f64) > aspect {
-        let h = avail_h;
-        let w = ((h as f64 * aspect).round() as usize).min(avail_w);
-        (w.max(2), h.max(2))
-    } else {
-        let w = avail_w;
-        let h = ((w as f64 / aspect).round() as usize).min(avail_h);
-        (w.max(2), h.max(2))
-    };
-    let ix = (avail_w - img_w) / 2;
-    let iy = (avail_h - img_h) / 2;
+    let layout = compute_canvas_layout(sensor_w, sensor_h, opts);
+    let ow = layout.out_w;
+    let oh = layout.out_h;
+    let (ix, iy, img_w, img_h) = layout.img_rect;
 
     render_thermal_rgb_with_scratch(
         pixels,
@@ -188,8 +475,11 @@ fn render_upright_canvas(
         scratch,
     );
 
-    scratch.canvas.resize(ow * oh * 3, 14);
-    scratch.canvas.fill(14);
+    let bg = opts.theme.palette().bg;
+    scratch.canvas.resize(ow * oh * 3, 0);
+    for px in scratch.canvas.as_chunks_mut::<3>().0 {
+        *px = bg;
+    }
     for row in 0..img_h {
         let src_off = row * img_w * 3;
         let dst_off = ((iy + row) * ow + ix) * 3;
@@ -204,28 +494,49 @@ fn render_upright_canvas(
     let min_c = raw_to_object_c(min_raw, rad);
     let max_c = raw_to_object_c(max_raw, rad);
 
+    let hud_params = hud::HudParams {
+        pixels,
+        sensor_w,
+        sensor_h,
+        min_raw,
+        max_raw,
+        min_c,
+        max_c,
+        rad,
+        unit: opts.unit,
+        palette,
+        pipeline,
+        rois,
+        roi_stats: &stats,
+        roi_colors: &opts.roi_colors,
+        roi_detail: opts.roi_detail,
+        show_regions: opts.show_regions,
+        show_hot_cold: opts.show_hot_cold,
+        show_center: opts.show_center,
+        show_grid: opts.show_grid,
+        grid_cols: opts.grid_cols,
+        grid_rows: opts.grid_rows,
+        show_colorbar: opts.show_colorbar,
+        show_histogram: opts.show_histogram,
+        show_info_bar: opts.show_hud,
+        theme: opts.theme,
+        title: opts.title.as_deref(),
+        subtitle: opts.subtitle.as_deref(),
+    };
+
     hud::composite_export_hud(
         &mut scratch.canvas,
         ow,
         oh,
-        (ix, iy, img_w, img_h),
-        sensor_w,
-        sensor_h,
-        min_c,
-        max_c,
-        opts.unit,
-        rad.emissivity,
-        palette,
-        rois,
-        &stats,
-        opts.show_colorbar,
-        opts.show_hud,
+        layout.img_rect,
+        layout.bar_rect,
+        layout.info_rect,
+        &hud_params,
     );
-    (out_w, out_h)
+    (ow as u32, oh as u32)
 }
 
-/// Render a full target-resolution RGB frame with letterboxed aspect-correct thermal image
-/// and crisp vector-composited scale bar, ROI overlays, and HUD.
+/// Render a full target-resolution RGB frame with crisp Studio overlays, colorbar + histogram, and info bar.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn render_export_canvas(
@@ -259,10 +570,39 @@ pub fn render_export_canvas(
 }
 
 pub fn encode_png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, ExportError> {
+    encode_png_with_metadata(width, height, rgb, None)
+}
+
+/// Lossless RGB8 PNG encoder with optional standard PNG `tEXt` radiometric metadata chunks.
+pub fn encode_png_with_metadata(
+    width: u32,
+    height: u32,
+    rgb: &[u8],
+    meta: Option<&RadiometricMeta<'_>>,
+) -> Result<Vec<u8>, ExportError> {
     let mut out = Vec::new();
-    let enc = PngEncoder::new(&mut out);
-    enc.write_image(rgb, width, height, ExtendedColorType::Rgb8)
-        .map_err(|e| ExportError::Image(e.to_string()))?;
+    {
+        let mut enc = png::Encoder::new(&mut out, width, height);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_compression(png::Compression::Fast);
+        enc.add_text_chunk("Software".into(), "DIY-Thermocam Studio".into())
+            .map_err(|e| ExportError::Image(e.to_string()))?;
+        if let Some(m) = meta {
+            enc.add_text_chunk("Description".into(), m.to_json())
+                .map_err(|e| ExportError::Image(e.to_string()))?;
+            if !m.title.is_empty() {
+                enc.add_text_chunk("Title".into(), m.title.to_string())
+                    .map_err(|e| ExportError::Image(e.to_string()))?;
+            }
+        }
+        let mut writer = enc
+            .write_header()
+            .map_err(|e| ExportError::Image(e.to_string()))?;
+        writer
+            .write_image_data(rgb)
+            .map_err(|e| ExportError::Image(e.to_string()))?;
+    }
     Ok(out)
 }
 
@@ -272,35 +612,213 @@ pub fn encode_jpeg(
     rgb: &[u8],
     quality: u8,
 ) -> Result<Vec<u8>, ExportError> {
+    encode_jpeg_with_metadata(width, height, rgb, quality, None)
+}
+
+/// High-quality JPEG encoder with optional standard JPEG `COM` radiometric metadata segment.
+pub fn encode_jpeg_with_metadata(
+    width: u32,
+    height: u32,
+    rgb: &[u8],
+    quality: u8,
+    meta: Option<&RadiometricMeta<'_>>,
+) -> Result<Vec<u8>, ExportError> {
     let mut out = Vec::new();
     let mut enc = JpegEncoder::new_with_quality(&mut out, quality.clamp(50, 100));
     enc.encode(rgb, width, height, ExtendedColorType::Rgb8)
         .map_err(|e| ExportError::Image(e.to_string()))?;
+    if let Some(m) = meta {
+        let comment = m.to_json();
+        let bytes = comment.as_bytes();
+        if out.len() >= 2 && out[0] == 0xFF && out[1] == 0xD8 && bytes.len() <= 65_500 {
+            let mut with_com = Vec::with_capacity(out.len() + bytes.len() + 4);
+            with_com.extend_from_slice(&out[..2]);
+            with_com.push(0xFF);
+            with_com.push(0xFE); // COM marker
+            let seg_len = (bytes.len() + 2) as u16;
+            with_com.extend_from_slice(&seg_len.to_be_bytes());
+            with_com.extend_from_slice(bytes);
+            with_com.extend_from_slice(&out[2..]);
+            return Ok(with_com);
+        }
+    }
     Ok(out)
 }
 
-/// Export 16-bit radiometric TIFF storing centi-Kelvin (`raw_k100 = round((T_obj_C + 273.15) * 100)`).
+/// Lossless visual RGB8 TIFF encoder for print/DTP/Photoshop workflows, with radiometry tags.
+pub fn encode_visual_tiff_rgb(
+    width: u32,
+    height: u32,
+    rgb: &[u8],
+    meta: Option<&RadiometricMeta<'_>>,
+) -> Result<Vec<u8>, ExportError> {
+    let mut cursor = Cursor::new(Vec::new());
+    let mut enc = tiff::encoder::TiffEncoder::new(&mut cursor)
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    let mut img = enc
+        .new_image::<colortype::RGB8>(width, height)
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    if let Some(m) = meta {
+        let desc = m.to_json();
+        img.encoder()
+            .write_tag(Tag::ImageDescription, desc.as_str())
+            .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    }
+    img.encoder()
+        .write_tag(Tag::Software, "DIY-Thermocam Studio")
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.write_data(rgb)
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    Ok(cursor.into_inner())
+}
+
+/// Lossless WebP encoder (pure Rust, zero external binaries).
+pub fn encode_webp_lossless(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, ExportError> {
+    let mut out = Vec::new();
+    let enc = WebPEncoder::new_lossless(&mut out);
+    enc.write_image(rgb, width, height, ExtendedColorType::Rgb8)
+        .map_err(|e| ExportError::Image(e.to_string()))?;
+    Ok(out)
+}
+
+/// Export 16-bit radiometric TIFF storing centi-Kelvin (`raw_k100 = round((T_obj_C + 273.15) * 100)`)
+/// with standard `Software` and JSON `ImageDescription` radiometry tags.
 pub fn encode_radiometric_tiff_16(
     pixels: &[u16],
     width: u16,
     height: u16,
     rad: RadiometryParams,
 ) -> Result<Vec<u8>, ExportError> {
+    let mut min_c = f32::INFINITY;
+    let mut max_c = f32::NEG_INFINITY;
     let ck: Vec<u16> = pixels
         .iter()
         .map(|&raw| {
             let t_c = raw_to_object_c(raw, rad);
+            min_c = min_c.min(t_c);
+            max_c = max_c.max(t_c);
             ((f64::from(t_c) + 273.15) * 100.0)
                 .round()
                 .clamp(0.0, 65_535.0) as u16
         })
         .collect();
+    let desc = serde_json::json!({
+        "software": "DIY-Thermocam Studio",
+        "format": "radiometric_uint16_centikelvin",
+        "scale_k": 0.01,
+        "offset_k": 0.0,
+        "formula": "temp_c = pixel * 0.01 - 273.15",
+        "sensor_w": width,
+        "sensor_h": height,
+        "emissivity": rad.emissivity,
+        "reflected_temp_c": rad.reflected_temp_c,
+        "cal_offset": rad.cal_offset,
+        "cal_slope": rad.cal_slope,
+        "min_c": if min_c.is_finite() { min_c } else { 0.0 },
+        "max_c": if max_c.is_finite() { max_c } else { 0.0 },
+    })
+    .to_string();
     let mut cursor = Cursor::new(Vec::new());
     let mut enc = tiff::encoder::TiffEncoder::new(&mut cursor)
         .map_err(|e| ExportError::Tiff(e.to_string()))?;
-    enc.write_image::<tiff::encoder::colortype::Gray16>(u32::from(width), u32::from(height), &ck)
+    let mut img = enc
+        .new_image::<colortype::Gray16>(u32::from(width), u32::from(height))
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.encoder()
+        .write_tag(Tag::ImageDescription, desc.as_str())
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.encoder()
+        .write_tag(Tag::Software, "DIY-Thermocam Studio")
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.write_data(&ck)
         .map_err(|e| ExportError::Tiff(e.to_string()))?;
     Ok(cursor.into_inner())
+}
+
+/// Export 32-bit IEEE float radiometric TIFF storing direct object temperatures in `unit` (°C / °F / K),
+/// with `Software` and JSON radiometry metadata in `ImageDescription`.
+/// Open scientific standard supported directly by ImageJ, Fiji, Python (`tifffile`), MATLAB, and QGIS.
+pub fn encode_radiometric_tiff_32f(
+    pixels: &[u16],
+    width: u16,
+    height: u16,
+    rad: RadiometryParams,
+    unit: TempUnit,
+) -> Result<Vec<u8>, ExportError> {
+    let mut min_c = f32::INFINITY;
+    let mut max_c = f32::NEG_INFINITY;
+    let temps: Vec<f32> = pixels
+        .iter()
+        .map(|&raw| {
+            let t_c = raw_to_object_c(raw, rad);
+            min_c = min_c.min(t_c);
+            max_c = max_c.max(t_c);
+            unit.from_celsius(t_c)
+        })
+        .collect();
+    let desc = serde_json::json!({
+        "software": "DIY-Thermocam Studio",
+        "format": "radiometric_float32",
+        "unit": ascii_unit(unit),
+        "sensor_w": width,
+        "sensor_h": height,
+        "emissivity": rad.emissivity,
+        "reflected_temp_c": rad.reflected_temp_c,
+        "cal_offset": rad.cal_offset,
+        "cal_slope": rad.cal_slope,
+        "min_c": if min_c.is_finite() { min_c } else { 0.0 },
+        "max_c": if max_c.is_finite() { max_c } else { 0.0 },
+    })
+    .to_string();
+    let mut cursor = Cursor::new(Vec::new());
+    let mut enc = tiff::encoder::TiffEncoder::new(&mut cursor)
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    let mut img = enc
+        .new_image::<colortype::Gray32Float>(u32::from(width), u32::from(height))
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.encoder()
+        .write_tag(Tag::ImageDescription, desc.as_str())
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.encoder()
+        .write_tag(Tag::Software, "DIY-Thermocam Studio")
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    img.write_data(&temps)
+        .map_err(|e| ExportError::Tiff(e.to_string()))?;
+    Ok(cursor.into_inner())
+}
+
+/// Export full temperature matrix as a NumPy v1.0 `.npy` file (`<f4`, C-contiguous shape `(height, width)`).
+#[must_use]
+pub fn encode_temperature_npy(
+    pixels: &[u16],
+    width: u16,
+    height: u16,
+    rad: RadiometryParams,
+    unit: TempUnit,
+) -> Vec<u8> {
+    let mut header =
+        format!("{{'descr': '<f4', 'fortran_order': False, 'shape': ({height}, {width}), }}");
+    // NumPy v1.0 header: 6-byte magic + 2-byte version + 2-byte header_len + header + '\n' padded to 64-byte alignment
+    let prefix_len = 10usize;
+    let total_unpadded = prefix_len + header.len() + 1;
+    let pad = (64 - (total_unpadded % 64)) % 64;
+    for _ in 0..pad {
+        header.push(' ');
+    }
+    header.push('\n');
+    let header_len = header.len() as u16;
+
+    let mut out = Vec::with_capacity(prefix_len + header.len() + pixels.len() * 4);
+    out.extend_from_slice(b"\x93NUMPY");
+    out.push(1); // major version
+    out.push(0); // minor version
+    out.extend_from_slice(&header_len.to_le_bytes());
+    out.extend_from_slice(header.as_bytes());
+    for &raw in pixels {
+        let val = unit.from_celsius(raw_to_object_c(raw, rad));
+        out.extend_from_slice(&val.to_le_bytes());
+    }
+    out
 }
 
 /// Export full temperature matrix as CSV in the requested `TempUnit`.
@@ -331,6 +849,102 @@ pub fn encode_temperature_csv(
             let _ = write!(out, "{val:.2}");
         }
         out.push('\n');
+    }
+    out
+}
+
+fn csv_escape(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
+
+/// Export a clean summary CSV of whole-frame Hot/Cold/Center + every ROI (min, avg, max, std dev, delta, emissivity, pixels).
+#[must_use]
+pub fn encode_regions_summary_csv(
+    pixels: &[u16],
+    width: u16,
+    height: u16,
+    rad: RadiometryParams,
+    rois: &[Roi],
+    unit: TempUnit,
+) -> String {
+    let sym = unit.symbol();
+    let mut out = format!(
+        "Region,Kind,Min ({sym}),Avg ({sym}),Max ({sym}),StdDev ({sym}),Delta ({sym}),Emissivity,Pixels\n"
+    );
+    let w = usize::from(width);
+    let h = usize::from(height);
+    if w > 0 && h > 0 && pixels.len() >= w * h {
+        let whole = Roi {
+            id: "frame".into(),
+            label: "Whole image".into(),
+            geometry: RoiGeometry::Box {
+                x: 0,
+                y: 0,
+                w: width,
+                h: height,
+            },
+            emissivity_override: None,
+            reflected_temp_override_c: None,
+            visible: true,
+        };
+        let st = evaluate_roi(&whole, pixels, width, height, rad);
+        let _ = writeln!(
+            out,
+            "Whole image,frame,{:.2},{:.2},{:.2},{:.2},,{:.2},{}",
+            unit.from_celsius(st.min_c),
+            unit.from_celsius(st.mean_c),
+            unit.from_celsius(st.max_c),
+            match unit {
+                TempUnit::Fahrenheit => st.std_dev_c * 9.0 / 5.0,
+                _ => st.std_dev_c,
+            },
+            st.effective_emissivity,
+            st.pixel_count
+        );
+        let cx = w / 2;
+        let cy = h / 2;
+        let center_v = unit.from_celsius(raw_to_object_c(pixels[cy * w + cx], rad));
+        let _ = writeln!(
+            out,
+            "Center,point,{center_v:.2},{center_v:.2},{center_v:.2},0.00,,{:.2},1",
+            rad.emissivity
+        );
+    }
+    for r in rois {
+        let st = evaluate_roi(r, pixels, width, height, rad);
+        let kind = match r.geometry {
+            RoiGeometry::Spot { .. } => "spot",
+            RoiGeometry::Box { .. } => "box",
+            RoiGeometry::Circle { .. } => "circle",
+            RoiGeometry::Polygon { .. } => "polygon",
+            RoiGeometry::Line { .. } => "line",
+            RoiGeometry::Delta { .. } => "delta",
+        };
+        let delta = st.delta_c.map_or_else(String::new, |d| {
+            let scaled = match unit {
+                TempUnit::Fahrenheit => d * 9.0 / 5.0,
+                _ => d,
+            };
+            format!("{scaled:.2}")
+        });
+        let std_scaled = match unit {
+            TempUnit::Fahrenheit => st.std_dev_c * 9.0 / 5.0,
+            _ => st.std_dev_c,
+        };
+        let _ = writeln!(
+            out,
+            "{},{kind},{:.2},{:.2},{:.2},{std_scaled:.2},{delta},{:.2},{}",
+            csv_escape(&r.label),
+            unit.from_celsius(st.min_c),
+            unit.from_celsius(st.mean_c),
+            unit.from_celsius(st.max_c),
+            st.effective_emissivity,
+            st.pixel_count
+        );
     }
     out
 }
@@ -406,10 +1020,6 @@ pub fn encode_gif(
 }
 
 /// Constant-RAM streaming H.264 MP4 encoder (`openh264` -> AVCC -> `mp4::Mp4Writer`).
-///
-/// Renders, converts, encodes, and flushes **one frame at a time** directly to `writer` (e.g. a
-/// `BufWriter<File>`), keeping peak RAM constant (~1 frame) regardless of sequence length, and
-/// preserving exact fractional capture FPS (`timescale = 100_000`).
 pub fn encode_h264_mp4_streaming<W, F>(
     writer: W,
     width: u32,
@@ -602,8 +1212,7 @@ fn split_annex_b(data: &[u8]) -> Vec<&[u8]> {
     nalus
 }
 
-/// Generate a standalone one-click HTML inspection report (embedded HD thermal PNG, inline SVG line profile,
-/// radiometric metadata, measurement table, and engineer notes).
+/// Generate a standalone one-click HTML inspection report.
 #[allow(clippy::too_many_arguments)]
 pub fn generate_html_report(
     title: &str,

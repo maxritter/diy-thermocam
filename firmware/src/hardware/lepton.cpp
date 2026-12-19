@@ -332,12 +332,40 @@ int lepton_readReg(uint16_t reg) {
 	return static_cast<int>((hi << 8) | lo);
 }
 
+static bool s_bootFfcSawBusy = false;
+static bool s_gainConfigured = false;
+
 static bool lepton_waitReady(uint32_t timeout_ms = LEPTON_I2C_TIMEOUT_MS) {
 	uint32_t start = millis();
 	while ((millis() - start) < timeout_ms) {
 		int status = lepton_readReg(0x0002);
 		if (status < 0) return false;
 		if ((status & 0x0001) == 0) return true;
+		delayMicroseconds(200);
+	}
+	return false;
+}
+
+/* Wait until FLIR Lepton finishes ROM boot (BOOT_STATUS=1, BOOT_MODE=1, BUSY=0) on cold power-up. */
+static bool lepton_waitBooted(uint32_t timeout_ms = 2000) {
+	uint32_t start = millis();
+	while ((millis() - start) < timeout_ms) {
+		int status = lepton_readReg(0x0002);
+		if (tc_core::lepton_cci_booted_ready(status)) return true;
+		delay(5);
+	}
+	return false;
+}
+
+/* Wait for the previous CCI command to finish and return true only when LEP_RESULT == LEP_OK (0). */
+static bool lepton_waitCommandOk(uint32_t timeout_ms = LEPTON_I2C_TIMEOUT_MS) {
+	uint32_t start = millis();
+	while ((millis() - start) < timeout_ms) {
+		int status = lepton_readReg(0x0002);
+		if (status < 0) return false;
+		if ((status & 0x0001) == 0) {
+			return tc_core::lepton_cci_response_code(status) == 0;
+		}
 		delayMicroseconds(200);
 	}
 	return false;
@@ -418,7 +446,8 @@ int lepton_getFfcStatus() {
 /* Wait until a running FFC has finished (status READY), at most timeout_ms. Returns the time waited. */
 uint32_t lepton_waitFfcDone(uint32_t timeout_ms) {
 	uint32_t start = millis();
-	bool sawBusy = false;
+	bool sawBusy = s_bootFfcSawBusy;
+	bool retried = false;
 	while ((millis() - start) < timeout_ms) {
 		int status = lepton_getFfcStatus();
 		if (status == -100) {
@@ -429,14 +458,28 @@ uint32_t lepton_waitFfcDone(uint32_t timeout_ms) {
 				delay(timeout_ms - elapsed);
 			break;
 		}
-		if (status == 1 || status == 2) {
+		if (tc_core::lepton_ffc_is_active(status)) {
 			sawBusy = true;
-		} else if (status == 0 && (sawBusy || (millis() - start) >= 150u)) {
-			// READY after the FFC ran (or the FFC never reported busy within 150 ms)
-			break;
+		} else if (status == 0) {
+			if (sawBusy) {
+				// READY after the shutter cycle was confirmed running
+				break;
+			}
+			uint32_t elapsed = millis() - start;
+			if (!retried && elapsed >= 250u) {
+				// Early boot FFC was not observed running (e.g. rejected during Lepton startup on V3):
+				// explicitly trigger SYS Run FFC (0x0242) once so the shutter always calibrates before live view.
+				retried = true;
+				if (lepton_i2c_execute_command(0x02, 0x42) == 0) {
+					lepton_waitReady();
+				}
+			} else if (retried && elapsed >= 750u) {
+				break;
+			}
 		}
 		delay(10);
 	}
+	s_bootFfcSawBusy = false;
 	return millis() - start;
 }
 
@@ -540,6 +583,7 @@ void lepton_setLowGain() {
 	lepton_setRadTlinearResolution(0);
 	leptonCalSlope = 0.1f;
 	leptonGainMode = lepton_gain_low;
+	s_gainConfigured = true;
 }
 
 void lepton_setHighGain() {
@@ -547,6 +591,11 @@ void lepton_setHighGain() {
 	lepton_setRadTlinearResolution(1);
 	leptonCalSlope = 0.01f;
 	leptonGainMode = lepton_gain_high;
+	s_gainConfigured = true;
+}
+
+bool lepton_isGainConfigured() {
+	return s_gainConfigured;
 }
 
 /* A4: FLIR Lepton CCI RAD Flux Linear Parameters (0x4EBC GET / 0x4EBD SET) */
@@ -621,7 +670,41 @@ void lepton_loadRadParamsFromEEPROM() {
 	}
 }
 
+/* Issue the boot FFC only once Lepton accepts it, and check whether SYS_FFC_STATUS enters active state. */
+static void lepton_startBootFfc() {
+	s_bootFfcSawBusy = false;
+	// If the Lepton is already running its own power-on shutter cycle, let it finish cleanly.
+	if (tc_core::lepton_ffc_is_active(lepton_getFfcStatus())) {
+		s_bootFfcSawBusy = true;
+		return;
+	}
+	for (int attempt = 0; attempt < 3; ++attempt) {
+		bool rad = (leptonVersion == leptonVersion_2_5_shutter) || (leptonVersion == leptonVersion_3_5_shutter);
+		byte err = rad
+			? lepton_i2c_execute_command(0x4E, 0x2E) // RAD FFC Normalization
+			: lepton_i2c_execute_command(0x02, 0x42); // SYS Run FFC Normalization
+		if (err == 0 && lepton_waitCommandOk(500)) {
+			if (tc_core::lepton_ffc_is_active(lepton_getFfcStatus())) {
+				s_bootFfcSawBusy = true;
+			}
+			return;
+		}
+		// Fallback to SYS Run FFC if RAD FFC returned an error on early boot
+		if (rad && lepton_i2c_execute_command(0x02, 0x42) == 0 && lepton_waitCommandOk(500)) {
+			if (tc_core::lepton_ffc_is_active(lepton_getFfcStatus())) {
+				s_bootFfcSawBusy = true;
+			}
+			return;
+		}
+		delay(100);
+	}
+}
+
 void lepton_init() {
+	// Wait for FLIR Lepton ROM boot (BOOT_STATUS=1, BOOT_MODE=1, BUSY=0) before CCI traffic.
+	// V3 hardware power rails / breakout ramp slightly slower than V4; skipping this caused
+	// early CCI commands (including boot FFC) to be silently ignored until auto-FFC seconds later.
+	lepton_waitBooted(2000);
 	if (!lepton_version()) {
 		setDiagnostic(diag_lepton);
 		return;
@@ -629,7 +712,15 @@ void lepton_init() {
 	lepton_getFpaTempC();
 	lepton_setGpioMode(true);
 	lepton_loadRadParamsFromEEPROM();
-	lepton_ffc();
+	// Configure stored gain mode BEFORE boot FFC so readEEPROM() does not switch gain afterward
+	// and invalidate the shutter calibration.
+	byte storedGain = EEPROM.read(eeprom_lepton_gain);
+	if (storedGain == lepton_gain_low) {
+		lepton_setLowGain();
+	} else {
+		lepton_setHighGain();
+	}
+	lepton_startBootFfc();
 	autoMode = true;
 	limitsLocked = false;
 	shutterModeAuto = true;

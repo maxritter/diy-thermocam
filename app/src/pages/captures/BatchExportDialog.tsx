@@ -329,7 +329,7 @@ export function BatchExportDialog({
                 colorbar: c.colorbar,
                 labels: c.labels,
               }
-            : { ...base, tab: "data", data: kind === "temperatures" ? "csv" : "tiff" };
+            : { ...base, tab: "data", data: kind === "temperatures" ? "csv" : "tiff16" };
         for (const f of plan.files.filter((f) => f.capture === i)) {
           const { req } = exportRequest(choicesFor(f.kind), capSrc, {
             video: null,

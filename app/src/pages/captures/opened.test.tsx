@@ -164,4 +164,54 @@ describe("an opened capture", () => {
     await user.click(screen.getByRole("button", { name: "Back to Captures" }));
     expect(back).toBeGreaterThan(0);
   });
+
+  test("Export… opens the full Export dialog with the capture's regions and formats", async () => {
+    const exported: Record<string, unknown>[] = [];
+    const sidecar: ThermoSidecar = {
+      schema_version: 2,
+      palette_id: "rainbow",
+      range: { mode: "auto", min_c: null, max_c: null },
+      material: { emissivity: 0.95, reflected_c: 22 },
+      sensor_material: null,
+      regions: [
+        {
+          id: "b1",
+          name: "Fin 1",
+          geometry: { kind: "box", x: 50, y: 40, w: 30, h: 20 },
+          material: null,
+          visible: true,
+        },
+      ],
+      notes: { name: "Heatsink", text: "" },
+    };
+    const { api } = stub({
+      sidecarLoad: async () => ({ sidecar, quarantined: null }),
+    });
+    const { user } = renderApp(
+      <OpenedCapture
+        {...props(api, {
+          exportApi: {
+            exportMedia: async (req) => {
+              exported.push(req);
+              return "/tmp/Heatsink.png";
+            },
+            onProgress: async () => () => {},
+            reveal: async () => {},
+            exportReport: async () => "/tmp/Heatsink.html",
+          },
+        })}
+      />,
+    );
+    expect(await screen.findByText("Heatsink")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Export…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Export · Heatsink" });
+    expect(dialog).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fin 1" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Export PNG…" }));
+    await waitFor(() => expect(exported.length).toBe(1));
+    expect(exported[0].resolution).toBe("thermal4k");
+    expect((exported[0].rois as { label: string }[]).map((r) => r.label)).toEqual(["Fin 1"]);
+    expect(exported[0].show_hot_cold).toBe(true);
+    expect(exported[0].show_histogram).toBe(true);
+  });
 });

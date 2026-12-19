@@ -4,6 +4,18 @@ All notable changes to DIY-Thermocam are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Studio 1.3.0] - 2026-12-19
+
+### Added
+- **Unified high-resolution Export dialog:** Export captures, live frames, and recordings at `1×`, `HD`, `2K`, or `4K` with aspect-matched layouts (no letterboxing), bundled Geist UI/mono typography, and a live preview. Choose individual overlays: regions (toggle specific regions and choose `As on screen` or full `Min / Avg / Max`), hot and cold points, center reading, temperature grid, color scale with 48-bin histogram, info bar, and Dark or Light canvas.
+- **More visual and radiometric thermal formats:** Save visual exports as **PNG**, **JPEG** (adjustable quality), **lossless TIFF**, or **lossless WebP**. Export radiometric data as **32-bit float TIFF** (°C per pixel), **16-bit centi-Kelvin TIFF** with JSON metadata, **temperature matrix CSV**, **measurements summary CSV**, **NumPy `.npy`**, raw **`.DAT`**, or **HTML / Markdown reports**.
+- **Live-stepping numeric controls:** Adjust Color scale `From`/`To`, highlight bands, emissivity, reflected temperature, and alarm limits with `↑`/`↓` (`Shift` for 10×), mouse wheel while focused, or hover steppers and see the thermal image update live.
+
+## [4.0.7] - 2026-12-19
+
+### Fixed
+- **V3 cold-boot shutter calibration (FFC):** Wait for the FLIR Lepton ROM to finish booting (`BOOT_STATUS=1`, `BOOT_MODE=1`, `BUSY=0`), apply the stored EEPROM gain mode before triggering the initial flat-field correction, verify the CCI shutter status with fallback handling, and preserve the gain setting during `readEEPROM()`. The camera now boots with a calibrated thermal image immediately instead of waiting for a later automatic shutter cycle.
+
 ## [Studio 1.2.3] - 2026-12-08
 
 ### Fixed

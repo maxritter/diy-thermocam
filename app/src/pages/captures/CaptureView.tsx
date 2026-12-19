@@ -68,12 +68,18 @@ export interface CaptureViewProps {
   engineeringDetails: boolean;
   /** The bar above the image: back, title, and the buttons on the right. */
   barLeft: ReactNode;
-  /** `pipeline` is the viewer's display settings, so a saved picture turns as shown. */
+  /** `pipeline` and view toggles so exported pictures match everything shown on screen. */
   barRight: (panel: {
     hidden: boolean;
     toggle: () => void;
     button: ReactNode;
     pipeline: DisplayPipeline;
+    showHotCold: boolean;
+    showGrid: boolean;
+    gridSize: [number, number];
+    palette: Palette;
+    range: ColorRange;
+    rad: RadiometryParams;
   }) => ReactNode;
   /** Replaces the image (Compare); gets the viewer's own image to put on the left. */
   renderImage?: (slot: ImageSlot) => ReactNode;
@@ -230,6 +236,12 @@ export function CaptureView(props: CaptureViewProps): React.JSX.Element {
               toggle: () => setPanelHidden((v) => !v),
               button: props.noImage ? null : panelButton,
               pipeline,
+              showHotCold,
+              showGrid,
+              gridSize,
+              palette,
+              range,
+              rad,
             })}
           </div>
         </div>

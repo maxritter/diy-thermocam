@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, waitFor, within } from "@testing-library/react";
 import { DEFAULT_PALETTES } from "@/lib/palettes";
 import { generateDemoFrame } from "@/lib/thermal";
-import type { DisplayPipeline, ReportRequest } from "@/lib/types";
+import type { DisplayPipeline, ReportRequest, Roi } from "@/lib/types";
 import { renderApp } from "@/test/render";
 import {
   defaultExportChoices,
@@ -39,7 +39,28 @@ const TIMELAPSE = {
   duration_ms: 240_000,
 };
 
-function setup(over: Partial<ExportApi> = {}) {
+const SAMPLE_ROIS: Roi[] = [
+  {
+    id: "s1",
+    label: "Spot 1",
+    geometry: { kind: "spot", x: 30, y: 36, kernel: 1, show_raw: false },
+    emissivity_override: null,
+    reflected_temp_override_c: null,
+    visible: true,
+    color: 0,
+  },
+  {
+    id: "b1",
+    label: "Box 1",
+    geometry: { kind: "box", x: 55, y: 20, w: 40, h: 24 },
+    emissivity_override: null,
+    reflected_temp_override_c: null,
+    visible: true,
+    color: 2,
+  },
+];
+
+function setup(over: Partial<ExportApi> = {}, rois: Roi[] = []) {
   let progress: ((p: ExportProgress) => void) | null = null;
   let finish: ((path: string) => void) | null = null;
   const api: ExportApi = {
@@ -77,8 +98,10 @@ function setup(over: Partial<ExportApi> = {}) {
           range: { mode: "auto" },
           rad: { cal_offset: -273.15, cal_slope: 0.01, emissivity: 0.95, reflected_temp_c: 22 },
           pipeline: PIPELINE,
-          rois: [],
+          rois,
           unit: "celsius",
+          showHotCold: true,
+          showGrid: false,
         })}
         recordings={{ video: VIDEO, timelapse: TIMELAPSE }}
         onCopyImage={onCopyImage}
@@ -115,7 +138,7 @@ describe("the Export dialog", () => {
     expect(within(from).getByRole("button", { name: "Last recording · 36 s" })).toBeTruthy();
     await user.click(within(panel).getByRole("button", { name: "MP4" }));
     await user.click(within(panel).getByRole("button", { name: "1080p" }));
-    await user.click(getByRole("button", { name: "Export…" }));
+    await user.click(getByRole("button", { name: "Export MP4…" }));
 
     await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(1));
     const req = (api.exportMedia as ReturnType<typeof mock>).mock.calls[0][0] as Record<
@@ -133,7 +156,6 @@ describe("the Export dialog", () => {
 
     await act(async () => finish("/Users/me/Movies/board.mp4"));
     const msg = (await findByText("Exported board.mp4")).closest("[role=status]");
-    // The stub keeps the dialog open, so the page behind it is hidden from the tree.
     const reveal = within(msg as HTMLElement).getByRole("button", {
       name: "Show in Finder",
       hidden: true,
@@ -150,7 +172,7 @@ describe("the Export dialog", () => {
     await user.click(within(panel).getByRole("button", { name: "Time-lapse · 48 frames" }));
     await user.click(within(panel).getByRole("button", { name: "GIF" }));
     await user.click(within(panel).getByRole("button", { name: "4K" }));
-    await user.click(getByRole("button", { name: "Export…" }));
+    await user.click(getByRole("button", { name: "Export GIF…" }));
     await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(1));
     const req = (api.exportMedia as ReturnType<typeof mock>).mock.calls[0][0] as Record<
       string,
@@ -159,38 +181,50 @@ describe("the Export dialog", () => {
     expect([req.kind, req.resolution, req.recording]).toEqual(["gif", "uhd4k", TIMELAPSE.path]);
   });
 
-  test("Image sizes name their pixels, and PNG sends the frame on screen", async () => {
-    const { user, findByRole, getByRole, api } = setup();
+  test("Image supports 4K/2K/HD/1×, format choices, individual region chips, and granular overlays", async () => {
+    const { user, findByRole, getByRole, api } = setup({}, SAMPLE_ROIS);
     const dialog = await findByRole("dialog", { name: "Export" });
     const panel = within(dialog).getByRole("tabpanel", { name: "Image" });
-    expect(within(panel).getByText("1920 × 1080 pixels")).toBeTruthy();
-    await user.click(within(panel).getByRole("button", { name: "Sensor ×4" }));
-    expect(within(panel).getByText("640 × 480 pixels")).toBeTruthy();
-    await user.click(within(panel).getByRole("switch", { name: "Temperature scale" }));
-    await user.click(getByRole("button", { name: "Export…" }));
+    expect(within(panel).getByText("3840 × 2880 thermal")).toBeTruthy();
+    expect(within(panel).getByText("2 of 2")).toBeTruthy();
+
+    // Unselect Spot 1, switch to Min / Avg / Max, switch to WebP + 2K + Light canvas, disable Center
+    await user.click(within(panel).getByRole("button", { name: "Spot 1" }));
+    expect(within(panel).getByText("1 of 2")).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Min / Avg / Max" }));
+    await user.click(within(panel).getByRole("button", { name: "WebP" }));
+    await user.click(within(panel).getByRole("button", { name: "2K" }));
+    expect(within(panel).getByText("2400 × 1800 thermal")).toBeTruthy();
+    await user.click(within(panel).getByRole("switch", { name: "Center reading" }));
+    await user.click(within(panel).getByRole("button", { name: "Light" }));
+
+    await user.click(getByRole("button", { name: "Export WebP…" }));
     await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(1));
     const req = (api.exportMedia as ReturnType<typeof mock>).mock.calls[0][0] as Record<
       string,
       unknown
     >;
-    expect([req.kind, req.resolution, req.show_colorbar, req.show_hud]).toEqual([
-      "png",
-      "native",
-      false,
-      true,
-    ]);
+    expect(req.kind).toBe("webp");
+    expect(req.resolution).toBe("thermal2k");
+    expect(req.show_colorbar).toBe(true);
+    expect(req.show_histogram).toBe(true);
+    expect(req.show_hot_cold).toBe(true);
+    expect(req.show_center).toBe(false);
+    expect(req.roi_detail).toBe("full");
+    expect(req.theme).toBe("light");
+    expect((req.rois as Roi[]).map((r) => r.id)).toEqual(["b1"]);
     expect((req.pixels as number[]).length).toBe(160 * 120);
   });
 
-  test("Data sends its format", async () => {
+  test("Radiometric & Data offers 32-bit float TIFF, 16-bit TIFF, NumPy .npy, and Summary CSV", async () => {
     const { user, findByRole, getByRole, api } = setup();
     const dialog = await findByRole("dialog", { name: "Export" });
-    await user.click(within(dialog).getByRole("tab", { name: "Data" }));
-    await user.click(within(dialog).getByRole("radio", { name: /Thermal TIFF, 16-bit/ }));
-    await user.click(getByRole("button", { name: "Export…" }));
+    await user.click(within(dialog).getByRole("tab", { name: "Radiometric & Data" }));
+    await user.click(within(dialog).getByRole("radio", { name: /32-bit float/ }));
+    await user.click(getByRole("button", { name: "Export 32-bit TIFF…" }));
     await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(1));
     const calls = (api.exportMedia as ReturnType<typeof mock>).mock.calls;
-    expect((calls[0][0] as { kind: string }).kind).toBe("tiff");
+    expect((calls[0][0] as { kind: string }).kind).toBe("tiff32");
   });
 
   test("Data › .DAT carries Live's correction for Rust to fold in", () => {
@@ -213,7 +247,6 @@ describe("the Export dialog", () => {
     );
     expect(dat.req.correction).toEqual(correction);
     expect(dat.req.pixels).toBeUndefined();
-    // CSV sends the pixels with Live's (corrected) rad, so it needs nothing more.
     const csv = exportRequest(
       { ...defaultExportChoices(), tab: "data", data: "csv" },
       src,
@@ -238,7 +271,7 @@ describe("the Export dialog", () => {
     await user.type(within(panel).getByLabelText("Inspected by"), "M. R.");
     await user.type(within(panel).getByLabelText("Notes"), "Under load");
     await user.click(within(panel).getByRole("button", { name: "Markdown" }));
-    await user.click(getByRole("button", { name: "Export…" }));
+    await user.click(getByRole("button", { name: "Export Report…" }));
     await waitFor(() => expect(api.exportReport).toHaveBeenCalledTimes(1));
     expect(api.exportMedia).not.toHaveBeenCalled();
     const r = (api.exportReport as ReturnType<typeof mock>).mock.calls[0][0] as ReportRequest;
@@ -268,7 +301,7 @@ describe("the Export dialog", () => {
     };
     const { user, findByRole, getByRole, onOpenChange, queryByRole } = setup(api);
     await findByRole("dialog", { name: "Export" });
-    await user.click(getByRole("button", { name: "Export…" }));
+    await user.click(getByRole("button", { name: "Export PNG…" }));
     await waitFor(() => expect(api.exportMedia).toHaveBeenCalledTimes(1));
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(queryByRole("status")).toBeNull();

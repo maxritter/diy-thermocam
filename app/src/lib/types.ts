@@ -269,12 +269,19 @@ export interface FirmwareImageInfo {
 }
 
 export type ExportResolution =
+  | "sensor1x"
   | "native"
+  | "thermal_hd"
+  | "thermal2k"
+  | "thermal4k"
   | "hd720p"
   | "full_hd1080p"
   | "qhd1440p"
   | "uhd4k"
   | { custom: { width: number; height: number } };
+
+export type ExportTheme = "dark" | "light";
+export type RoiLabelDetail = "compact" | "full";
 
 // ---------- Inspection reports (`cmd_export_report`) ----------
 
@@ -311,7 +318,14 @@ export interface ReportRequest {
   captures: ReportCapture[];
   resolution: ExportResolution;
   show_colorbar: boolean;
+  show_histogram?: boolean;
   show_hud: boolean;
+  show_regions?: boolean;
+  roi_detail?: RoiLabelDetail;
+  show_hot_cold?: boolean;
+  show_center?: boolean;
+  show_grid?: boolean;
+  theme?: ExportTheme;
   unit: TempUnit;
   /** One web page (default), or Markdown with its pictures in a folder beside it. */
   format?: "html" | "md";
@@ -340,9 +354,26 @@ export interface RenderSpec {
   range?: { mode: "auto" | "manual"; min_c: number | null; max_c: number | null };
   material?: Material;
   sensor_material?: Material | null;
-  overlays?: { regions?: RenderRegion[]; colorbar?: boolean; hud?: boolean; unit?: TempUnit };
+  overlays?: {
+    regions?: RenderRegion[];
+    colorbar?: boolean;
+    histogram?: boolean;
+    hud?: boolean;
+    hot_cold?: boolean;
+    center?: boolean;
+    grid?: boolean;
+    roi_colors?: (number | null)[];
+    roi_detail?: RoiLabelDetail;
+    theme?: ExportTheme;
+    title?: string | null;
+    unit?: TempUnit;
+  };
   /** Integer upscale of the sensor image, 1–8. */
   scale?: number;
+  /** Explicit high-res preset (e.g. `thermal2k`, `thermal4k`); overrides `scale` when set. */
+  resolution?: ExportResolution;
+  /** Active display pipeline (upscaler, sharpening, denoise, contrast boost, isotherms). */
+  pipeline?: DisplayPipeline;
   /** How the picture turns (Live's Rotate and Mirror); regions stay in sensor coordinates. */
   orientation?: RenderOrientation;
   /** Live's temperature correction, for pictures Rust renders from the camera's raw frame. */

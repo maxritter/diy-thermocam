@@ -124,6 +124,33 @@ describe("the color scale", () => {
     });
     expect(fixed.getAttribute("aria-pressed")).toBe("true");
   });
+
+  test("From and To step live with arrow keys, Shift+arrows, wheel while focused, and micro-steppers", async () => {
+    const { seen, user, getByRole } = setupImage();
+    const toInput = getByRole("textbox", { name: "To" }) as HTMLInputElement;
+    const initial = Number.parseFloat(toInput.value);
+
+    // ArrowUp steps +0.1 live
+    await user.click(toInput);
+    await user.keyboard("{ArrowUp}");
+    expect(seen.range.mode).toBe("manual");
+    const afterUp = Number.parseFloat(toInput.value);
+    expect(afterUp).toBeCloseTo(initial + 0.1, 1);
+
+    // Shift+ArrowUp steps +1.0 live
+    await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
+    expect(Number.parseFloat(toInput.value)).toBeCloseTo(afterUp + 1.0, 1);
+
+    // Wheel while focused steps live
+    const beforeWheel = Number.parseFloat(toInput.value);
+    fireEvent.wheel(toInput, { deltaY: -100 });
+    expect(Number.parseFloat(toInput.value)).toBeCloseTo(beforeWheel + 0.1, 1);
+
+    // Stepper button decreases live
+    const beforeDec = Number.parseFloat(toInput.value);
+    await user.click(getByRole("button", { name: "Decrease To" }));
+    expect(Number.parseFloat(toInput.value)).toBeCloseTo(beforeDec - 0.1, 1);
+  });
 });
 
 describe("Image options", () => {

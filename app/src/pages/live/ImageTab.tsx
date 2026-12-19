@@ -406,7 +406,7 @@ export function ImageTab(props: ImageTabProps): React.JSX.Element {
         <p className="st-hint">
           {range.mode === "auto"
             ? "Follows the coldest and hottest point."
-            : "Stays put. Type a value or drag the scale."}
+            : "Stays put. Use ↑/↓, scroll wheel, or drag the scale."}
         </p>
       </Group>
 

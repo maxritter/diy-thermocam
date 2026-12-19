@@ -39,7 +39,7 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 
 ### Live
 
-- Drag the color scale's handles to fix the range, or leave it on **Auto**.
+- Drag the color scale's handles to fix the range, nudge `From` / `To` live with `↑`/`↓` or the scroll wheel, or leave it on **Auto**.
 - Palettes: the 19 firmware ones, `Inferno`, `Viridis`, `Magma`, `Plasma`, `Turbo`.
 - Import your own under **Image › All palettes**.
 - Draw spots, boxes, circles, polygons, lines and differences (keys `V S B C P L D`).
@@ -68,13 +68,13 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - **Record** writes to disk until you stop it or space runs low.
 - The arrow beside Record sets a time-lapse interval and the folder.
 - The tag button beside Snapshot names captures after the job, such as `Kitchen 001.DAT`. Record, time-lapse and alarm captures use the name too.
-- **Export…** (`⌘E` / `Ctrl+E`) saves video, images, temperature data and reports.
+- **Export…** (`⌘E` / `Ctrl+E`) saves images up to 4K with selectable overlays and live preview, video, radiometric data, and reports.
 - Files go to **Pictures › Thermocam**. Change this in the gear menu.
 
 <details>
 <summary>Export formats and recording limits</summary>
 
-- Formats: MP4, animated GIF, PNG/JPEG, temperature CSV, 16-bit Kelvin TIFF, raw `.DAT` frames, HTML/Markdown reports, at any size.
+- Formats: PNG, JPEG, lossless TIFF, lossless WebP (at `1×`, `HD`, `2K`, or `4K`), MP4, animated GIF, 32-bit float °C TIFF, 16-bit centi-Kelvin TIFF, temperature & measurements CSV, NumPy `.npy`, raw `.DAT` frames, and HTML/Markdown reports.
 - MP4 uses the bundled [OpenH264](https://github.com/cisco/openh264); no FFmpeg to install.
 - Record needs 500 MB free to start. When it stops for space, it keeps every frame.
 - Gear menu › **Also save a PNG with every snapshot**.
@@ -117,4 +117,4 @@ Studio has three places, chosen in the header: **Live**, **Captures** and **Came
 - Studio checks for signed updates automatically when it starts. Turn this off anytime under the gear menu › **Automatic updates**.
 - Check manually with the gear menu › **Check for updates…**.
 - Updates download in the background and verify their signature before installing. If you are recording or updating camera firmware, Studio waits until you finish before restarting.
-- Studio (`1.0.x`) and camera firmware (`4.0.x` for V3/V4, `2.5.x` for V1/V2) release on separate schedules so each can update independently.
+- Studio (`1.x`) and camera firmware (`4.0.x` for V3/V4, `2.5.x` for V1/V2) release on separate schedules so each can update independently.

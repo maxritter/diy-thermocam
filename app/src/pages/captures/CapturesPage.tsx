@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { CameraState } from "@/app/CameraChip";
-import type { ExportSource, ReportHeaderFields } from "@/app/ExportDialog";
+import type { ExportApi, ExportSource, ReportHeaderFields } from "@/app/ExportDialog";
+import type { Platform, ToastStore } from "@/app/Toasts";
 import { type CaptureItem, capturesApi } from "@/lib/api/captures";
-import type { Palette, TempUnit } from "@/lib/types";
+import type { Palette, RenderSpec, TempUnit } from "@/lib/types";
 import { type CapturesApi, Library, type LibraryEntry, type Tab } from "./Library";
 import { cardText, parseCaptureName, systemLocale } from "./names";
 import { OpenedCapture } from "./OpenedCapture";
@@ -32,6 +33,16 @@ export interface CapturesPageProps {
   live?: () => ExportSource;
   reportHeader?: ReportHeaderFields;
   onReportHeaderChange?: (h: ReportHeaderFields) => void;
+  toasts?: ToastStore;
+  platform?: Platform;
+  exportApi?: ExportApi;
+  onCopySpec?: (
+    source:
+      | { kind: "local"; path: string }
+      | { kind: "camera"; serial: string; sd_path: string }
+      | { kind: "recording"; path: string; index: number },
+    spec: RenderSpec,
+  ) => void;
 }
 
 /**
@@ -85,6 +96,12 @@ export function CapturesPage(props: CapturesPageProps): React.JSX.Element {
       onUnitChange: props.onUnitChange,
       engineeringDetails: props.engineeringDetails,
       notify: props.notify,
+      toasts: props.toasts,
+      platform: props.platform,
+      exportApi: props.exportApi,
+      reportHeader: props.reportHeader,
+      onReportHeaderChange: props.onReportHeaderChange,
+      onCopySpec: props.onCopySpec,
       locale: props.locale,
     };
     return opened.item.kind === "recording" ? (

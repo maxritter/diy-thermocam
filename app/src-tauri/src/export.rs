@@ -15,14 +15,16 @@ use thermocam_core::export::report::{
     ReportHeader,
 };
 use thermocam_core::export::{
-    derive_sequence_fps, encode_gif_streaming, encode_h264_mp4_streaming, encode_jpeg, encode_png,
-    encode_radiometric_tiff_16, encode_temperature_csv, generate_html_report,
+    derive_sequence_fps, encode_gif_streaming, encode_h264_mp4_streaming,
+    encode_jpeg_with_metadata, encode_png_with_metadata, encode_radiometric_tiff_16,
+    encode_radiometric_tiff_32f, encode_regions_summary_csv, encode_temperature_csv,
+    encode_temperature_npy, encode_visual_tiff_rgb, encode_webp_lossless, generate_html_report,
     generate_markdown_report, render_export_canvas, render_export_canvas_with_scratch,
-    ExportOptions, ExportResolution,
+    ExportOptions, ExportResolution, ExportTheme, RadiometricMeta, RoiLabelDetail,
 };
 use thermocam_core::imaging::{DisplayPipeline, RenderScratch};
 use thermocam_core::protocol::codec::FrameRaw;
-use thermocam_core::radiometry::{RadiometryParams, TempCorrection, TempUnit};
+use thermocam_core::radiometry::{raw_to_object_c, RadiometryParams, TempCorrection, TempUnit};
 use thermocam_core::recording::{
     fold_correction, frame_from_dat, read_recording_frame, write_trimmed_recording, RecordingIndex,
 };
@@ -48,9 +50,26 @@ fn default_resolution() -> ExportResolution {
     ExportResolution::FullHd1080p
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_jpeg_quality() -> u8 {
+    95
+}
+
+fn default_grid_cols() -> u8 {
+    4
+}
+
+fn default_grid_rows() -> u8 {
+    3
+}
+
 #[derive(Deserialize)]
 pub struct ExportRequest {
-    /// `png`, `jpg`, `tiff`, `csv`, `html`, `md`, `mp4`, `gif`, `dat`, `seq` or `series-csv`.
+    /// `png`, `jpg`, `tiff_rgb`, `webp`, `tiff32`, `tiff`/`tiff16`, `csv`, `regions-csv`, `npy`,
+    /// `html`, `md`, `mp4`, `gif`, `dat`, `seq` or `series-csv`.
     #[serde(alias = "kind")]
     pub format: String,
     pub output_path: Option<String>,
@@ -70,11 +89,34 @@ pub struct ExportRequest {
     pub resolution: ExportResolution,
     #[serde(default)]
     pub show_colorbar: bool,
+    #[serde(default = "default_true")]
+    pub show_histogram: bool,
     #[serde(default)]
     pub show_hud: bool,
+    #[serde(default = "default_true")]
+    pub show_regions: bool,
+    #[serde(default)]
+    pub roi_detail: RoiLabelDetail,
+    #[serde(default)]
+    pub roi_colors: Vec<Option<u8>>,
+    #[serde(default)]
+    pub show_hot_cold: bool,
+    #[serde(default)]
+    pub show_center: bool,
+    #[serde(default)]
+    pub show_grid: bool,
+    #[serde(default = "default_grid_cols")]
+    pub grid_cols: u8,
+    #[serde(default = "default_grid_rows")]
+    pub grid_rows: u8,
+    #[serde(default)]
+    pub theme: ExportTheme,
+    #[serde(default = "default_jpeg_quality")]
+    pub jpeg_quality: u8,
     #[serde(default)]
     pub unit: TempUnit,
     pub title: Option<String>,
+    pub subtitle: Option<String>,
     pub notes: Option<String>,
     pub pixels: Option<Vec<u16>>,
     pub width: Option<u16>,
@@ -170,7 +212,11 @@ fn checked_range(rec: &RecordingIndex, range: Option<FrameRange>) -> CmdResult<(
     Ok((from, to))
 }
 
-async fn pick_target(ext: &str, output_path: Option<String>) -> CmdResult<PathBuf> {
+async fn pick_target(
+    ext: &str,
+    output_path: Option<String>,
+    title: Option<&str>,
+) -> CmdResult<PathBuf> {
     let cancelled = || CmdError::new("cancelled", "No file was chosen.");
     Ok(match output_path {
         Some(p) => PathBuf::from(p),
@@ -181,9 +227,26 @@ async fn pick_target(ext: &str, output_path: Option<String>) -> CmdResult<PathBu
             .path()
             .to_path_buf(),
         None => {
-            let file_ext = if ext == "series-csv" { "csv" } else { ext };
+            let file_ext = match ext {
+                "series-csv" | "regions-csv" => "csv",
+                "tiff_rgb" | "tiff32" | "tiff16" | "tif" => "tiff",
+                "jpeg" => "jpg",
+                other => other,
+            };
+            let base = title
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(file_safe_name)
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "thermocam_capture".into());
+            let suffix = match ext {
+                "regions-csv" => "_measurements",
+                "tiff32" => "_32f",
+                "tiff16" => "_16k",
+                _ => "",
+            };
             rfd::AsyncFileDialog::new()
-                .set_file_name(format!("thermocam_capture.{file_ext}"))
+                .set_file_name(format!("{base}{suffix}.{file_ext}"))
                 .save_file()
                 .await
                 .ok_or_else(cancelled)?
@@ -207,9 +270,21 @@ pub async fn cmd_export_media(
     let opts = ExportOptions {
         resolution: req.resolution,
         show_colorbar: req.show_colorbar,
+        show_histogram: req.show_histogram,
         show_hud: req.show_hud,
+        show_regions: req.show_regions,
+        roi_detail: req.roi_detail,
+        roi_colors: req.roi_colors.clone(),
+        show_hot_cold: req.show_hot_cold,
+        show_center: req.show_center,
+        show_grid: req.show_grid,
+        grid_cols: req.grid_cols,
+        grid_rows: req.grid_rows,
+        theme: req.theme,
+        title: req.title.clone(),
+        subtitle: req.subtitle.clone(),
         unit: req.unit,
-        jpeg_quality: 94,
+        jpeg_quality: req.jpeg_quality,
     };
     let is_sequence = matches!(ext.as_str(), "mp4" | "gif" | "seq");
 
@@ -222,7 +297,7 @@ pub async fn cmd_export_media(
     let recordings = Arc::clone(&state.recordings);
     let series_cache = Arc::clone(&state.series_cache);
     let latest = state.latest_frame.lock()?.clone();
-    let target = pick_target(&ext, req.output_path.clone()).await?;
+    let target = pick_target(&ext, req.output_path.clone(), req.title.as_deref()).await?;
 
     tauri::async_runtime::spawn_blocking(move || {
         let rec = match &recording_path {
@@ -310,27 +385,53 @@ pub async fn cmd_export_media(
             .as_deref()
             .unwrap_or("DIY-Thermocam Inspection Report");
         let notes = req.notes.as_deref().unwrap_or("");
+        let meta = RadiometricMeta {
+            title,
+            palette_label: &palette.label,
+            sensor_w: w,
+            sensor_h: h,
+            rad,
+            unit,
+            min_c: raw_to_object_c(min_raw, rad),
+            max_c: raw_to_object_c(max_raw, rad),
+        };
         let err = |e: thermocam_core::export::ExportError| CmdError::other(e.to_string());
         match ext.as_str() {
-            "png" | "jpg" | "jpeg" => {
+            "png" | "jpg" | "jpeg" | "tiff_rgb" | "webp" => {
                 let (ow, oh, rgb) = render_export_canvas(
                     &pixels, w, h, min_raw, max_raw, &palette, rad, pipeline, rois, &opts,
                 );
-                let bytes = if ext == "png" {
-                    encode_png(ow, oh, &rgb)
-                } else {
-                    encode_jpeg(ow, oh, &rgb, opts.jpeg_quality)
+                let bytes = match ext.as_str() {
+                    "png" => encode_png_with_metadata(ow, oh, &rgb, Some(&meta)),
+                    "tiff_rgb" => encode_visual_tiff_rgb(ow, oh, &rgb, Some(&meta)),
+                    "webp" => encode_webp_lossless(ow, oh, &rgb),
+                    _ => encode_jpeg_with_metadata(ow, oh, &rgb, opts.jpeg_quality, Some(&meta)),
                 }
                 .map_err(err)?;
                 fs::write(&target, bytes)?;
             }
-            "tiff" | "tif" => {
+            "tiff" | "tif" | "tiff16" => {
                 fs::write(
                     &target,
                     encode_radiometric_tiff_16(&pixels, w, h, rad).map_err(err)?,
                 )?;
             }
+            "tiff32" | "tiff-f32" => {
+                fs::write(
+                    &target,
+                    encode_radiometric_tiff_32f(&pixels, w, h, rad, unit).map_err(err)?,
+                )?;
+            }
+            "npy" => {
+                fs::write(&target, encode_temperature_npy(&pixels, w, h, rad, unit))?;
+            }
             "csv" => fs::write(&target, encode_temperature_csv(&pixels, w, h, rad, unit))?,
+            "regions-csv" => {
+                fs::write(
+                    &target,
+                    encode_regions_summary_csv(&pixels, w, h, rad, rois, unit),
+                )?;
+            }
             "html" => {
                 let html = generate_html_report(
                     title, notes, &pixels, w, h, min_raw, max_raw, &palette, rad, pipeline, rois,
@@ -519,8 +620,22 @@ pub struct ReportRequest {
     pub resolution: ExportResolution,
     #[serde(default)]
     pub show_colorbar: bool,
+    #[serde(default = "default_true")]
+    pub show_histogram: bool,
     #[serde(default)]
     pub show_hud: bool,
+    #[serde(default = "default_true")]
+    pub show_regions: bool,
+    #[serde(default)]
+    pub roi_detail: RoiLabelDetail,
+    #[serde(default)]
+    pub show_hot_cold: bool,
+    #[serde(default)]
+    pub show_center: bool,
+    #[serde(default)]
+    pub show_grid: bool,
+    #[serde(default)]
+    pub theme: ExportTheme,
     #[serde(default)]
     pub unit: TempUnit,
     /// `html` (one self-contained page) or `md` (Markdown, pictures in a folder beside it).
@@ -581,9 +696,17 @@ pub async fn cmd_export_report(
         let opts = ExportOptions {
             resolution: req.resolution,
             show_colorbar: req.show_colorbar,
+            show_histogram: req.show_histogram,
             show_hud: req.show_hud,
+            show_regions: req.show_regions,
+            roi_detail: req.roi_detail,
+            show_hot_cold: req.show_hot_cold,
+            show_center: req.show_center,
+            show_grid: req.show_grid,
+            theme: req.theme,
             unit: req.unit,
-            jpeg_quality: 94,
+            jpeg_quality: 95,
+            ..ExportOptions::default()
         };
         let entries: Vec<ReportEntry<'_>> = req
             .captures

@@ -344,56 +344,328 @@
   gap: 20px;
 }
 
+.lv-export-image.pro {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
 .lv-export-col {
   display: grid;
-  gap: 14px;
+  gap: 11px;
   align-content: start;
 }
 
-.lv-preview {
+.lv-ex-prev-wrap {
   display: grid;
   gap: 8px;
   align-content: start;
 }
 
-.lv-preview .pv {
-  position: relative;
-  border-radius: 8px;
+.lv-ex-frame {
+  --ex-bg: #0b0c0e;
+  --ex-fg: #f3f4f6;
+  --ex-muted: #a6abb4;
+  --ex-line: rgb(255 255 255 / 12%);
+  --ex-hist: rgb(255 255 255 / 42%);
+  --ex-tick: #737882;
+  background: var(--ex-bg);
+  color: var(--ex-fg);
+  border-radius: 10px;
+  border: 1px solid var(--tc-border);
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.lv-ex-frame.light {
+  --ex-bg: #ffffff;
+  --ex-fg: #171717;
+  --ex-muted: #525252;
+  --ex-line: rgb(0 0 0 / 11%);
+  --ex-hist: rgb(23 23 23 / 28%);
+  --ex-tick: #737373;
+}
+
+.lv-ex-frame.tight {
+  padding: 0;
   overflow: hidden;
-  background: #000;
-  aspect-ratio: 16 / 9;
+  gap: 0;
+}
+
+.lv-ex-main {
   display: grid;
-  grid-template-columns: 1fr 22px;
-  gap: 8px;
-  padding: 10px 12px 10px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: stretch;
 }
 
-.lv-preview .pv .im {
+.lv-ex-main.no-bar {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.lv-ex-thermal {
   position: relative;
-  height: 100%;
-  aspect-ratio: 4 / 3;
-  justify-self: center;
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
 }
 
-.lv-preview .pv canvas {
+.lv-ex-frame.tight .lv-ex-thermal {
+  border-radius: 0;
+}
+
+.lv-ex-thermal canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  display: block;
   image-rendering: auto;
 }
 
-.lv-preview .pv .bar2 {
-  border-radius: 3px;
+.lv-ex-thermal .st-tag {
+  font-size: 11px;
+  line-height: 15px;
+  padding: 1px 5px;
+  gap: 4px;
+  border-radius: 4px;
 }
 
-.lv-preview .cap2 {
+.lv-ex-thermal .st-tag .sd {
+  width: 5px;
+  height: 5px;
+}
+
+.lv-ex-thermal .st-tag.pt {
+  --ty: calc(-100% - 10px);
+}
+
+.lv-ex-thermal .st-tag.right {
+  transform: translate(6px, -50%);
+}
+
+.lv-ex-thermal .st-tag.below {
+  transform: translate(-50%, 6px);
+}
+
+.lv-ex-cbar {
+  display: grid;
+  grid-template-columns: 16px 10px auto;
+  gap: 5px;
+  align-items: stretch;
+  min-width: 72px;
+  padding: 2px 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-ex-cbar.no-hist {
+  grid-template-columns: 10px auto;
+  min-width: 54px;
+}
+
+.lv-ex-cbar .hist-svg {
+  width: 16px;
+  height: 100%;
+  display: block;
+}
+
+.lv-ex-cbar .hist-svg path {
+  fill: var(--ex-hist);
+}
+
+.lv-ex-cbar .grad {
+  position: relative;
+  width: 100%;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--ex-line);
+}
+
+.lv-ex-cbar .grad .iso {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  border: 2px solid;
+  border-radius: 2px;
+}
+
+.lv-ex-cbar .scale-col {
+  position: relative;
+  min-width: 44px;
+}
+
+.lv-ex-cbar .end-lbl {
+  position: absolute;
+  left: 2px;
+  font-weight: 600;
+  color: var(--ex-fg);
+  white-space: nowrap;
+}
+
+.lv-ex-cbar .end-lbl.top {
+  top: 0;
+  transform: translateY(-25%);
+}
+
+.lv-ex-cbar .end-lbl.bot {
+  bottom: 0;
+  transform: translateY(25%);
+}
+
+.lv-ex-cbar .tick-lbl {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  color: var(--ex-muted);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lv-ex-cbar .tick-lbl::before {
+  content: "";
+  width: 4px;
+  height: 1px;
+  background: var(--ex-tick);
+}
+
+.lv-ex-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--ex-line);
+  font-size: 11.5px;
+  color: var(--ex-muted);
+}
+
+.lv-ex-info strong {
+  color: var(--ex-fg);
+  font-weight: 600;
+}
+
+.lv-ex-info .meta-vals {
+  display: inline-flex;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-ex-prev-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
   font-size: 12px;
   color: var(--tc-text-muted);
+}
+
+.lv-ex-prev-meta code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--tc-text);
+  white-space: nowrap;
+}
+
+.lv-ex-divider {
+  height: 1px;
+  background: var(--tc-line);
+  margin: 1px 0;
+}
+
+.lv-ex-sec-h {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tc-text-dim);
+  margin: 2px 0 -2px;
+}
+
+.lv-ex-roi-block {
+  display: grid;
+  gap: 8px;
+  padding-left: 25px;
+}
+
+.lv-ex-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lv-ex-rchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--tc-border);
+  background: var(--tc-surface-2);
+  color: var(--tc-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lv-ex-rchip[aria-pressed="true"] {
+  background: var(--tc-accent-soft);
+  border-color: var(--tc-accent-line);
+  color: var(--tc-text);
+}
+
+.lv-ex-rchip:hover {
+  border-color: var(--tc-border-strong);
+}
+
+.lv-ex-rchip .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.lv-ex-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-left: 25px;
+  font-size: 12px;
+  color: var(--tc-text-muted);
+}
+
+.lv-ex-roi-block .lv-ex-subrow {
+  padding-left: 0;
+}
+
+.lv-ex-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--tc-accent-soft);
+  color: var(--tc-accent-ink);
+  border: 1px solid var(--tc-accent-line);
 }
 
 .lv-radio-list {
   display: grid;
   gap: 8px;
+}
+
+.lv-radio-list.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .lv-radio {

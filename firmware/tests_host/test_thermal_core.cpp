@@ -345,8 +345,33 @@ static void test_raw_zero_never_shown() {
 	assert(std::fabs(spotmeter_to_celsius(5232, false, 0.0f) - 250.05f) < 0.05f); // low gain
 }
 
+static void test_lepton_cci_boot_and_ffc_helpers() {
+	// Status 0x0006: BOOT_STATUS=1, BOOT_MODE=1, BUSY=0 -> ready
+	assert(lepton_cci_booted_ready(0x0006));
+	assert(lepton_cci_booted_ready(0x0006 | (0x00 << 8)));
+	// Still busy or not yet booted
+	assert(!lepton_cci_booted_ready(-1));
+	assert(!lepton_cci_booted_ready(0x0000));
+	assert(!lepton_cci_booted_ready(0x0002));
+	assert(!lepton_cci_booted_ready(0x0004));
+	assert(!lepton_cci_booted_ready(0x0007)); // BUSY=1
+
+	// Signed 8-bit LEP_RESULT in upper byte
+	assert(lepton_cci_response_code(0x0006) == 0);
+	assert(lepton_cci_response_code(0xFF06) == -1); // LEP_ERROR
+	assert(lepton_cci_response_code(0xFE06) == -2); // LEP_NOT_READY
+	assert(lepton_cci_response_code(-1) == -1);
+
+	// SYS_FFC_STATUS: 1 = busy, 2 = collecting frames
+	assert(!lepton_ffc_is_active(-100));
+	assert(!lepton_ffc_is_active(0));
+	assert(lepton_ffc_is_active(1));
+	assert(lepton_ffc_is_active(2));
+}
+
 int main() {
 	test_raw_zero_never_shown();
+	test_lepton_cci_boot_and_ffc_helpers();
 	run_proto_v2_tests();
 	test_battery_gauge_and_limits();
 	test_temp_and_float_format();

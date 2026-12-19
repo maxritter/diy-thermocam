@@ -37,6 +37,7 @@ int  lepton_getSysGainMode();
 float lepton_getResolution();
 void lepton_setLowGain();
 void lepton_setHighGain();
+bool lepton_isGainConfigured();
 void lepton_startFrame();
 void lepton_endFrame();
 

@@ -49,6 +49,8 @@ pub async fn cmd_thumbnail(
                 sensor_material: None,
                 overlays: Default::default(),
                 scale: THUMB_SCALE,
+                resolution: None,
+                pipeline: None,
                 orientation: Default::default(),
                 correction: None,
             };

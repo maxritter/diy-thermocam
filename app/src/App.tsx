@@ -192,6 +192,14 @@ export function App(): React.JSX.Element {
   colorRangeRef.current = colorRange;
   const roisRef = useRef<Roi[]>(rois);
   roisRef.current = rois;
+  const showHotColdRef = useRef<boolean>(showHotCold);
+  showHotColdRef.current = showHotCold;
+  const showGridRef = useRef<boolean>(showGridOverlay);
+  showGridRef.current = showGridOverlay;
+  const gridColsRef = useRef<number>(gridCols);
+  gridColsRef.current = gridCols;
+  const gridRowsRef = useRef<number>(gridRows);
+  gridRowsRef.current = gridRows;
   // Every reading undoes what the camera's sensor holds (null = factory) before Live's material.
   const sensorMaterial = useSensorMaterial();
   // The camera's temperature correction for its measuring range, while it is on: a new
@@ -316,6 +324,7 @@ export function App(): React.JSX.Element {
     const material = { emissivity: r.emissivity, reflected_c: r.reflected_temp_c };
     const palette =
       palettesRef.current.find((p) => p.id === paletteIdRef.current) ?? palettesRef.current[0];
+    const visibleRois = roisRef.current.filter((x) => x.visible);
     return {
       palette_id: palette.id,
       range:
@@ -325,17 +334,48 @@ export function App(): React.JSX.Element {
       material,
       sensor_material: r.sensor_material ?? null,
       overlays: {
-        regions: roisRef.current.filter((x) => x.visible).map((x) => regionFromRoi(x, material)),
+        regions: visibleRois.map((x) => regionFromRoi(x, material)),
+        roi_colors: visibleRois.map((x) => {
+          const i = roisRef.current.findIndex((o) => o.id === x.id);
+          return x.color ?? (i >= 0 ? i % 4 : 0);
+        }),
         colorbar: true,
+        histogram: true,
         hud: false,
+        hot_cold: showHotColdRef.current,
+        center: showHotColdRef.current,
+        grid: showGridRef.current,
         unit: settingsRef.current.unit,
       },
       scale: 4,
+      resolution: "thermal2k",
+      pipeline: pipelineRef.current,
       orientation: renderOrientation(pipelineRef.current),
       // Rust renders from the camera's raw frame, whose calibration is uncorrected.
       correction: plainCorrection(correctionRef.current),
     };
   }, []);
+
+  const copyRenderedSpec = useCallback(
+    async (
+      source:
+        | "latest"
+        | { kind: "local"; path: string }
+        | { kind: "camera"; serial: string; sd_path: string }
+        | { kind: "recording"; path: string; index: number },
+      spec: RenderSpec,
+    ) => {
+      try {
+        const png = await backend.renderPng(source, spec, {});
+        if (!(png instanceof ArrayBuffer)) throw { kind: "other", detail: "no picture" };
+        await writeClipboardPng(png);
+        toasts.show({ tone: "ok", text: "Image copied" });
+      } catch (err) {
+        toasts.show({ tone: "error", text: `Couldn’t copy the image: ${errorText(err)}` });
+      }
+    },
+    [],
+  );
 
   const [actions] = useState(() =>
     createCaptureActions({
@@ -1067,7 +1107,22 @@ export function App(): React.JSX.Element {
       pipeline: pipelineRef.current,
       rois: roisRef.current,
       unit: settingsRef.current.unit,
+      showHotCold: showHotColdRef.current,
+      showGrid: showGridRef.current,
+      gridCols: gridColsRef.current,
+      gridRows: gridRowsRef.current,
       correction: plainCorrection(correctionRef.current),
+    }),
+    [],
+  );
+
+  const exportApi = useMemo(
+    () => ({
+      exportMedia: (req: Record<string, unknown>) => backend.exportMedia(req),
+      onProgress: (cb: (p: { stage: string; done?: number; total?: number }) => void) =>
+        backend.onExportProgress(cb),
+      reveal: (path: string) => capturesApi.revealInFolder(path),
+      exportReport: (req: Parameters<typeof backend.exportReport>[0]) => backend.exportReport(req),
     }),
     [],
   );
@@ -1238,6 +1293,10 @@ export function App(): React.JSX.Element {
             live={exportSource}
             reportHeader={reportHeader}
             onReportHeaderChange={rememberReportHeader}
+            toasts={toasts}
+            platform={platform}
+            exportApi={exportApi}
+            onCopySpec={(source, spec) => void copyRenderedSpec(source, spec)}
           />
         ) : (
           <CameraPage
@@ -1270,12 +1329,7 @@ export function App(): React.JSX.Element {
       <ExportDialog
         open={exportOpen}
         onOpenChange={setExportOpen}
-        api={{
-          exportMedia: (req) => backend.exportMedia(req),
-          onProgress: (cb) => backend.onExportProgress(cb),
-          reveal: (path) => capturesApi.revealInFolder(path),
-          exportReport: (req) => backend.exportReport(req),
-        }}
+        api={exportApi}
         reportHeader={reportHeader}
         onReportHeaderChange={rememberReportHeader}
         toasts={toasts}
@@ -1283,7 +1337,34 @@ export function App(): React.JSX.Element {
         recordings={{ video: lastVideo, timelapse: lastTimelapse }}
         initialTab={exportTab}
         initialVideoFrom={exportFrom}
-        onCopyImage={() => void actions.copyImage("latest")}
+        onCopyImage={(choices, selectedRoiIds) => {
+          const base = liveSpec();
+          const r = radRef.current;
+          const mat = { emissivity: r.emissivity, reflected_c: r.reflected_temp_c };
+          const chosenRois = choices.labels
+            ? roisRef.current.filter((x) => x.visible && selectedRoiIds.has(x.id))
+            : [];
+          void copyRenderedSpec("latest", {
+            ...base,
+            resolution: choices.imageSize,
+            overlays: {
+              regions: chosenRois.map((x) => regionFromRoi(x, mat)),
+              roi_colors: chosenRois.map((x) => {
+                const i = roisRef.current.findIndex((o) => o.id === x.id);
+                return x.color ?? (i >= 0 ? i % 4 : 0);
+              }),
+              roi_detail: choices.roiDetail,
+              colorbar: choices.colorbar,
+              histogram: choices.histogram,
+              hud: choices.infoBar,
+              hot_cold: choices.hotCold,
+              center: choices.center,
+              grid: choices.grid,
+              theme: choices.theme,
+              unit: settingsRef.current.unit,
+            },
+          });
+        }}
         platform={platform}
       />
       <UpdateDialog

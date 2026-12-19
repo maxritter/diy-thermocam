@@ -1,5 +1,12 @@
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, Share } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ExportApi,
+  type ExportChoices,
+  ExportDialog,
+  type ExportSource,
+} from "@/app/ExportDialog";
+import { createToastStore, type ToastStore } from "@/app/Toasts";
 import type {
   CaptureItem,
   RecordingIndex,
@@ -7,7 +14,9 @@ import type {
   SeriesRegion,
   SidecarLoad,
 } from "@/lib/api/captures";
+import { backend } from "@/lib/backend";
 import { createFrameStore, type FrameStore } from "@/lib/frameStore";
+import { renderOrientation } from "@/lib/orientation";
 import {
   bounds,
   createPlay,
@@ -26,8 +35,8 @@ import {
   tick,
 } from "@/lib/playback";
 import { rowStat } from "@/lib/regions";
-import { fromCelsius } from "@/lib/thermal";
-import type { Material, ThermalFrame } from "@/lib/types";
+import { fromCelsius, rawToObjectC } from "@/lib/thermal";
+import type { DisplayPipeline, Material, Palette, RenderSpec, ThermalFrame } from "@/lib/types";
 import {
   ChartTools,
   chartLines,
@@ -44,8 +53,14 @@ import {
   statRows,
 } from "@/pages/live/chartMarkers";
 import { CaptureView } from "./CaptureView";
-import { ExportMenu } from "./ExportMenu";
-import { type Edits, editsFromSidecar, originalEdits, radFor, useCaptureEdits } from "./edits";
+import {
+  type Edits,
+  editsFromSidecar,
+  originalEdits,
+  radFor,
+  regionFromRoi,
+  useCaptureEdits,
+} from "./edits";
 import { NotesTab } from "./NotesTab";
 import { captureLabel, systemLocale } from "./names";
 import {
@@ -259,6 +274,16 @@ function Player(
     saveDelayMs: props.saveDelayMs,
   });
   const [quarantined, setQuarantined] = useState(side.quarantined);
+  const [exportOpen, setExportOpen] = useState(false);
+  const viewSnapRef = useRef<{
+    pipeline: DisplayPipeline;
+    showHotCold: boolean;
+    showGrid: boolean;
+    gridSize: [number, number];
+    palette: Palette;
+    range: ExportSource["range"];
+    rad: ExportSource["rad"];
+  } | null>(null);
   // The chart opens with the recording unless the window is too short for it and the tools.
   const [chartOpen, setChartOpen] = useState(
     () => typeof window === "undefined" || window.innerHeight >= 820,
@@ -360,7 +385,6 @@ function Player(
         }
       });
   };
-  const part = ps.trim ? "the trimmed frames" : "every frame";
 
   const lines = chartLines(ed.edits.rois);
   const xOf = (i: number) => (timed ? mediaTimeOf(tl, i) : i);
@@ -521,143 +545,272 @@ function Player(
     </div>
   ) : null;
 
+  const fallbackToasts = useMemo(() => {
+    const store = createToastStore();
+    return {
+      ...store,
+      show: (t: Parameters<ToastStore["show"]>[0]) => {
+        props.notify(t.text);
+        return store.show(t);
+      },
+    } satisfies ToastStore;
+  }, [props.notify]);
+  const toasts = props.toasts ?? fallbackToasts;
+
+  const exportApi: ExportApi = useMemo(
+    () =>
+      props.exportApi ?? {
+        exportMedia: (req) => backend.exportMedia(req),
+        onProgress: (cb) => backend.onExportProgress(cb),
+        reveal: (p) => api.revealInFolder(p),
+        exportReport: (req) => backend.exportReport(req),
+      },
+    [props.exportApi, api],
+  );
+
+  const exportSource = (): ExportSource => {
+    const fr = store.getFrame() ?? first;
+    const v = viewSnapRef.current;
+    return {
+      frame: fr,
+      palette:
+        v?.palette ?? props.palettes.find((p) => p.id === ed.edits.paletteId) ?? props.palettes[0],
+      range: v?.range ?? { mode: "auto" },
+      rad: v?.rad ?? radFor(fr, ed.edits, sensorMaterial),
+      pipeline: v?.pipeline ?? {
+        filter: "none",
+        upscaler: "edge_preserve",
+        sharpen_amount: 0.45,
+        rotate_180: false,
+        flip_horizontal: false,
+        histogram_eq: false,
+        isotherm: { mode: "off", low_c: 40, high_c: 60, color: [0, 230, 160] },
+        isotherm2: { mode: "off", low_c: 40, high_c: 60, color: [56, 189, 248] },
+        quarter_turns: 0,
+      },
+      rois: ed.edits.rois,
+      unit: props.unit,
+      showHotCold: v?.showHotCold ?? true,
+      showGrid: v?.showGrid ?? false,
+      gridCols: v?.gridSize[0] ?? 4,
+      gridRows: v?.gridSize[1] ?? 3,
+      captureTitle: typed || dateLabel,
+      captureNotes: ed.edits.notes.text,
+    };
+  };
+
+  const handleCopyFromDialog = (choices: ExportChoices, selectedRoiIds: ReadonlySet<string>) => {
+    const src = exportSource();
+    const mat = { emissivity: src.rad.emissivity, reflected_c: src.rad.reflected_temp_c };
+    const chosenRois = choices.labels
+      ? src.rois.filter((r) => r.visible && selectedRoiIds.has(r.id))
+      : [];
+    const spec: RenderSpec = {
+      palette_id: src.palette.id,
+      range:
+        src.range.mode === "manual"
+          ? {
+              mode: "manual",
+              min_c: rawToObjectC(src.range.lo, src.rad),
+              max_c: rawToObjectC(src.range.hi, src.rad),
+            }
+          : { mode: "auto", min_c: null, max_c: null },
+      material: mat,
+      sensor_material: sensorMaterial,
+      resolution: choices.imageSize,
+      pipeline: src.pipeline,
+      orientation: renderOrientation(src.pipeline),
+      overlays: {
+        regions: chosenRois.map((r) => regionFromRoi(r, mat)),
+        roi_colors: chosenRois.map((r) => {
+          const i = src.rois.findIndex((x) => x.id === r.id);
+          return r.color ?? (i >= 0 ? i % 4 : 0);
+        }),
+        roi_detail: choices.roiDetail,
+        colorbar: choices.colorbar,
+        histogram: choices.histogram,
+        hud: choices.infoBar,
+        hot_cold: choices.hotCold,
+        center: choices.center,
+        grid: choices.grid,
+        theme: choices.theme,
+        title: src.captureTitle ?? null,
+        unit: src.unit,
+      },
+    };
+    props.onCopySpec?.({ kind: "recording", path, index: ps.index }, spec);
+  };
+
   return (
-    <CaptureView
-      store={store}
-      edits={ed.edits}
-      onEdit={ed.update}
-      sensorMaterial={sensorMaterial}
-      palettes={props.palettes}
-      recentPaletteIds={props.recentPaletteIds}
-      onImportPalette={props.onImportPalette}
-      unit={props.unit}
-      onUnitChange={props.onUnitChange}
-      engineeringDetails={props.engineeringDetails}
-      initialTab={props.initialTab ?? "measure"}
-      short
-      barLeft={
-        <BarTitle
-          onBack={() => {
-            ed.flush();
-            props.onBack();
-          }}
-          title={typed || dateLabel}
-          muted={typed ? `${dateLabel} · ${muted}` : muted}
-        />
-      }
-      barRight={(panel) => (
-        <>
-          <StepButtons item={item} entries={props.entries} onOpen={(to) => go(to)} />
-          <span className="st-vsep" aria-hidden="true" />
-          <ExportMenu
-            choices={[
-              { label: "MP4 video…", sub: `Of ${part}`, run: () => exportAs("mp4") },
-              { label: "GIF…", sub: `Of ${part}`, run: () => exportAs("gif") },
+    <>
+      <CaptureView
+        store={store}
+        edits={ed.edits}
+        onEdit={ed.update}
+        sensorMaterial={sensorMaterial}
+        palettes={props.palettes}
+        recentPaletteIds={props.recentPaletteIds}
+        onImportPalette={props.onImportPalette}
+        unit={props.unit}
+        onUnitChange={props.onUnitChange}
+        engineeringDetails={props.engineeringDetails}
+        initialTab={props.initialTab ?? "measure"}
+        short
+        barLeft={
+          <BarTitle
+            onBack={() => {
+              ed.flush();
+              props.onBack();
+            }}
+            title={typed || dateLabel}
+            muted={typed ? `${dateLabel} · ${muted}` : muted}
+          />
+        }
+        barRight={(panel) => {
+          viewSnapRef.current = {
+            pipeline: panel.pipeline,
+            showHotCold: panel.showHotCold,
+            showGrid: panel.showGrid,
+            gridSize: panel.gridSize,
+            palette: panel.palette,
+            range: panel.range,
+            rad: panel.rad,
+          };
+          return (
+            <>
+              <StepButtons item={item} entries={props.entries} onOpen={(to) => go(to)} />
+              <span className="st-vsep" aria-hidden="true" />
+              <button
+                className="tc-btn tc-btn-primary"
+                type="button"
+                onClick={() => setExportOpen(true)}
+              >
+                <Share size={16} strokeWidth={1.75} aria-hidden="true" />
+                Export…
+              </button>
+              {panel.button}
+            </>
+          );
+        }}
+        stageOverlay={
+          quarantined ? (
+            <QuarantineBanner
+              file={quarantined}
+              onDismiss={() => {
+                api.forgetSetAside(item.ref);
+                setQuarantined(null);
+              }}
+            />
+          ) : null
+        }
+        below={
+          <>
+            {player}
+            {drawer}
+          </>
+        }
+        measure={{
+          chartsLabel: "Chart below the image",
+          chartsOpen: chartOpen,
+          onChartsOpenChange: setChartOpen,
+          wholeAside: `frame ${ps.index + 1}`,
+          regionsHint:
+            "None yet. Pick a tool on the left of the image, then click or drag on it. A region reads every frame and gets its own line in the chart.",
+        }}
+        notes={
+          <NotesTab
+            name={ed.edits.notes.name}
+            text={ed.edits.notes.text}
+            placeholder={dateLabel}
+            rows={4}
+            onName={(name) =>
+              ed.update((e) => ({ ...e, notes: { ...e.notes, name } }), "notes.name")
+            }
+            onText={(text) =>
+              ed.update((e) => ({ ...e, notes: { ...e.notes, text } }), "notes.text")
+            }
+            save={ed.save}
+            canUndo={ed.canUndo}
+            canRedo={ed.canRedo}
+            onUndo={ed.undo}
+            onRedo={ed.redo}
+            onReset={() => void ed.reset()}
+            details={[
               {
-                label: "CSV of the readings…",
-                sub: `One row per frame, each line’s value`,
-                run: () => exportAs("series-csv"),
+                k: "Recorded",
+                v: dateLabel === item.fileName ? "Not in the folder name" : dateLabel,
               },
+              { k: "Where", v: whereText(item) },
               {
-                label: "Frames as .DAT…",
-                sub: `With every temperature`,
-                run: () => exportAs("dat"),
+                k: "Length",
+                v: timed
+                  ? `${(lengthMs / 1000).toFixed(1)} s · ${rec.frames} frames`
+                  : `${rec.frames} frames`,
               },
+              { k: "Folder", v: item.fileName, mono: true },
             ]}
           />
-          {panel.button}
-        </>
-      )}
-      stageOverlay={
-        quarantined ? (
-          <QuarantineBanner
-            file={quarantined}
-            onDismiss={() => {
-              api.forgetSetAside(item.ref);
-              setQuarantined(null);
-            }}
-          />
-        ) : null
-      }
-      below={
-        <>
-          {player}
-          {drawer}
-        </>
-      }
-      measure={{
-        chartsLabel: "Chart below the image",
-        chartsOpen: chartOpen,
-        onChartsOpenChange: setChartOpen,
-        wholeAside: `frame ${ps.index + 1}`,
-        regionsHint:
-          "None yet. Pick a tool on the left of the image, then click or drag on it. A region reads every frame and gets its own line in the chart.",
-      }}
-      notes={
-        <NotesTab
-          name={ed.edits.notes.name}
-          text={ed.edits.notes.text}
-          placeholder={dateLabel}
-          rows={4}
-          onName={(name) => ed.update((e) => ({ ...e, notes: { ...e.notes, name } }), "notes.name")}
-          onText={(text) => ed.update((e) => ({ ...e, notes: { ...e.notes, text } }), "notes.text")}
-          save={ed.save}
-          canUndo={ed.canUndo}
-          canRedo={ed.canRedo}
-          onUndo={ed.undo}
-          onRedo={ed.redo}
-          onReset={() => void ed.reset()}
-          details={[
-            {
-              k: "Recorded",
-              v: dateLabel === item.fileName ? "Not in the folder name" : dateLabel,
-            },
-            { k: "Where", v: whereText(item) },
-            {
-              k: "Length",
-              v: timed
-                ? `${(lengthMs / 1000).toFixed(1)} s · ${rec.frames} frames`
-                : `${rec.frames} frames`,
-            },
-            { k: "Folder", v: item.fileName, mono: true },
-          ]}
-        />
-      }
-      onKey={(e, id) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return false;
-        if (e.key === ",") {
-          act((s, now) => step(s, tl, -1, now));
-          return true;
         }
-        if (e.key === ".") {
-          act((s, now) => step(s, tl, 1, now));
-          return true;
-        }
-        if (id === "snapshot") {
-          togglePlay();
-          return true;
-        }
-        if (ps.trim && (e.key === "[" || e.key === "]")) {
-          const cur = psRef.current;
-          const t = cur.trim ?? { from: 0, to: rec.frames - 1 };
-          act((s, now) =>
-            setTrim(
-              s,
-              tl,
-              e.key === "[" ? { from: cur.index, to: t.to } : { from: t.from, to: cur.index },
-              now,
-            ),
-          );
-          return true;
-        }
-        return false;
-      }}
-      onPrevious={() => go(prev)}
-      onNext={() => go(next)}
-      onUndo={ed.undo}
-      onRedo={ed.redo}
-      imageLabel={`Frame ${ps.index + 1} of the recording ${typed || dateLabel}`}
-    />
+        onKey={(e, id) => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return false;
+          if (e.key === ",") {
+            act((s, now) => step(s, tl, -1, now));
+            return true;
+          }
+          if (e.key === ".") {
+            act((s, now) => step(s, tl, 1, now));
+            return true;
+          }
+          if (id === "snapshot") {
+            togglePlay();
+            return true;
+          }
+          if (ps.trim && (e.key === "[" || e.key === "]")) {
+            const cur = psRef.current;
+            const t = cur.trim ?? { from: 0, to: rec.frames - 1 };
+            act((s, now) =>
+              setTrim(
+                s,
+                tl,
+                e.key === "[" ? { from: cur.index, to: t.to } : { from: t.from, to: cur.index },
+                now,
+              ),
+            );
+            return true;
+          }
+          return false;
+        }}
+        onPrevious={() => go(prev)}
+        onNext={() => go(next)}
+        onUndo={ed.undo}
+        onRedo={ed.redo}
+        imageLabel={`Frame ${ps.index + 1} of the recording ${typed || dateLabel}`}
+      />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        api={exportApi}
+        toasts={toasts}
+        source={exportSource}
+        recordings={{
+          video: {
+            path,
+            frames: hi - lo + 1,
+            duration_ms: Math.max(0, mediaTimeOf(tl, hi) - mediaTimeOf(tl, lo)),
+            range: ps.trim,
+            regions,
+          },
+          timelapse: null,
+        }}
+        initialTab="video"
+        dialogTitle={`Export · ${typed || dateLabel}`}
+        onCopyImage={props.onCopySpec ? handleCopyFromDialog : undefined}
+        platform={props.platform}
+        reportHeader={props.reportHeader}
+        onReportHeaderChange={props.onReportHeaderChange}
+        locale={locale}
+      />
+    </>
   );
 }
 

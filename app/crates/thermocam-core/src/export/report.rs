@@ -457,6 +457,7 @@ mod tests {
             show_hud: false,
             unit: TempUnit::Celsius,
             jpeg_quality: 90,
+            ..ExportOptions::default()
         };
         let html =
             generate_inspection_report(&header, &[entry("House", a), entry("Solar", b)], &opts)
@@ -489,6 +490,7 @@ mod tests {
             show_hud: false,
             unit: TempUnit::Celsius,
             jpeg_quality: 90,
+            ..ExportOptions::default()
         };
         let px = frame(29_000);
         let pipeline = DisplayPipeline::default();
@@ -575,6 +577,7 @@ mod tests {
             show_hud: false,
             unit: TempUnit::Celsius,
             jpeg_quality: 90,
+            ..ExportOptions::default()
         };
         let (md, pictures) =
             generate_inspection_markdown(&header, &[first, second], &opts, "Windows pictures")

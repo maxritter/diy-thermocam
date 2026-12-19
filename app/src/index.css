@@ -1664,6 +1664,71 @@
     pointer-events: none;
   }
 
+  .st-num-step {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .st-num-step > .st-unit-in,
+  .st-num-step > .st-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .st-num-step .st-input {
+    padding-right: 26px;
+  }
+
+  .st-num-step.has-unit .st-input {
+    padding-right: 48px;
+  }
+
+  .st-num-step.has-unit .st-unit-in::after {
+    right: 26px;
+  }
+
+  .st-num-spin {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 20px;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    border-left: 1px solid var(--tc-border);
+    opacity: 0.65;
+    transition: opacity 110ms ease;
+  }
+
+  .st-num-step:hover .st-num-spin,
+  .st-num-step:focus-within .st-num-spin {
+    opacity: 1;
+  }
+
+  .st-num-spin > .st-num-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--tc-text-muted);
+    cursor: pointer;
+    border-radius: 0 6px 0 0;
+  }
+
+  .st-num-spin > .st-num-btn:last-child {
+    border-top: 1px solid var(--tc-border);
+    border-radius: 0 0 6px 0;
+  }
+
+  .st-num-spin > .st-num-btn:hover {
+    background: var(--tc-surface-2);
+    color: var(--tc-text);
+  }
+
   .st-setrow .lbl {
     font-size: 13px;
     color: var(--tc-text);

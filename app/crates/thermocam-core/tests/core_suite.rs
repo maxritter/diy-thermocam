@@ -427,6 +427,7 @@ fn full_hd_1080p_upscaler_png_mp4_gif_tiff_csv_and_reports() {
         show_hud: true,
         unit: TempUnit::Celsius,
         jpeg_quality: 94,
+        ..ExportOptions::default()
     };
 
     let t0 = Instant::now();
@@ -1034,6 +1035,7 @@ fn streaming_mp4_gif_pagination_temporal_heq_and_utc_metadata() {
         show_hud: true,
         unit: TempUnit::Celsius,
         jpeg_quality: 92,
+        ..ExportOptions::default()
     };
     let mut scratch = RenderScratch::new();
     let mut mp4_buf = Cursor::new(Vec::new());
